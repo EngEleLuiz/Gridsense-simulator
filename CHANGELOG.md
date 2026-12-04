@@ -11,6 +11,25 @@ details live in `docs/CHANGES_*.md`.
 Frozen artefacts (`protocol/protocol-v1.json`, `protocol-v2.json`, `protocol-v3.json`,
 `docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
 
+## Release plan
+
+Proposed tag: `v0.1.0`, matching `version = "0.1.0"` in `simulator/pyproject.toml` and
+`version: "0.1.0"` in `CITATION.cff` (proposed, unreleased). Nothing is tagged yet apart from
+`protocol-v1`, which marks a frozen protocol, not a software release.
+
+Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
+- Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
+  licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
+- Checklist item A2 (traceable numbers) is PASS:
+  `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 --docs docs --require-tags`
+  exits 0.
+- A4 (solver validation current) and M7 (release engineering) are PASS.
+- This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
+  the `CITATION.cff` author and release metadata are filled in by the owner.
+
+The owner creates the tag (for example `git tag -a v0.1.0 -m "GridSense 0.1.0"` on the verified
+commit) and pushes it. Agents never create tags or push.
+
 ## [Unreleased]
 
 ### Added
