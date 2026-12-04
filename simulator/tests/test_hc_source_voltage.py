@@ -51,6 +51,21 @@ def test_every_row_records_the_networks_default_source_voltage_and_device(tmp_pa
 def test_source_voltage_at_the_upper_limit_is_a_recorded_infeasible_baseline(tmp_path) -> None:
     high = _run(tmp_path, "--source-vm-pu", "1.06")         # above the PRODIST adequate band (1.05)
     assert high["status"] == "baseline_infeasible" and high["bounded"] is False
+    assert high["device"] == "cpu"                           # failed rows name the device too
+
+
+def test_a_crashing_run_still_records_the_requested_device(tmp_path, monkeypatch) -> None:
+    import pyarrow.parquet as pq
+
+    def boom(*_a, **_k):
+        raise RuntimeError("solver exploded")
+
+    monkeypatch.setattr(study, "_run_qsts", boom)
+    with pytest.raises(SystemExit):                          # an unexpected error exits 1 after writing the rows
+        study.main(["--network", "cigre_lv", "--methods", "qsts", "--qsts-criterion", "prodist_m8_drp_drc",
+                    "--qsts-backend", "torch", "--device", "cuda:7", "--output-dir", str(tmp_path)])
+    row = json.loads(pq.read_table(next(tmp_path.rglob("*.parquet"))).to_pylist()[0]["raw_value"])
+    assert row["status"] == "error" and row["device"] == "cuda:7"   # from the arguments, not a hardcoded "cpu"
 
 
 def test_source_voltage_reaches_the_duration_qsts(tmp_path) -> None:
