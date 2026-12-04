@@ -37,6 +37,17 @@ def test_lower_source_voltage_leaves_more_room_for_pv(tmp_path) -> None:
     assert same["lambda_max"] == pytest.approx(base["lambda_max"])   # overriding with the default changes nothing
 
 
+def test_every_row_records_the_networks_default_source_voltage_and_device(tmp_path) -> None:
+    from gridsense_sim.networks import make_network
+
+    expected = float(make_network("cigre_lv").ext_grid["vm_pu"].iloc[0])   # read from the network, not typed here
+    base = _run(tmp_path / "a")
+    low = _run(tmp_path / "b", "--source-vm-pu", "0.98")
+    assert base["source_vm_pu_default"] == expected and base["device"] == "cpu"
+    assert low["source_vm_pu_default"] == expected and low["source_vm_pu"] == 0.98   # override is not the default
+    assert "source_vm_pu" not in base                      # unchanged: still only set when overridden
+
+
 def test_source_voltage_at_the_upper_limit_is_a_recorded_infeasible_baseline(tmp_path) -> None:
     high = _run(tmp_path, "--source-vm-pu", "1.06")         # above the PRODIST adequate band (1.05)
     assert high["status"] == "baseline_infeasible" and high["bounded"] is False

@@ -348,6 +348,23 @@ def _run_qsts(net: pp.pandapowerNet, network: str, kw: dict) -> dict:
     }
 
 
+def _network_default_source_vm_pu(
+    context_info: dict | None, factory: Callable[[], pp.pandapowerNet],
+) -> float | None:
+    """The feeder's own source voltage (pu), before any ``--source-vm-pu`` override.
+
+    Read from the network (``ext_grid.vm_pu``), never hardcoded: SimBench LV grids ship 1.025.
+    ``None`` when the network has no external grid or the factory fails (the method run then
+    records the failure itself).
+    """
+    recorded = (context_info or {}).get("source_vm_pu_network_default")
+    try:
+        values = list(recorded) if recorded else factory().ext_grid["vm_pu"].tolist()
+    except Exception:  # noqa: BLE001 -- provenance must never block a run
+        return None
+    return float(values[0]) if values else None
+
+
 def build_records(
     network_name: str,
     methods: list[str],
@@ -372,6 +389,7 @@ def build_records(
     """
     factory = network_factory or SUPPORTED_NETWORKS[network_name]
     provenance = collect_provenance().to_dict()
+    source_default = _network_default_source_vm_pu(context_info, factory)
     runners: dict[str, tuple[dict, Callable[[pp.pandapowerNet], dict]]] = {
         "deterministic": (
             {**deterministic_kwargs, **(snapshot_info or {}), **(context_info or {})},
@@ -397,6 +415,7 @@ def build_records(
     for method in methods:
         params, run = runners[method]
         payload = _envelope(method, network_name, _jsonable(params), provenance)
+        payload["source_vm_pu_default"] = source_default
         try:
             payload.update(run(factory()))
         except HostingCapacityError as exc:
@@ -416,6 +435,8 @@ def build_records(
             )
             logger.exception("%s failed; recorded as status='error'", method)
         else:
+            # A2: every row names the device it ran on ("cpu" for the pandapower backend).
+            payload.setdefault("device", (payload.get("backend_info") or {}).get("device") or "cpu")
             if (context_info or {}).get("source_vm_pu") is not None:
                 # same top-level field the three-phase rows carry, so dashboards read one place
                 payload.setdefault("source_vm_pu", context_info["source_vm_pu"])

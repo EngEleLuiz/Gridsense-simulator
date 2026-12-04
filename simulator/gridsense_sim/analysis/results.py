@@ -36,6 +36,8 @@ class ResultRecord:
     critical_window: int | None = None
     pv_power_factor: float = 1.0
     source_vm_pu: float | None = None
+    source_vm_pu_default: float | None = None     # the network's own source voltage, always recorded
+    device: str | None = None                     # "cpu" or the accelerator the row ran on
     block_average_min: int | None = None
     adoption_fraction: tuple[float, float] | None = None
     n_scenarios: int | None = None
@@ -86,6 +88,7 @@ def _record(row: dict) -> ResultRecord:
         critical_window=p.get("critical_window"),
         pv_power_factor=float(cond.get("pv_power_factor", 1.0) or 1.0),
         source_vm_pu=p.get("source_vm_pu", params.get("source_vm_pu")),
+        source_vm_pu_default=p.get("source_vm_pu_default"), device=p.get("device"),
         block_average_min=params.get("series_block_average_min"),
         adoption_fraction=tuple(adoption) if adoption else None,
         n_scenarios=p.get("n_scenarios"),
