@@ -84,6 +84,18 @@ def test_a_run_name_shared_by_two_protocols_traces_to_the_cited_protocol(tmp_pat
     assert "text says 1.57 but the row has lambda_max = 2.25" in capsys.readouterr().err
 
 
+def test_run_marker_protocol_must_match_the_cited_protocol(tmp_path, capsys) -> None:
+    out, pdir = _results(tmp_path)
+    doc = _doc(tmp_path, f"Capacity is 1.57 {TAG}.")
+    assert _run(out, pdir, doc) == 0                      # marker says protocol-t, tag says protocol-t
+    marker_path = out / "_runs" / "D-x.json"
+    marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    marker["protocol_id"] = "protocol-u"                  # marker now belongs to another protocol
+    marker_path.write_text(json.dumps(marker), encoding="utf-8")
+    assert _run(out, pdir, doc) == 1
+    assert "run marker is for protocol 'protocol-u', not 'protocol-t'" in capsys.readouterr().err
+
+
 def test_require_tags_fails_without_any_tag(tmp_path) -> None:
     out, pdir = _results(tmp_path)
     doc = _doc(tmp_path, "No citations here, 42 only.")
