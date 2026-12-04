@@ -416,6 +416,8 @@ def build_records(
         params, run = runners[method]
         payload = _envelope(method, network_name, _jsonable(params), provenance)
         payload["source_vm_pu_default"] = source_default
+        # A2: every row names the device, failed ones too: the one requested for the torch QSTS, else "cpu".
+        payload["device"] = (params.get("device") if params.get("backend") == "torch" else None) or "cpu"
         try:
             payload.update(run(factory()))
         except HostingCapacityError as exc:
@@ -435,8 +437,8 @@ def build_records(
             )
             logger.exception("%s failed; recorded as status='error'", method)
         else:
-            # A2: every row names the device it ran on ("cpu" for the pandapower backend).
-            payload.setdefault("device", (payload.get("backend_info") or {}).get("device") or "cpu")
+            # the device the solver actually resolved (e.g. "auto" -> "cuda:0") replaces the requested one
+            payload["device"] = (payload.get("backend_info") or {}).get("device") or payload["device"]
             if (context_info or {}).get("source_vm_pu") is not None:
                 # same top-level field the three-phase rows carry, so dashboards read one place
                 payload.setdefault("source_vm_pu", context_info["source_vm_pu"])
