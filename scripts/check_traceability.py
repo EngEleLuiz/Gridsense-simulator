@@ -2,17 +2,19 @@
 
 A cited number carries a trace tag right after it::
 
-    The deterministic capacity is 1.57 {{trace run=D-cigre-m8 method=deterministic field=lambda_max}} per unit.
+    The deterministic capacity is 1.57 {{trace protocol=protocol-v2 run=D-cigre-m8 method=deterministic field=lambda_max}} per unit.
 
-For every tag the script finds the row in the result directories (latest by
-``run_timestamp`` for the run name, the part of ``params.run_label`` after the
-protocol id, and the method) and checks that
+``protocol`` is the protocol id (the part of ``params.run_label`` before the slash) and
+is required: run names repeat across protocol versions. For every tag the script finds
+the row in the result directories (latest by ``run_timestamp`` for that protocol, run
+name, the part of ``params.run_label`` after the protocol id, and method) and checks that
 
 1. the row exists and ``field`` (a dotted path into the payload) holds a number that
    rounds to the cited one, at the number of decimals the text shows;
 2. the row records the git commit (``provenance.git_commit``) and the device
    (``device``), and the run marker ``_runs/<run>.json`` written by
-   ``scripts/run_protocol.py`` records the protocol SHA-256 and the same commit;
+   ``scripts/run_protocol.py`` records the same protocol id, the protocol SHA-256 and
+   the same commit (a marker without a commit fails);
 3. that SHA-256 equals the hash of ``protocol/<protocol_id>.json`` as it is now, so a
    protocol edited after the run is caught.
 
@@ -44,6 +46,7 @@ class Citation:
     file: str
     line: int
     number: str
+    protocol: str
     run: str
     method: str
     field: str
@@ -54,16 +57,17 @@ def parse_citations(path: Path) -> list[Citation]:
     for n, text in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
         for m in TAG.finditer(text):
             attrs = dict(kv.split("=", 1) for kv in m["attrs"].split() if "=" in kv)
-            out.append(Citation(str(path), n, m["num"], attrs.get("run", ""), attrs.get("method", ""),
+            out.append(Citation(str(path), n, m["num"], attrs.get("protocol", ""),
+                                attrs.get("run", ""), attrs.get("method", ""),
                                 attrs.get("field", "")))
     return out
 
 
-def load_rows(directories: list[Path]) -> dict[tuple[str, str], dict]:
-    """(run name, method) -> latest payload, with the directory its markers live in."""
+def load_rows(directories: list[Path]) -> dict[tuple[str, str, str], dict]:
+    """(protocol id, run name, method) -> latest payload, with the directory its markers live in."""
     import pyarrow.parquet as pq
 
-    rows: dict[tuple[str, str], tuple[str, dict]] = {}
+    rows: dict[tuple[str, str, str], tuple[str, dict]] = {}
     for directory in directories:
         for path in sorted(directory.rglob("*.parquet")):
             for row in pq.read_table(path).to_pylist():
@@ -72,7 +76,7 @@ def load_rows(directories: list[Path]) -> dict[tuple[str, str], dict]:
                 protocol, _, run = label.partition("/") if "/" in label else ("", "", label)
                 if not run:
                     continue
-                key = (run, row["method"])
+                key = (protocol, run, row["method"])
                 if key not in rows or row["run_timestamp"] > rows[key][0]:
                     rows[key] = (row["run_timestamp"], {**payload, "_protocol_id": protocol,
                                                         "_results_dir": str(directory)})
@@ -88,13 +92,13 @@ def _dig(payload: dict, dotted: str):
     return cur
 
 
-def check_citation(c: Citation, rows: dict[tuple[str, str], dict], protocol_dir: Path) -> list[str]:
+def check_citation(c: Citation, rows: dict[tuple[str, str, str], dict], protocol_dir: Path) -> list[str]:
     """Problems with one citation (empty list when it traces)."""
-    if not (c.run and c.method and c.field):
-        return ["tag needs run=, method= and field="]
-    payload = rows.get((c.run, c.method))
+    if not (c.protocol and c.run and c.method and c.field):
+        return ["tag needs protocol=, run=, method= and field="]
+    payload = rows.get((c.protocol, c.run, c.method))
     if payload is None:
-        return [f"no result row for run {c.run!r}, method {c.method!r}"]
+        return [f"no result row for protocol {c.protocol!r}, run {c.run!r}, method {c.method!r}"]
     problems: list[str] = []
     value = _dig(payload, c.field)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -113,6 +117,8 @@ def check_citation(c: Citation, rows: dict[tuple[str, str], dict], protocol_dir:
         problems.append(f"no run marker {marker_path}")
         return problems
     marker = json.loads(marker_path.read_text(encoding="utf-8"))
+    if marker.get("protocol_id") != c.protocol:
+        problems.append(f"run marker is for protocol {marker.get('protocol_id')!r}, not {c.protocol!r}")
     sha = marker.get("protocol_sha256")
     if not isinstance(sha, str) or not SHA256.match(sha):
         problems.append("run marker has no protocol_sha256")
@@ -122,7 +128,9 @@ def check_citation(c: Citation, rows: dict[tuple[str, str], dict], protocol_dir:
             problems.append(f"protocol file {pfile} not found to verify the hash")
         elif hashlib.sha256(pfile.read_bytes()).hexdigest() != sha:
             problems.append(f"protocol {pfile.name} no longer matches the hash the run recorded")
-    if commit and marker.get("commit") and marker["commit"] != commit:
+    if not marker.get("commit"):
+        problems.append("run marker has no commit")
+    elif commit and marker["commit"] != commit:
         problems.append("row commit differs from the run marker commit")
     return problems
 
@@ -151,7 +159,7 @@ def main(argv: list[str] | None = None) -> int:
     for c in citations:
         for problem in check_citation(c, rows, args.protocol_dir):
             failures += 1
-            print(f"{c.file}:{c.line}: {c.number} [{c.run}/{c.method}/{c.field}]: {problem}", file=sys.stderr)
+            print(f"{c.file}:{c.line}: {c.number} [{c.protocol}/{c.run}/{c.method}/{c.field}]: {problem}", file=sys.stderr)
     print(f"{len(citations)} cited number(s), {failures} problem(s).")
     return 1 if failures else 0
 
