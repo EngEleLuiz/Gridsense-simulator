@@ -58,18 +58,18 @@ cite are the ones of your own report.
 
 | network | criterion | λ pandapower | λ OpenDSS | max abs dV (pu) | max abs d loading (pp) | binding |
 |---|---|---|---|---|---|---|
-| cigre_lv | prodist_m8_bt | 1.1641 | 1.1641 | 2.0e-08 | 5.3e-05 | overvoltage |
-| cigre_lv | en50160_envelope | 1.5859 | 1.5859 | 2.1e-08 | 5.3e-05 | transformer loading |
-| kerber_landnetz | prodist_m8_bt | 1.2969 | 1.2969 | 3.5e-05 | 2.5e-03 | overvoltage |
-| kerber_landnetz | en50160_envelope | 1.8672 | 1.8672 | 3.5e-05 | 3.5e-03 | transformer loading |
-| kerber_vorstadt | prodist_m8_bt | 2.4531 | 2.4531 | 1.0e-05 | 9.0e-04 | transformer loading |
-| kerber_vorstadt | en50160_envelope | 2.4531 | 2.4531 | 1.0e-05 | 9.0e-04 | transformer loading |
-| simbench_lv_rural1 | prodist_m8_bt | 2.2656 | 2.2656 | 2.2e-05 | 2.1e-03 | overvoltage |
-| simbench_lv_rural1 | en50160_envelope | 2.3281 | 2.3281 | 2.2e-05 | 2.1e-03 | transformer loading |
-| simbench_lv_semiurb4 | prodist_m8_bt | 1.4219 | 1.4219 | 2.0e-05 | 1.0e-03 | overvoltage |
-| simbench_lv_semiurb4 | en50160_envelope | 1.9688 | 1.9688 | 2.0e-05 | 1.1e-03 | transformer loading |
-| simbench_lv_urban6 | prodist_m8_bt | 1.5703 | 1.5703 | 1.7e-05 | 8.2e-04 | overvoltage |
-| simbench_lv_urban6 | en50160_envelope | 1.7266 | 1.7266 | 1.7e-05 | 8.2e-04 | transformer loading |
+| cigre_lv | prodist_m8_bt | 1.1641 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 1.1641 | 2.0e-08 | 5.3e-05 | overvoltage |
+| cigre_lv | en50160_envelope | 1.5859 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.5859 | 2.1e-08 | 5.3e-05 | transformer loading |
+| kerber_landnetz | prodist_m8_bt | 1.2969 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=lambda_max}} | 1.2969 | 3.5e-05 | 2.5e-03 | overvoltage |
+| kerber_landnetz | en50160_envelope | 1.8672 {{trace protocol=protocol-v2 run=A-kerber_landnetz-en50160_envelope method=deterministic field=lambda_max}} | 1.8672 | 3.5e-05 | 3.5e-03 | transformer loading |
+| kerber_vorstadt | prodist_m8_bt | 2.4531 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=lambda_max}} | 2.4531 | 1.0e-05 | 9.0e-04 | transformer loading |
+| kerber_vorstadt | en50160_envelope | 2.4531 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-en50160_envelope method=deterministic field=lambda_max}} | 2.4531 | 1.0e-05 | 9.0e-04 | transformer loading |
+| simbench_lv_rural1 | prodist_m8_bt | 2.2656 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=lambda_max}} | 2.2656 | 2.2e-05 | 2.1e-03 | overvoltage |
+| simbench_lv_rural1 | en50160_envelope | 2.3281 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-en50160_envelope method=deterministic field=lambda_max}} | 2.3281 | 2.2e-05 | 2.1e-03 | transformer loading |
+| simbench_lv_semiurb4 | prodist_m8_bt | 1.4219 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=lambda_max}} | 1.4219 | 2.0e-05 | 1.0e-03 | overvoltage |
+| simbench_lv_semiurb4 | en50160_envelope | 1.9688 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-en50160_envelope method=deterministic field=lambda_max}} | 1.9688 | 2.0e-05 | 1.1e-03 | transformer loading |
+| simbench_lv_urban6 | prodist_m8_bt | 1.5703 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=lambda_max}} | 1.5703 | 1.7e-05 | 8.2e-04 | overvoltage |
+| simbench_lv_urban6 | en50160_envelope | 1.7266 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-en50160_envelope method=deterministic field=lambda_max}} | 1.7266 | 1.7e-05 | 8.2e-04 | transformer loading |
 | lv_schutterwald | both | – | – | – | – | not covered: 14 external grids |
 
 The capacities coincide in all twelve cases.
