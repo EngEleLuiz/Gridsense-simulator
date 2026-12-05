@@ -16,7 +16,9 @@ from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_
 from gridsense_sim.bdgd.builder import BALANCED_LIMITATION, BdgdBuildError
 from gridsense_sim.bdgd.cli import main as bdgd_main
 from gridsense_sim.bdgd.reader import GEOMETRY_MISSING, BdgdReadError, _wkb_is_empty, inspect, to_number
+from gridsense_sim.bdgd.voltage import LEVELS, level_for_line_line_kv
 from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic
+from gridsense_sim.hosting_capacity.duration import criterion_from_dict, get_criterion
 from gridsense_sim.networks import NETWORKS, register_network_file, unregister_network
 
 OPT = BuildOptions(mv_kv=13.8, lv_kv=0.38, load_factor=0.5, vk_percent=4.5)
@@ -45,8 +47,6 @@ def _band_volts(spec_or_criterion, base_kv: float) -> tuple[float, ...]:
 
 
 def test_each_criteria_file_pins_its_prodist_revision_and_edges() -> None:
-    from gridsense_sim.hosting_capacity.duration import criterion_from_dict
-
     files = {"prodist_m8_127v.json": ("prodist_m8_drp_drc_127v", 0.127, (117, 133, 110, 135), "Table 4"),
              "prodist_m8_380v.json": ("prodist_m8_drp_drc_380v", 0.380, (350, 399, 331, 403), "Table 5")}
     assert {p.name for p in CRITERIA.glob("*.json")} == set(files)
@@ -195,7 +195,7 @@ def test_quality_report_of_a_clean_feeder_has_no_defect(src) -> None:
                                                                    vk_percent=4.5))
     assert len(net.load) == 2
     issues = _issues(rep)
-    assert set(issues) == {"GEOMETRY_NOT_CHECKED", "PHASE_SHARE", "BALANCED_EQUIVALENT"}
+    assert set(issues) == {"GEOMETRY_NOT_CHECKED", "PHASE_SHARE", "BALANCED_EQUIVALENT", "VOLTAGE_LEVEL"}
     assert not rep.quality.has_errors and rep.quality.stats["consumers_unmatched"] == 0
     assert json.loads(json.dumps(rep.to_dict()))["quality"]["dataset"] == "bdgd_lv_feeder"   # JSON-safe
 
@@ -296,6 +296,82 @@ def test_build_is_deterministic_and_independent_of_row_order(src) -> None:
                 for name, df in read_tables(src).items()}
     assert any(not shuffled[n].equals(df) for n, df in read_tables(src).items())
     assert build(shuffled) == first                                          # row order does not matter
+
+
+def _lv_volts(net) -> set[float]:
+    return set(net.bus.loc[net.bus["vn_kv"] < 1.0, "vn_kv"]) | set(net.trafo["vn_lv_kv"])
+
+
+def test_voltage_level_380_220(src) -> None:
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)            # TEN_LIN_SE 0.38, FAS_CON_S ABCN
+    assert _lv_volts(net) == {0.38}
+    st = rep.quality.stats
+    assert st["voltage_level"] == "380/220" and st["nominal_line_line_v"] == 380 and st["nominal_phase_neutral_v"] == 220
+    assert st["annex_table"] == "Annex 8.A, Table 5" and st["default_base"] == "phase_neutral"
+    assert "380/220 V system" in _issues(rep)["VOLTAGE_LEVEL"].detail
+    # bands per nominal voltage: phase-neutral 202-231 / 191-233 V on 220 V, line-line 350-399 / 331-403 V on 380 V
+    assert level_for_line_line_kv(0.38).criterion() == st["criterion_phase_neutral"] == "prodist_m8_drp_drc"
+    assert _band_volts(get_criterion(st["criterion_phase_neutral"]), 0.220) == pytest.approx((202, 231, 191, 233))
+    ll = criterion_from_dict(json.loads((CRITERIA / "prodist_m8_380v.json").read_text(encoding="utf-8")))
+    assert level_for_line_line_kv(0.38).criterion("line_line") == st["criterion_line_line"] == ll.name
+    assert _band_volts(ll, 0.380) == pytest.approx((350, 399, 331, 403))
+    assert "CONSUMER_VOLTAGE_CODE_MISMATCH" not in _issues(rep)          # 10 (220 V) and 15 (380 V) only
+
+
+def test_voltage_level_220_127(src) -> None:
+    opt = BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5)
+    net, rep = build_lv_network(read_tables(src), "T3", opt)            # TEN_LIN_SE 0.22, FAS_CON_S ABCN
+    assert _lv_volts(net) == {0.22} and len(net.load) == 2
+    st = rep.quality.stats
+    assert st["voltage_level"] == "220/127" and st["nominal_line_line_v"] == 220 and st["nominal_phase_neutral_v"] == 127
+    assert st["annex_table"] == "Annex 8.A, Table 4" and st["default_base"] == "phase_neutral"
+    assert "220/127 V system" in _issues(rep)["VOLTAGE_LEVEL"].detail
+    # bands per nominal voltage: phase-neutral 117-133 / 110-135 V on 127 V, line-line 202-231 / 191-233 V on 220 V
+    pn = criterion_from_dict(json.loads((CRITERIA / "prodist_m8_127v.json").read_text(encoding="utf-8")))
+    assert level_for_line_line_kv(0.22).criterion() == st["criterion_phase_neutral"] == pn.name
+    assert _band_volts(pn, 0.127) == pytest.approx((117, 133, 110, 135))
+    assert level_for_line_line_kv(0.22).criterion("line_line") == st["criterion_line_line"] == "prodist_m8_drp_drc"
+    assert _band_volts(get_criterion(st["criterion_line_line"]), 0.220) == pytest.approx((202, 231, 191, 233))
+    assert "CONSUMER_VOLTAGE_CODE_MISMATCH" not in _issues(rep)          # 6 (127 V) and 10 (220 V) only
+    assert "unverified" in LEVELS[1].consumer_codes_status
+
+
+def test_consumer_voltage_codes_outside_the_level_are_reported(src) -> None:
+    t = read_tables(src)
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U5", "TEN_FORN"] = "6"      # 127 V consumer on a 380/220 V feeder
+    _, rep = build_lv_network(t, "T1", OPT)
+    issue = _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"]
+    assert issue.count == 1 and "380/220" in issue.detail
+    t = read_tables(src)
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U10", "TEN_FORN"] = "15"    # 380 V consumer on a 220/127 V feeder
+    _, rep = build_lv_network(t, "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
+    assert _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"].count == 1 and "unverified" in _issues(rep)[
+        "CONSUMER_VOLTAGE_CODE_MISMATCH"].detail
+
+
+def test_lv_kv_must_agree_with_the_transformer_secondary(src) -> None:
+    with pytest.raises(BdgdBuildError, match=r"pass lv_kv=0\.22"):
+        build_lv_network(read_tables(src), "T3", OPT)                    # 0.38 asked, 0.22 in the data
+    with pytest.raises(BdgdBuildError, match=r"pass lv_kv=0\.38"):
+        build_lv_network(read_tables(src), "T1", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
+
+
+def test_unsupported_level_and_single_phase_transformer_are_reported_not_guessed(src) -> None:
+    t = read_tables(src)
+    t["UNTRMT"].loc[t["UNTRMT"]["COD_ID"] == "T2", "TEN_LIN_SE"] = "0.44"      # 440/220 V: no table selected
+    _, rep = build_lv_network(t, "T2", BuildOptions(mv_kv=13.8, lv_kv=0.44, load_factor=0.5, vk_percent=4.5))
+    assert "VOLTAGE_LEVEL_UNSUPPORTED" in _issues(rep) and rep.quality.stats["voltage_level"] is None
+    t = read_tables(src)
+    t["UNTRMT"].loc[t["UNTRMT"]["COD_ID"] == "T3", "FAS_CON_S"] = "AN"         # single-phase secondary
+    _, rep = build_lv_network(t, "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
+    assert "SECONDARY_VOLTAGE_NOT_CHECKED" in _issues(rep) and rep.quality.stats["voltage_level"] == "220/127"
+
+
+def test_secondary_voltage_absent_from_an_older_export_falls_back_to_lv_kv(src) -> None:
+    t = read_tables(src)
+    t["UNTRMT"] = t["UNTRMT"].drop(columns=["TEN_LIN_SE", "FAS_CON_S"])
+    _, rep = build_lv_network(t, "T1", OPT)
+    assert "SECONDARY_VOLTAGE_NOT_IN_DATA" in _issues(rep) and rep.quality.stats["voltage_level"] == "380/220"
 
 
 def test_transformer_impedance_sources(src, tmp_path) -> None:

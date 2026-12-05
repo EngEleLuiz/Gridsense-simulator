@@ -49,6 +49,7 @@ import pandas as pd
 from ..datasets.quality import QualityReport
 from .reader import GEOMETRY_MISSING, to_number
 from .schema import BdgdSchema
+from .voltage import VoltageLevel, level_for_line_line_kv
 
 EXISTING_PV_NAME = "existing_pv_bdgd"
 BALANCED_LIMITATION = (
@@ -229,6 +230,46 @@ def _transformer_impedance(tables, schema, tid: str, kva: float, row: pd.Series,
     return vk, vkr, pfe_kw
 
 
+def _check_voltage_level(tr_row: pd.Series, schema: BdgdSchema, options: BuildOptions, tid: str,
+                         report: BuildReport) -> VoltageLevel | None:
+    """Nominal system of the feeder; ``lv_kv`` must agree with the transformer's own secondary voltage."""
+    quality = report.quality
+    kv = float(to_number(pd.Series([tr_row.get(schema.secondary_kv, "")])).iloc[0])
+    phase_code = str(tr_row.get(schema.transformer_phases, "")).upper()
+    secondary_phases = len({ch for ch in phase_code if ch in "ABC"})
+    if not np.isfinite(kv) or kv <= 0:
+        quality.add("SECONDARY_VOLTAGE_NOT_IN_DATA", "info",
+                    f"{schema.secondary_kv} is absent or blank: the nominal system comes from lv_kv "
+                    f"({options.lv_kv:g} kV) alone")
+    elif secondary_phases == 3:
+        if abs(kv - options.lv_kv) > 1e-6:
+            raise BdgdBuildError(
+                f"Transformer {tid}: {schema.secondary_kv} is {kv:g} kV (line-line, three-phase secondary) but "
+                f"lv_kv is {options.lv_kv:g}; pass lv_kv={kv:g} (or --lv-kv {kv:g}).")
+    else:
+        quality.add("SECONDARY_VOLTAGE_NOT_CHECKED", "warning",
+                    f"{schema.secondary_kv} of a transformer whose secondary phase code is "
+                    f"{phase_code or 'missing'} is not read as a line-line voltage and was not compared with lv_kv", 1)
+    level = level_for_line_line_kv(options.lv_kv)
+    if level is None:
+        quality.add("VOLTAGE_LEVEL_UNSUPPORTED", "warning",
+                    f"lv_kv {options.lv_kv:g} is neither 0.38 (380/220 V) nor 0.22 (220/127 V): no PRODIST Module 8 "
+                    "band table is selected for this feeder; choose the criterion by hand", 1)
+        quality.stats["voltage_level"] = None
+        return None
+    quality.add("VOLTAGE_LEVEL", "info",
+                f"{level.name} V system ({level.annex_table}); default base phase-neutral "
+                f"{level.phase_neutral_kv * 1000:g} V -> {level.criterion_phase_neutral}, line-line "
+                f"{level.line_line_kv * 1000:g} V -> {level.criterion_line_line}")
+    quality.stats.update({
+        "voltage_level": level.name, "nominal_line_line_v": level.line_line_kv * 1000.0,
+        "nominal_phase_neutral_v": level.phase_neutral_kv * 1000.0, "annex_table": level.annex_table,
+        "criterion_phase_neutral": level.criterion_phase_neutral, "criterion_line_line": level.criterion_line_line,
+        "default_base": "phase_neutral", "secondary_kv_in_data": kv if np.isfinite(kv) else None,
+    })
+    return level
+
+
 def build_lv_network(
     tables: dict[str, pd.DataFrame],
     transformer_id: str,
@@ -250,6 +291,7 @@ def build_lv_network(
     kva = float(to_number(pd.Series([tr_row[schema.rated_kva]])).iloc[0])
     if not np.isfinite(kva) or kva <= 0:
         raise BdgdBuildError(f"Transformer {tid}: invalid rated power {tr_row[schema.rated_kva]!r}.")
+    level = _check_voltage_level(tr_row, schema, options, tid, report)
 
     # --- branches -----------------------------------------------------------
     parts = [tables[schema.lv_segments].assign(_kind="segment")]
@@ -358,6 +400,13 @@ def build_lv_network(
     con = con[con["_kwh"] > 0]
     if con.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV consumer with energy.")
+    if level is not None and schema.consumer_voltage_code in con:
+        off = ~con[schema.consumer_voltage_code].isin(level.consumer_codes)
+        if off.any():
+            quality.add("CONSUMER_VOLTAGE_CODE_MISMATCH", "warning",
+                        f"consumer(s) whose {schema.consumer_voltage_code} is not one of {level.consumer_codes} "
+                        f"(phase-neutral, line-line) expected in a {level.name} V system; this convention is "
+                        f"{level.consumer_codes_status}", int(off.sum()))
     curve_lf = _curve_load_factors(tables, schema)
     codes = con[schema.load_curve_type] if schema.load_curve_type in con else pd.Series("", index=con.index)
     lf = codes.map(curve_lf)
