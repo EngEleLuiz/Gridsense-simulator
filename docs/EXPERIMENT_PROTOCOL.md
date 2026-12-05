@@ -115,7 +115,7 @@ make protocol-v4          # python scripts/run_protocol.py --protocol protocol/p
 ## Before the long runs
 
 1. Freeze `docs/HYPOTHESES.md` (date, commit, advisor).
-2. `python scripts/run_protocol.py --protocol protocol/protocol-v2.json --list` names the criteria still marked `to_verify`. Clear them against Annex VIII of REN 956/2021, or run knowingly: every run marker and every result records the flag, and the report lists the affected rows.
+2. `python scripts/run_protocol.py --protocol protocol/protocol-v2.json --list` names the criteria still marked `to_verify`: the PRODIST Module 8 criteria are cleared (read in REN 956/2021, v14 not read), `en50160_weekly` is not (EN 50160 not read). Clear it against the standard, or run knowingly: every run marker and every result records the flag, and the report lists the affected rows.
 3. `make validate-opendss` on the machine that will produce the results.
 4. `make env-lock`, commit, tag; run on the clean tree.
 

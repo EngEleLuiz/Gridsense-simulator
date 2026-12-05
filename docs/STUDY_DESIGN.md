@@ -83,7 +83,7 @@ The gaps therefore separate two effects: the cost of choosing the critical point
 | London load, not Brazilian | Explicit delimitation; sensitivity with other load sources is possible (SimBench, Ausgrid) |
 | Benchmark network, balanced | Delimitation; per-bus diversity planned |
 | PV fleet of ~10 km, not one feeder | Fleet average is smoother than a single roof; noted |
-| PRODIST band edges from secondary sources | Marked `to_verify` with a `verification` note (they agree with the ARSESP guide; Annex VIII of REN 956/2021 still to be read); `--require-verified-criteria` refuses to run on them |
+| PRODIST band edges | Read in the ANEEL file of Module 8 v13 (REN 956/2021, Annex 8.A; Internet Archive snapshot 2025-09-24), `to_verify: false`; v14 (REN 1.137/2025) not read, inferred unchanged. Only `en50160_weekly` stays `to_verify` (EN 50160 not read); `--require-verified-criteria` refuses to run on it |
 | Tap fixed (C8) | MV/LV distribution transformers usually have off-load taps (to confirm); protocol v3, group H, measures the dependence on the source voltage |
 | PV at unity power factor | Protocol v3, group G (0.95, 0.92 inductive) |
 | 10-minute criterion on 15-minute data (main case) | Recorded per result; bias curve measured on 5-minute London data (protocol v3, group I) |

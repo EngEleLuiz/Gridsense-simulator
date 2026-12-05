@@ -149,11 +149,21 @@ If the transformer's `TEN_LIN_SE` disagrees with `--lv-kv` for a three-phase sec
 build stops and names the value to pass; for a single-phase or two-phase secondary the
 value is a phase-neutral voltage, so it is not compared (`SECONDARY_VOLTAGE_NOT_CHECKED`).
 
-Band edges were read in the text of Annex VIII of REN 956/2021 (Annex 8.A, Tables 4 and 5)
-through a third-party copy; the ANEEL PDF could not be downloaded. **Unverified**: whether
-Module 8 v14 (REN 1.137/2025) kept those numbers, and the inequality signs (read as
-inclusive). The 2012 text (revision 4) used other edges, which is why each criteria file
-pins the revision it encodes and keeps `to_verify`.
+Band edges and inequality signs were read in the ANEEL file of Module 8 v13 (REN 956/2021,
+Annex 8.A, Tables 4 and 5, items 26.2, 26.5, 26.6, 28 and 87; Internet Archive snapshot
+2025-09-24, read 2026-12-05): adequate band inclusive at both ends, outer precarious edge
+inclusive, critical strict. The criteria are therefore `to_verify: false` for that revision.
+**Unverified**: Module 8 v14 (REN 1.137/2025), which was not read (the amending act does not
+touch Annex 8.A or items 18-28 and 79-88, so the numbers are inferred unchanged), and which
+table column is line-line and which is phase-neutral (inferred from the nominal designation;
+the tables do not label them). The 2012 text (revision 4) used other edges, which is why each
+criteria file pins the revision it encodes.
+
+Departures of the duration criterion from the text: a reading counts when the worst bus of
+the voltage scope violates (item 26.5 counts the worst phase per consumer); every 168 h window
+must comply (item 26.7, eventual measurement) rather than the monthly mean of item 26.6; the
+baseline relief is a project extension; no interval is purged (items 26.3 and 87), so a
+non-converged step counts as critical; thresholds carry a 1e-6 pu tolerance.
 
 ## Data-quality report
 
