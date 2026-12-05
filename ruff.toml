@@ -1,0 +1,8 @@
+# Ruff configuration. It mirrors what CI enforces (.github/workflows/tests.yml, job "lint", and `make lint`):
+# syntax errors and undefined names block; the rest of pyflakes is advisory. No formatter and no style
+# rules are enabled on purpose: the code base is not formatted by ruff and must not be mass-reformatted.
+target-version = "py310"
+extend-exclude = ["transform/dbt_packages", "transform/target"]
+
+[lint]
+select = ["E9", "F"]
