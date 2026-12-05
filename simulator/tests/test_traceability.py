@@ -212,3 +212,90 @@ def test_documented_gate_commands_include_the_validation_report_directory() -> N
             assert needed <= set(tokens[:tokens.index("--docs")]), f"{name}: {m.group(0)}"
             seen += 1
     assert seen == 2
+
+
+# --- rows of a benchmark that belongs to no frozen protocol -----------------------------------------------
+
+BENCH = {"protocol_applicable": False, "protocol_id": None, "protocol_sha256": None}
+
+
+def test_benchmark_row_without_a_protocol_traces_when_it_says_so(tmp_path, capsys) -> None:
+    out, pdir = _validation(tmp_path, **BENCH)
+    assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 0
+    assert "1 cited number(s), 0 problem(s)." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("override, expected", [
+    ({"git_commit": None}, "row has no git_commit"),            # commit and device are still required
+    ({"device": None}, "row has no device"),
+])
+def test_benchmark_row_still_needs_commit_and_device(tmp_path, capsys, override, expected) -> None:
+    out, pdir = _validation(tmp_path, **BENCH, **override)
+    assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 1
+    assert expected in capsys.readouterr().err
+
+
+def test_a_row_that_does_not_declare_protocol_applicable_false_still_needs_a_protocol(tmp_path, capsys) -> None:
+    out, pdir = _validation(tmp_path, protocol_id=None, protocol_sha256=None)
+    assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 1
+    assert "row has no protocol_id" in capsys.readouterr().err
+
+
+# --- --strict-tables: every decimal in a table row needs a trace tag -------------------------------------
+
+TABLE_TAG = "{{trace protocol=protocol-t run=D-x method=deterministic field=lambda_max}}"
+TABLE = ("| Case | lambda | note |\n|---|---|---|\n"
+         f"| a | 1.574 {TABLE_TAG} | ok |\n")
+
+
+_CASE = iter(range(1000))
+
+
+def _strict(tmp_path: Path, text: str, name: str = "doc.md") -> int:
+    """Run the checker with --strict-tables on one document (its own folder per call)."""
+    base = tmp_path / f"case{next(_CASE)}"
+    base.mkdir()
+    out, pdir = _results(base)
+    doc = base / name
+    doc.write_text(text + f"\nCapacity is 1.57 {TAG}.\n", encoding="utf-8")        # a tag, so --require-tags passes
+    return _run(out, pdir, doc, "--strict-tables")
+
+
+def test_strict_tables_passes_when_every_table_decimal_is_tagged(tmp_path) -> None:
+    assert _strict(tmp_path, TABLE) == 0
+
+
+def test_strict_tables_flags_an_untagged_decimal_and_scientific_number(tmp_path, capsys) -> None:
+    text = TABLE + "| b | 2.25 | max dV 3.1e-09 |\n| c | 4 | 1.1e-3 |\n"
+    assert _strict(tmp_path, text) == 1
+    err = capsys.readouterr().err
+    assert "2.25 [table]" in err and "3.1e-09 [table]" in err and "1.1e-3 [table]" in err
+    assert "1.574" not in err and ": 4 " not in err                       # tagged number and a plain integer pass
+
+
+def test_strict_tables_ignores_prose_and_decimals_inside_a_trace_tag(tmp_path) -> None:
+    noted = TABLE.replace("field=lambda_max}}", "field=lambda_max note=v1.5}}")
+    assert _strict(tmp_path, "Prose with 9.99 outside any table.\n\n" + noted) == 0
+
+
+def test_strict_tables_honours_the_allowlist_marker(tmp_path) -> None:
+    text = "<!-- trace: parameters -->\n\n| p | value |\n|---|---|\n| tolerance | 0.01 |\n"
+    assert _strict(tmp_path, text) == 0
+    assert _strict(tmp_path, "<!-- trace: timing -->\n| t | s |\n|---|---|\n| run | 0.5 |\n") == 0
+    assert _strict(tmp_path, "<!-- trace: whatever -->\n\n| p | value |\n|---|---|\n| tolerance | 0.01 |\n") == 1
+
+
+def test_the_allowlist_marker_covers_only_the_table_that_follows_it(tmp_path, capsys) -> None:
+    text = "<!-- trace: parameters -->\n\n| p | v |\n|---|---|\n| a | 0.01 |\n\nText.\n\n| q | v |\n|---|---|\n| b | 0.02 |\n"
+    assert _strict(tmp_path, text) == 1
+    assert "0.02 [table]" in capsys.readouterr().err
+
+
+def test_strict_tables_skips_code_fences_and_changes_notes(tmp_path) -> None:
+    assert _strict(tmp_path, "```\n| a | 1.25 |\n```\n") == 0
+    assert _strict(tmp_path, "| a | 1.25 |\n|---|---|\n", name="CHANGES_phase9.md") == 0   # owner exemption
+    assert _strict(tmp_path, "| a | 1.25 |\n|---|---|\n", name="CODE_REVIEW_x.md") == 1  # not exempt (undecided)
+
+
+def test_strict_tables_ignores_version_numbers(tmp_path) -> None:
+    assert _strict(tmp_path, "| tool | version |\n|---|---|\n| pandapower | 3.5.6 |\n| release | v0.1.0 |\n") == 0

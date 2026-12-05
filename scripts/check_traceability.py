@@ -31,6 +31,18 @@ directories); the cited value must match the row's ``field`` at the printed prec
 (also for scientific notation), and the row must record ``git_commit``, ``device``,
 ``protocol_id`` and a ``protocol_sha256`` equal to the hash of that protocol file now.
 
+A report row that belongs to no frozen protocol (for example the benchmark written by
+``scripts/benchmark_power_flow.py``) says ``"protocol_applicable": false``; for it the
+checker does not ask for ``protocol_id`` and ``protocol_sha256``, but still requires the
+git commit and the device.
+
+``--strict-tables`` also fails for every decimal (scientific notation included) inside a
+markdown table row that has no trace tag after it. Skipped: ``docs/CHANGES_*.md`` (owner
+exemption: historical phase notes), fenced code blocks, and tables preceded by a comment
+``<!-- trace: parameters -->`` (inputs and settings, not results) or
+``<!-- trace: timing -->`` (wall times of a run: measured and machine-dependent, not
+results; the text must say so).
+
 Exit code 1 when any tag fails (or, with ``--require-tags``, when there is none), 2 on
 bad arguments::
 
@@ -53,6 +65,9 @@ ROOT = Path(__file__).resolve().parents[1]
 # <number><short unit text>{{trace key=value ...}}
 TAG = re.compile(r"(?P<num>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?P<unit>[^\d\n{]{0,16}?)\{\{trace (?P<attrs>[^}\n]*)\}\}")
 NUMBER = re.compile(r"\d+\.\d+")                  # decimals inside a text field
+DECIMAL = re.compile(r"(?<![\d.])(?:\d+\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)(?![\w]|\.\d)")
+TRACE_SPAN = re.compile(r"\{\{trace[^}\n]*\}\}")
+ALLOW_TABLE = re.compile(r"<!--\s*trace:\s*(parameters|timing)\s*-->")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -135,11 +150,14 @@ def check_validation_citation(c: Citation, results: list[Path], protocol_dir: Pa
         problems.append(f"field {c.field!r} is not a number in the row (got {value!r})")
     elif _differs(value, c.number):
         problems.append(f"text says {c.number} but the row has {c.field} = {value}")
-    for key in ("git_commit", "device", "protocol_id"):
+    needs_protocol = row.get("protocol_applicable") is not False
+    for key in ("git_commit", "device", *(("protocol_id",) if needs_protocol else ())):
         if not row.get(key):
             problems.append(f"row has no {key}")
     sha = row.get("protocol_sha256")
-    if not isinstance(sha, str) or not SHA256.match(sha):
+    if not needs_protocol:
+        pass
+    elif not isinstance(sha, str) or not SHA256.match(sha):
         problems.append("row has no protocol_sha256")
     elif row.get("protocol_id"):
         pfile = protocol_dir / f"{row['protocol_id']}.json"
@@ -195,6 +213,34 @@ def check_citation(c: Citation, rows: dict[tuple[str, str, str], dict], protocol
     return problems
 
 
+def untagged_table_decimals(path: Path) -> list[tuple[int, str]]:
+    """(line, number) of every decimal in a markdown table row without a trace tag after it.
+
+    Fenced code blocks and tables allowlisted with ``<!-- trace: parameters|timing -->`` are skipped.
+    """
+    out: list[tuple[int, str]] = []
+    lines = path.read_text(encoding="utf-8").splitlines()
+    fenced = in_table = allowed = False
+    for n, line in enumerate(lines, 1):
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        if fenced or not line.lstrip().startswith("|"):
+            in_table = False
+            continue
+        if not in_table:                       # first row of a table: look back for the allowlist comment
+            in_table = True
+            prev = next((x for x in reversed(lines[:n - 1]) if x.strip()), "")
+            allowed = bool(ALLOW_TABLE.fullmatch(prev.strip()))
+        if allowed:
+            continue
+        tagged = {m.end("num") for m in TAG.finditer(line)}
+        spans = [m.span() for m in TRACE_SPAN.finditer(line)]
+        for m in DECIMAL.finditer(line):
+            if m.end() not in tagged and not any(a <= m.start() < b for a, b in spans):
+                out.append((n, m.group()))
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--results", nargs="+", required=True, type=Path,
@@ -204,6 +250,9 @@ def main(argv: list[str] | None = None) -> int:
                         "(default: README.md and docs/*.md).")
     p.add_argument("--protocol-dir", type=Path, default=ROOT / "protocol")
     p.add_argument("--require-tags", action="store_true", help="Fail when no cited number carries a trace tag.")
+    p.add_argument("--strict-tables", action="store_true",
+                   help="Also fail for every decimal in a markdown table row without a trace tag "
+                        "(docs/CHANGES_*.md and tables marked <!-- trace: parameters|timing --> are skipped).")
     args = p.parse_args(argv)
 
     docs = args.docs or [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
@@ -226,6 +275,15 @@ def main(argv: list[str] | None = None) -> int:
         for problem in found:
             failures += 1
             print(f"{c.file}:{c.line}: {c.number} [{where}]: {problem}", file=sys.stderr)
+    if args.strict_tables:
+        for d in docs:
+            if d.name.startswith("CHANGES_"):
+                continue
+            for line_no, number in untagged_table_decimals(d):
+                failures += 1
+                print(f"{d}:{line_no}: {number} [table]: decimal in a table row without a trace tag "
+                      "(tag it, or mark the table <!-- trace: parameters --> / <!-- trace: timing -->)",
+                      file=sys.stderr)
     print(f"{len(citations)} cited number(s), {failures} problem(s).")
     return 1 if failures else 0
 
