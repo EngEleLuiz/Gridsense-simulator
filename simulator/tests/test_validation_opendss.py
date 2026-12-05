@@ -137,7 +137,7 @@ def test_validation_script(tmp_path, capsys) -> None:
     import validate_against_opendss as script
 
     code = script.main(["--networks", "cigre_lv", "kerber_landnetz", "ieee_european_lv_offpeak",
-                        "--frameworks", "prodist_m8_bt", "--out", str(tmp_path)])
+                        "--frameworks", "prodist_m8_bt", "--out", str(tmp_path), "--data-out", str(tmp_path / "flat")])
     assert code == 0                                                     # unsupported networks do not fail the check
     report = json.loads((tmp_path / "opendss.json").read_text(encoding="utf-8"))
     status = {r["network"]: r["status"] for r in report["rows"]}
@@ -146,7 +146,16 @@ def test_validation_script(tmp_path, capsys) -> None:
     assert all(r["abs_dlambda"] <= 0.01 and set(r["states"]) == {"no_pv", "at_capacity", "above_capacity"} for r in ok)
     assert all(np.isfinite(r["max_abs_dv_pu"]) for r in ok)
     assert "2 agree, 0 differ, 1 not covered" in capsys.readouterr().out
+    # the flat report: one row per network and criterion, each with its own provenance, for check_traceability
+    (flat_file,) = (tmp_path / "flat").glob("opendss-*.json")
+    flat = {(r["network"], r["criterion"]): r for r in json.loads(flat_file.read_text(encoding="utf-8"))["rows"]}
+    assert set(flat) == {("cigre_lv", "prodist_m8_bt"), ("kerber_landnetz", "prodist_m8_bt"),
+                         ("ieee_european_lv_offpeak", "prodist_m8_bt")}
+    row = flat["cigre_lv", "prodist_m8_bt"]
+    assert row["max_abs_dv_pu"] == next(r for r in report["rows"] if r["network"] == "cigre_lv")["max_abs_dv_pu"]
+    assert row["device"] == "cpu" and row["protocol_id"] == "protocol-v2" and len(row["protocol_sha256"]) == 64
+    assert row["git_commit"] == report["provenance"]["git_commit"] and row["lambda_opendss"] is not None
     assert "| cigre_lv | prodist_m8_bt |" in (tmp_path / "opendss.md").read_text(encoding="utf-8")
     # an impossible acceptance threshold turns the same comparison into a failure
     assert script.main(["--networks", "kerber_landnetz", "--frameworks", "prodist_m8_bt", "--max-dv", "1e-9",
-                        "--out", str(tmp_path / "strict")]) == 1
+                        "--out", str(tmp_path / "strict"), "--data-out", str(tmp_path / "strict")]) == 1
