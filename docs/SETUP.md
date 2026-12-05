@@ -226,7 +226,7 @@ numbers to cite must come from a clean, tagged commit, with `HYPOTHESES.md`
 frozen before the runs.
 
 ```powershell
-python -m pip freeze --exclude-editable > protocol\environment.lock.txt   # commit it with the tag
+python scripts\freeze_environment.py   # rewrites environment.lock.txt (repository root); commit it with the tag
 python scripts\run_protocol.py --protocol protocol\protocol-v2.json --list
 python scripts\run_protocol.py --protocol protocol\protocol-v2.json
 python scripts\run_protocol.py --protocol protocol\protocol-v3.json

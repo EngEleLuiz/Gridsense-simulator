@@ -310,6 +310,19 @@ curl "http://localhost:8000/api/v1/hosting-capacity/compare?network=cigre_lv&fra
 curl "http://localhost:8000/api/v1/hosting-capacity/compare?comparable_only=false"   # audit failed/legacy rows
 ```
 
+## Reproducibility
+
+- `environment.lock.txt` pins the exact versions of the packages used for the committed results
+  (Python 3.14.10). Install with `python -m pip install -r environment.lock.txt` and then
+  `python -m pip install -e simulator --no-deps`; `make env-lock` rewrites it.
+- `provenance/results-summary.csv`, `provenance/validation-summary.csv` and
+  `provenance/results-manifest.sha256` summarise the git-ignored `data/` results: every row carries the
+  git commit, protocol SHA-256 and device, and the manifest holds a SHA-256 for every result file.
+  `python scripts/build_results_summary.py --check` verifies them against a local `data/`.
+- Numbers in the documentation carry trace tags checked by `scripts/check_traceability.py`
+  (see [`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md)). How to contribute, run the gate and
+  keep protocols frozen: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
 ## Tests and CI
 
 ```bash
