@@ -16,7 +16,9 @@ pair of numbers, because the frameworks are not interchangeable:
     edge 1.05 = 231/220 is exact, but the lower edge 0.92 is a rounding of
     the regulation's 202/220 = 0.9182 (117/127 = 0.9213 and 350/380 =
     0.9211 on the other bases), i.e. 0.0018 pu stricter on the lower side.
-    It decides only the baseline feasibility, never a PV-side capacity.
+    At unity power factor PV only raises voltage, so the lower edge decides
+    the baseline feasibility; at pf<1 it is checked at every PV level and
+    could bind.
     Changing it would change published numbers, so it is a decision for a
     new protocol version, not a fix. The duration criteria in :mod:`.duration`
     use the exact edges.
@@ -92,29 +94,50 @@ class NetworkLimits:
 
 @dataclass(frozen=True)
 class VoltageFramework:
-    """A named voltage band from a standard or regulation."""
+    """A named voltage band from a standard or regulation.
+
+    Attributes:
+        reference: Where the band comes from.
+        to_verify: ``True`` until the band has been checked against the
+            text of the regulation or standard (regulation values are data
+            with a source and a verification flag).
+        verification: What was read to clear (or not clear) ``to_verify``.
+    """
 
     name: str
     v_min_pu: float
     v_max_pu: float
     kind: CriterionKind
     reference: str
+    to_verify: bool = True
+    verification: str = ""
 
 
 FRAMEWORKS: dict[str, VoltageFramework] = {
     "ansi_c84_range_a": VoltageFramework(
         "ansi_c84_range_a", 0.95, 1.05, CriterionKind.INSTANTANEOUS,
         "ANSI C84.1, Range A (service voltage)",
+        to_verify=True,
+        verification="ANSI C84.1 not read; edition and table unverified",
     ),
     "prodist_m8_bt": VoltageFramework(
         "prodist_m8_bt", 0.92, 1.05, CriterionKind.INSTANTANEOUS,
         "ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021), Tables 4/5, faixa adequada BT "
         "202-231 V on 220 V = 0.9182-1.05 pu; lower edge kept at 0.92 (known deviation, frozen results); "
         "v14 (REN 1.137/2025) not read",
+        to_verify=False,
+        verification=(
+            "Annex 8.A (Annex VIII of REN 956/2021), Tables 4 and 5, read in the Module 8 v13 PDF "
+            "(Internet Archive snapshot of the ANEEL file, 2025-09-24) on 2026-12-05; v14 "
+            "(REN 1.137/2025) not read, inferred unchanged. Lower edge 0.92 vs 202/220 = 0.9182 "
+            "is a known deviation kept for continuity of frozen results"
+        ),
     ),
     "en50160_envelope": VoltageFramework(
         "en50160_envelope", 0.90, 1.10, CriterionKind.STATISTICAL,
         "EN 50160, +-10% (95% of 10-min means per week)",
+        to_verify=True,
+        verification="EN 50160 not read; edition and clause unverified",
     ),
 }
 
