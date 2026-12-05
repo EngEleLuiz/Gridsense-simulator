@@ -196,3 +196,20 @@ def test_validation_row_without_provenance_fails(tmp_path, capsys, override, exp
     out, pdir = _validation(tmp_path, **override)
     assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 1
     assert expected in capsys.readouterr().err
+
+
+def test_documented_gate_commands_include_the_validation_report_directory() -> None:
+    """--docs picks up docs/VALIDATION.md, whose source=validation tags need data/validation."""
+    import re
+    import shlex
+
+    root = Path(__file__).resolve().parents[2]
+    needed = {"data/protocol-v2", "data/protocol-v3", "data/protocol-v4", "data/validation"}
+    seen = 0
+    for name in ("docs/EXPERIMENT_PROTOCOL.md", "CHANGELOG.md"):
+        text = (root / name).read_text(encoding="utf-8")
+        for m in re.finditer(r"check_traceability\.py --results ([^`\n]*)", text):
+            tokens = shlex.split(m.group(1))
+            assert needed <= set(tokens[:tokens.index("--docs")]), f"{name}: {m.group(0)}"
+            seen += 1
+    assert seen == 2

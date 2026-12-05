@@ -21,7 +21,7 @@ Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
 - Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
   licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
 - Checklist item A2 (traceable numbers) is PASS:
-  `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 --docs docs --require-tags`
+  `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 data/validation --docs docs --require-tags`
   exits 0.
 - A4 (solver validation current) and M7 (release engineering) are PASS.
 - This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
