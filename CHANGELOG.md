@@ -44,6 +44,9 @@ commit) and pushes it. Agents never create tags or push.
   `baseline_infeasible` row).
 
 ### Changed
+- README: the "First real-data QSTS numbers" table (10 untraced numbers from a real-data run outside the
+  frozen protocols) is replaced by a sentence pointing to `docs/CHANGES_phase7-real-datasets.md`, which
+  keeps the numbers as historical, untraced records. The Ausgrid input file is not available locally.
 - README "Current numbers", stochastic p10 row (`cigre_lv`, PRODIST M8 BT, x0.25, seed 42, n = 40):
   lambda 0.44 to 0.453, 95 % CI 0.28-0.53 to 0.305-0.547, total PV 0.30 to 0.311 MW. The old values
   were taken from `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
