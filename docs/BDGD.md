@@ -101,7 +101,8 @@ Two limits of the capacity runs have no regulatory source behind them (`docs/REG
 factor is a study parameter: PRODIST Module 8 (v13, item 41) sets 0.92 to 1.00 only for Group A units and
 inter-distributor points, and no power-factor rule for LV microgeneration was found in Module 8 or Module 3
 (v8). The transformer loading limit (default 100 % of the rating) is an engineering assumption: no loading
-criterion was found in Module 8 v13 or Module 3 v8, and REN 1.000 was not searched for one. It binds on several
+criterion was found in the Module 8 v13 items or the parts of Module 3 v8 that were read (v14 and v9 are
+unread), and REN 1.000, read only in part, was not searched for one. It binds on several
 networks, so it decides some capacities.
 
 ### The balanced-model limitation
