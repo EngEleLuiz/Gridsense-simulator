@@ -66,8 +66,8 @@ class NetworkLimits:
         max_line_loading_percent, max_trafo_loading_percent: Thermal limits.
             100 % is an engineering assumption: Module 8 defines no loading
             criterion, so these limits have no regulatory source (they bind
-            several results, which is why protocol v4 sweeps the transformer
-            limit).
+            several results, which is why the protocol-v5 skeleton, not yet frozen,
+            sweeps the transformer limit with ``--max-trafo-loading-percent``).
         framework: Name of the regulatory framework the band comes from.
         kind: Instantaneous vs statistical (see module docstring).
         voltage_levels_kv: If set, only buses at these nominal voltages

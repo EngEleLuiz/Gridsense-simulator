@@ -46,6 +46,7 @@ Run with::
 from __future__ import annotations
 
 import argparse
+import contextlib
 import dataclasses
 import json
 import logging
@@ -74,6 +75,7 @@ from gridsense_sim.hosting_capacity import (
     find_hosting_capacity_deterministic,
     find_hosting_capacity_qsts,
 )
+from gridsense_sim.hosting_capacity import limits as _limits_module
 from gridsense_sim.hosting_capacity.allocation import MIN_PV_POWER_FACTOR
 from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA, load_criterion_file
 from gridsense_sim.hosting_capacity.qsts import DEFAULT_STEPS_PER_DAY, DEFAULT_TOTAL_STEPS
@@ -93,6 +95,7 @@ from gridsense_sim.provenance import collect_provenance
 logger = logging.getLogger("gridsense_sim.run_hosting_capacity_study")
 
 PAYLOAD_SCHEMA_VERSION = 2
+DEFAULT_MAX_TRAFO_LOADING_PERCENT = 100.0   # NetworkLimits default; an engineering assumption (no Module 8 source)
 METHODS: tuple[str, ...] = ("deterministic", "stochastic", "qsts")
 
 HC_BRONZE_SCHEMA = pa.schema(
@@ -117,6 +120,35 @@ def _finite(x: float | None) -> float | None:
     if x is None or not math.isfinite(x):
         return None
     return float(x)
+
+
+@contextlib.contextmanager
+def _trafo_limit_override(percent: float | None):
+    """Run the estimators with ``max_trafo_loading_percent`` set to ``percent``.
+
+    Every estimator builds its limits with ``limits_for`` (each module imported the name), so the
+    override replaces that function in ``limits`` and in every ``gridsense_sim.hosting_capacity``
+    module that bound it, and restores them on exit, also for modules imported meanwhile (the torch
+    backend is imported lazily). ``None`` changes nothing: runs without the option are untouched.
+    """
+    if percent is None:
+        yield
+        return
+    original = _limits_module.limits_for
+
+    def overridden(network_name: str, framework: str | None = None):
+        return dataclasses.replace(original(network_name, framework), max_trafo_loading_percent=percent)
+
+    def rebind(old, new) -> None:
+        for name, module in list(sys.modules.items()):
+            if name.startswith("gridsense_sim.hosting_capacity") and getattr(module, "limits_for", None) is old:
+                module.limits_for = new
+
+    rebind(original, overridden)
+    try:
+        yield
+    finally:
+        rebind(overridden, original)
 
 
 def _envelope(method: str, network: str, params: dict[str, Any], provenance: dict) -> dict:
@@ -412,6 +444,7 @@ def build_records(
     }
 
     records: list[dict] = []
+    trafo_limit = (context_info or {}).get("max_trafo_loading_percent")   # only set when not the default
     for method in methods:
         params, run = runners[method]
         payload = _envelope(method, network_name, _jsonable(params), provenance)
@@ -419,7 +452,8 @@ def build_records(
         # A2: every row names the device, failed ones too: the one requested for the torch QSTS, else "cpu".
         payload["device"] = (params.get("device") if params.get("backend") == "torch" else None) or "cpu"
         try:
-            payload.update(run(factory()))
+            with _trafo_limit_override(trafo_limit):
+                payload.update(run(factory()))
         except HostingCapacityError as exc:
             payload.update(
                 status=exc.status,
@@ -447,6 +481,8 @@ def build_records(
                 method, payload.get("lambda_max"), payload.get("total_pv_mw"),
                 payload.get("binding_constraint"),
             )
+        if trafo_limit is not None and isinstance(payload.get("conditions"), dict):
+            payload["conditions"]["max_trafo_loading_percent"] = trafo_limit
         records.append(
             {
                 "network": network_name,
@@ -588,6 +624,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Fixed inductive power factor of the study PV (Q = -P tan(acos(pf)), inverter "
                         f"rated S = P / pf). 1.0 = unity (default); allowed range [{MIN_PV_POWER_FACTOR}, 1]. "
                         "Balanced networks only. Recorded in conditions.pv_power_factor.")
+    p.add_argument("--max-trafo-loading-percent", type=float, default=DEFAULT_MAX_TRAFO_LOADING_PERCENT,
+                   help="Transformer loading limit, percent of rating, applied by every method (default "
+                        f"{DEFAULT_MAX_TRAFO_LOADING_PERCENT:g}: an engineering assumption, Module 8 defines "
+                        "none). Must be > 0. Recorded in params and conditions only when it is not the "
+                        "default, so existing rows are unchanged.")
     p.add_argument("--existing-pv", default="remove", choices=EXISTING_PV_POLICIES,
                    help="PV already installed in the network (SimBench grids): 'remove' = capacity "
                         "on an empty network (default, comparable across networks); 'keep' = "
@@ -653,6 +694,7 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
     checks = [
         (args.load_scale is None or args.load_scale > 0, "--load-scale must be > 0"),
         (args.tolerance > 0, "--tolerance must be > 0"),
+        (args.max_trafo_loading_percent > 0, "--max-trafo-loading-percent must be > 0"),
         (args.source_vm_pu is None or 0.9 <= args.source_vm_pu <= 1.1,
          "--source-vm-pu must be in [0.9, 1.1]"),
         (MIN_PV_POWER_FACTOR <= args.pv_power_factor <= 1.0,
@@ -817,6 +859,9 @@ def main(argv: list[str] | None = None) -> None:
         logger.info("QSTS on real series %s (%s, manifest %s)", args.qsts_series,
                     real.series.source, real.manifest_sha256[:12])
     source_info: dict[str, Any] = {}
+    trafo_info: dict[str, Any] = {}
+    if args.max_trafo_loading_percent != DEFAULT_MAX_TRAFO_LOADING_PERCENT:
+        trafo_info = {"max_trafo_loading_percent": args.max_trafo_loading_percent}
     if args.source_vm_pu is not None and not three_phase:
         # Balanced networks: the override is applied to the network itself, so the three
         # methods and both QSTS backends see the same source (three-phase estimators take
@@ -853,7 +898,7 @@ def main(argv: list[str] | None = None) -> None:
         qsts_series=qsts_series,
         qsts_series_info=qsts_series_info,
         snapshot_info=snapshot_info,
-        context_info={**source_info, "existing_pv": args.existing_pv, "run_label": args.run_label,
+        context_info={**source_info, **trafo_info, "existing_pv": args.existing_pv, "run_label": args.run_label,
                       "network_kind": NETWORKS[args.network].kind,
                       "network_country": NETWORKS[args.network].country,
                       "network_source": NETWORKS[args.network].source},
