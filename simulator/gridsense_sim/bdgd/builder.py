@@ -262,14 +262,18 @@ def _check_voltage_level(tr_row: pd.Series, schema: BdgdSchema, options: BuildOp
         quality.stats["voltage_level"] = None
         return None
     quality.add("VOLTAGE_LEVEL", "info",
-                f"{level.name} V system ({level.annex_table}); default base phase-neutral "
-                f"{level.phase_neutral_kv * 1000:g} V -> {level.criterion_phase_neutral}, line-line "
-                f"{level.line_line_kv * 1000:g} V -> {level.criterion_line_line}")
+                f"{level.name} V system ({level.annex_table}); default base line-line "
+                f"{level.line_line_kv * 1000:g} V -> {level.criterion_line_line} (exact: vm_pu = V_LL / vn_kv); "
+                f"phase-neutral {level.phase_neutral_kv * 1000:g} V -> {level.criterion_phase_neutral} is "
+                f"approximate on the bus pu scale (V_LL / sqrt(3) is "
+                f"{level.phase_neutral_pu_error_percent:.3f} % off the nominal phase-neutral voltage)")
     quality.stats.update({
         "voltage_level": level.name, "nominal_line_line_v": level.line_line_kv * 1000.0,
         "nominal_phase_neutral_v": level.phase_neutral_kv * 1000.0, "annex_table": level.annex_table,
         "criterion_phase_neutral": level.criterion_phase_neutral, "criterion_line_line": level.criterion_line_line,
-        "default_base": "phase_neutral", "secondary_kv_in_data": kv if np.isfinite(kv) else None,
+        "default_base": "line_line",
+        "phase_neutral_pu_error_percent": level.phase_neutral_pu_error_percent,
+        "secondary_kv_in_data": kv if np.isfinite(kv) else None,
     })
     return level
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -307,14 +308,21 @@ def test_voltage_level_380_220(src) -> None:
     assert _lv_volts(net) == {0.38}
     st = rep.quality.stats
     assert st["voltage_level"] == "380/220" and st["nominal_line_line_v"] == 380 and st["nominal_phase_neutral_v"] == 220
-    assert st["annex_table"] == "Annex 8.A, Table 5" and st["default_base"] == "phase_neutral"
+    assert st["annex_table"] == "Annex 8.A, Table 5" and st["default_base"] == "line_line"
     assert "380/220 V system" in _issues(rep)["VOLTAGE_LEVEL"].detail
-    # bands per nominal voltage: phase-neutral 202-231 / 191-233 V on 220 V, line-line 350-399 / 331-403 V on 380 V
-    assert level_for_line_line_kv(0.38).criterion() == st["criterion_phase_neutral"] == "prodist_m8_drp_drc"
-    assert _band_volts(get_criterion(st["criterion_phase_neutral"]), 0.220) == pytest.approx((202, 231, 191, 233))
+    # default: the line-line column (350-399 / 331-403 V), exact on the 380 V bus: vm_pu = V_LL / vn_kv
     ll = criterion_from_dict(json.loads((CRITERIA / "prodist_m8_380v.json").read_text(encoding="utf-8")))
-    assert level_for_line_line_kv(0.38).criterion("line_line") == st["criterion_line_line"] == ll.name
-    assert _band_volts(ll, 0.380) == pytest.approx((350, 399, 331, 403))
+    assert level_for_line_line_kv(0.38).criterion() == st["criterion_line_line"] == ll.name
+    bus_v = float(net.bus.loc[net.bus["vn_kv"] < 1.0, "vn_kv"].iloc[0]) * 1000.0       # 380 V
+    assert bus_v == 380.0 and _band_volts(ll, bus_v / 1000.0) == pytest.approx((350, 399, 331, 403))
+    # the phase-neutral column is an explicit option and an approximation on this pu scale
+    pn = get_criterion(st["criterion_phase_neutral"])
+    assert level_for_line_line_kv(0.38).criterion("phase_neutral") == pn.name == "prodist_m8_drp_drc"
+    assert _band_volts(pn, 0.220) == pytest.approx((202, 231, 191, 233))                # exact on a 220 V base ...
+    lo_v = pn.adequate_lo_pu * bus_v / math.sqrt(3.0)                                  # ... but on vm_pu of the 380 V
+    assert lo_v == pytest.approx(201.4, abs=0.05) and abs(lo_v - 202.0) > 0.5          # bus it reads 201.4 V, not 202 V
+    assert st["phase_neutral_pu_error_percent"] == pytest.approx(0.28, abs=0.005)
+    assert "approximate" in _issues(rep)["VOLTAGE_LEVEL"].detail
     assert "CONSUMER_VOLTAGE_CODE_MISMATCH" not in _issues(rep)          # 10 (220 V) and 15 (380 V) only
 
 
@@ -324,14 +332,19 @@ def test_voltage_level_220_127(src) -> None:
     assert _lv_volts(net) == {0.22} and len(net.load) == 2
     st = rep.quality.stats
     assert st["voltage_level"] == "220/127" and st["nominal_line_line_v"] == 220 and st["nominal_phase_neutral_v"] == 127
-    assert st["annex_table"] == "Annex 8.A, Table 4" and st["default_base"] == "phase_neutral"
+    assert st["annex_table"] == "Annex 8.A, Table 4" and st["default_base"] == "line_line"
     assert "220/127 V system" in _issues(rep)["VOLTAGE_LEVEL"].detail
-    # bands per nominal voltage: phase-neutral 117-133 / 110-135 V on 127 V, line-line 202-231 / 191-233 V on 220 V
+    # default: the line-line column (202-231 / 191-233 V), the built-in criterion, exact on the 220 V bus
+    ll = get_criterion(st["criterion_line_line"])
+    assert level_for_line_line_kv(0.22).criterion() == st["criterion_line_line"] == "prodist_m8_drp_drc"
+    bus_v = float(net.bus.loc[net.bus["vn_kv"] < 1.0, "vn_kv"].iloc[0]) * 1000.0       # 220 V
+    assert bus_v == 220.0 and _band_volts(ll, bus_v / 1000.0) == pytest.approx((202, 231, 191, 233))
+    # phase-neutral column (117-133 / 110-135 V on 127 V): explicit option, 0.013 % off on this pu scale
     pn = criterion_from_dict(json.loads((CRITERIA / "prodist_m8_127v.json").read_text(encoding="utf-8")))
-    assert level_for_line_line_kv(0.22).criterion() == st["criterion_phase_neutral"] == pn.name
+    assert level_for_line_line_kv(0.22).criterion("phase_neutral") == st["criterion_phase_neutral"] == pn.name
     assert _band_volts(pn, 0.127) == pytest.approx((117, 133, 110, 135))
-    assert level_for_line_line_kv(0.22).criterion("line_line") == st["criterion_line_line"] == "prodist_m8_drp_drc"
-    assert _band_volts(get_criterion(st["criterion_line_line"]), 0.220) == pytest.approx((202, 231, 191, 233))
+    assert pn.adequate_lo_pu * bus_v / math.sqrt(3.0) == pytest.approx(117.0, abs=0.05)
+    assert st["phase_neutral_pu_error_percent"] == pytest.approx(0.0134, abs=0.0005)
     assert "CONSUMER_VOLTAGE_CODE_MISMATCH" not in _issues(rep)          # 6 (127 V) and 10 (220 V) only
     assert "unverified" in LEVELS[1].consumer_codes_status
 
