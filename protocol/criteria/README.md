@@ -24,7 +24,8 @@ Each Annex 8.A column is its own criterion, because the same numbers sit on diff
 the built-in `prodist_m8_drp_drc` (202-231 V on a 220 V base) is both the line-line column of the
 220/127 V table and the phase-neutral column of the 380/220 V table (on a 380 V bus the
 per-unit scale is `V_LL / 380`, so use `prodist_m8_380v.json` there: the 220 V base would
-shift every edge by 0.28 %). The edges changed between
+read 350, 331, 403 and 399 V as 348.9, 329.9, 402.5 and 399.0 V, i.e. -0.31 %, -0.33 %,
+-0.14 % and 0 %). The edges changed between
 Module 8 revisions (the 2012 text had 201-231 V / 116-133 V and 348-396 V), so every file pins the
 revision it encodes in `reference` and `verification`.
 

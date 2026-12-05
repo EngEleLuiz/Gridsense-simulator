@@ -108,8 +108,9 @@ conductor are not represented. Single-, two- and three-phase connections are *co
 over three phases, so the voltage rise on the loaded phase is under-estimated and hosting
 capacity is **over-estimated**. Phase 7.4 measured this on the IEEE European LV feeder
 (unbalanced capacity about 20 % below the balanced equivalent). Further conventions: a
-two-phase consumer is counted as two phases although `TEN_FORN` gives it the line-line
-voltage; a phase code with no `A`, `B` or `C` counts as three phases.
+two-phase consumer is counted as two phases although, in the one file inspected, its
+`TEN_FORN` was code 15 (380 V, line-line; code meanings are from a secondary source, and
+the 127/220 V convention is unverified); a phase code with no `A`, `B` or `C` counts as three phases.
 
 pandapower has `asymmetric_load` and `runpp_3ph`, but they need zero-sequence data for the
 lines and the transformer (BDGD's `SEGCON` has only `R1` and `X1`), the neutral would still
@@ -126,7 +127,7 @@ against the transformer's own `UNTRMT.TEN_LIN_SE`:
 
 | system | `--lv-kv` | Annex 8.A table | line-line base (default) | phase-neutral base (explicit option) | `TEN_FORN` codes (phase-neutral, line-line) |
 |---|---|---|---|---|---|
-| 380/220 V | 0.38 | Table 5 | 350-399 V adequate, 331-403 V critical: `protocol/criteria/prodist_m8_380v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 10, 15 (seen in the file inspected) |
+| 380/220 V | 0.38 | Table 5 | 350-399 V adequate, 331-403 V precarious (outer edge; critical outside): `protocol/criteria/prodist_m8_380v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 10, 15 (seen in the file inspected) |
 | 220/127 V | 0.22 | Table 4 | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 117-133 V, 110-135 V: `protocol/criteria/prodist_m8_127v.json` | 6, 10 (**inferred, unverified**: no 127/220 V file was inspected) |
 
 The same numbers sit on different bases, so a criterion is only meaningful with its base.

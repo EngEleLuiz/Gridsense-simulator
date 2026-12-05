@@ -351,12 +351,12 @@ def test_voltage_level_220_127(src) -> None:
 
 def test_consumer_voltage_codes_outside_the_level_are_reported(src) -> None:
     t = read_tables(src)
-    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U5", "TEN_FORN"] = "6"      # 127 V consumer on a 380/220 V feeder
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U5", "TEN_FORN"] = "6"      # code 6 (127 V, unverified) on a 380/220 V feeder
     _, rep = build_lv_network(t, "T1", OPT)
     issue = _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"]
     assert issue.count == 1 and "380/220" in issue.detail
     t = read_tables(src)
-    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U10", "TEN_FORN"] = "15"    # 380 V consumer on a 220/127 V feeder
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U10", "TEN_FORN"] = "15"    # code 15 (seen in one file as 380 V) on a 220/127 V feeder
     _, rep = build_lv_network(t, "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
     assert _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"].count == 1 and "unverified" in _issues(rep)[
         "CONSUMER_VOLTAGE_CODE_MISMATCH"].detail
