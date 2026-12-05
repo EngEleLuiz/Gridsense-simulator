@@ -65,7 +65,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # <number><short unit text>{{trace key=value ...}}
 TAG = re.compile(r"(?P<num>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?P<unit>[^\d\n{]{0,16}?)\{\{trace (?P<attrs>[^}\n]*)\}\}")
 NUMBER = re.compile(r"\d+\.\d+")                  # decimals inside a text field
-DECIMAL = re.compile(r"(?<![\d.])(?:\d+\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)(?![\w]|\.\d)")
+DECIMAL = re.compile(r"(?<![\d.])(?:\d+\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)(?!\.\w)(?!\d)")
 TRACE_SPAN = re.compile(r"\{\{trace[^}\n]*\}\}")
 ALLOW_TABLE = re.compile(r"<!--\s*trace:\s*(parameters|timing)\s*-->")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
@@ -213,6 +213,17 @@ def check_citation(c: Citation, rows: dict[tuple[str, str, str], dict], protocol
     return problems
 
 
+def _identifier_like(line: str, m: re.Match) -> bool:
+    """A match glued to letters on both sides (``v2.1a``) or after an underscore or a letter-digit
+    run (``bus_1.5``, ``A1e5``) is part of a name, not a number. A unit after the number (``2.168MW``,
+    ``5.8us``) or a letter before it (``x0.25``) still counts as a number."""
+    before = line[m.start() - 1] if m.start() else ""
+    after = line[m.end()] if m.end() < len(line) else ""
+    if before == "_" or (before.isalpha() and after.isalpha()):
+        return True
+    return "." not in m.group() and (before.isalnum() or before == "_")      # a bare exponent such as 3e5
+
+
 def untagged_table_decimals(path: Path) -> list[tuple[int, str]]:
     """(line, number) of every decimal in a markdown table row without a trace tag after it.
 
@@ -236,6 +247,8 @@ def untagged_table_decimals(path: Path) -> list[tuple[int, str]]:
         tagged = {m.end("num") for m in TAG.finditer(line)}
         spans = [m.span() for m in TRACE_SPAN.finditer(line)]
         for m in DECIMAL.finditer(line):
+            if _identifier_like(line, m):
+                continue
             if m.end() not in tagged and not any(a <= m.start() < b for a, b in spans):
                 out.append((n, m.group()))
     return out
