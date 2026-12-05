@@ -19,10 +19,12 @@ not GridSense results; the tables that hold them are marked as parameters for th
 - Two GridSense numbers sit close to a published number (SimBench urban6 against Hartvigsson et al., SimBench
   semiurb4 against Benzerga et al.). These matches are **coincidences of unlike definitions and are not
   validation**; they must not be cited as agreement.
-- The Wajahat et al. value (row 3) is an **outlier that is flagged, not explained**: the gap to GridSense is
-  large, none of the candidate differences accounts for it, and the published 19 % could not be reproduced
-  from the paper text. **The A7 requirement that every deviation above 30 % has an explanation is therefore
-  NOT met for this row.** It is an open item (6.1).
+- The Wajahat et al. value (row 3, 19 %) is **not comparable** with a GridSense capacity, for the qualitative
+  reasons in 6.1: it is the limit of a performance index with an unbalance term whose numeric threshold is not
+  printed, on a different (200 kVA, residential-only) network. The +513 % and +735 % in 6.1 are therefore not
+  deviations between like quantities. The explanation is qualitative: no GridSense simulation was run on the
+  residential-only network, and a replication run (section 10, step 2) remains the way to close it
+  quantitatively.
 - No published value exists in the sources read for the v3 power-factor sweep (group G) or the source-voltage
   sweep (group H). Nothing is compared for them (section 7).
 - Of the 9 values, 7 have a numeric GridSense counterpart in section 6 (rows 1, 2, 3, 4, 5 through the
@@ -60,7 +62,7 @@ section 6.
 | 1 | One real UK LV feeder: 94 customers, 2.2 km; ENWL, Greater Manchester area; 2014. The study covers 128 real feeders, 7,539 customers | EN 50160 10-min means: 95 % within Un +-10 % per week, all within +10 %/-15 % (report text); UK service range +10 %/-6 % (0.94 pu lower check); transformer secondary 241 V = 1.05 pu | Monte Carlo, 100 runs per penetration (0-100 % of houses, step 10 %); PV size random from a UK distribution (<= 4 kWp, FiT data); 5-min sunny-day profiles; real-profile loads; single-phase per house | "The maximum average capacity that does not produce any voltage issue (0.6 kW ...) and the minimum average capacity that always produces a problem (2.4 kW)" (Fig. 33); average capacity = total DG capacity / number of loads. At 40 % of houses with PV about 2 % of customers have problems; at 60 %, 10 % | C: 0.6 to 2.4 kW per customer as printed. Whole-feeder total 56 to 226 kW (derived by us, 94 customers) | Navarro Espinosa, A. and Ochoa, L. (2014), Deliverable 3.6 "What-if Scenario Impact Studies based on real LV networks", UoM-ENWL_LVNS_Deliverable3.6v14, 9 Sep 2014, ENWL LV Network Solutions project. https://www.enwl.co.uk/globalassets/innovation/lvns/lvns-closedown/uom-appendices/university-of-manchester-appendix-i-lvns.pdf |
 | 2 | Modelled generic LV grids (GIS-synthesised transformer/feeder sizing) aggregated nationally; Germany, UK, Sweden; not a real feeder | Upper voltage rise limit 1.05 pu (Eq. 8, authors' 5 % rise choice) plus feeder and transformer thermal limits | Deterministic: equal PV size for all customers, raised in 0.5 kW steps; net demand with measured national 10-min annual load profiles and MERRA-2 2012 PV; sensitivity on consumption. The model underestimates observed case-study sizes by 10 % on average | "Average solar PV system size per household that the low-voltage grid supports is 7.2 (+1.1/-1.5) kW (Sweden), 6.2 (+0.1/-0.6) kW (Germany) and 2.3 (+0/-0.5) kW (United Kingdom)" (Sec. 3.2) | C as printed: Germany 6.2, UK 2.3, Sweden 7.2 kW per household | Hartvigsson, E., Odenberger, M., Chen, P., Nyholm, E. (2021), Renewable Energy 171, 915-926. doi:10.1016/j.renene.2021.02.073 (open access, CC BY). https://research.chalmers.se/publication/522935/file/522935_Fulltext.pdf |
 | 2b | German urban LV case studies listed in Table A1 of the same paper | not read | not read | 3.4 kW (Ebe et al. 2017, IEEE PowerTech, doi:10.1109/PTC.2017.7981017), 4.8 kW (Hulsmann 2016, KTH thesis), 5.6 kW (Carigiet et al. 2015, EU PVSEC) per customer | C as printed. **Secondary: the primary papers were not read. Not used in any comparison** | Hartvigsson et al. (2021), Table A1 and reference list |
-| 3 | CIGRE LV European benchmark, residential feeder only: 200 kVA 20/0.4 kV transformer, loads R11, R15, R16, R17, R18 (15, 55, 72, 15, 47 kVA, pf 0.95, sum 204 kVA); PSCAD | EN 50160 0.9-1.1 pu and unbalance 2-3 %. The "limit" is where a performance index (Eq. 5, squared deviations normalised by DeltaV_max, weight W = 20) leaves its permitted region, not a hard bus-voltage cut | Steady state, 25 % and 100 % loading, PV 0-90 % in steps; unity-pf PV; stiff MV grid at 1 pu. Dynamic check with measured irradiance/load (worst day Sept 14) | PV penetration limit, voltage-magnitude criterion, no tap change, single-phase PV, 25 % loading: SPP 12 %, DS1 14 %, DS2 25 %, **APP (alternate phase, near balanced) 19 %**; 100 % loading: APP 56 % (Table 3, rendered page checked). With switched OLTC and 5 % tap, DS2 74 % (25 % loading) | L as printed: 0.19 (APP, 25 % load) and 0.56 (APP, 100 % load); penetration = rated PV / rated load (Eq. 1), the same ratio as lambda | Wajahat, M., Khalid, H.A., Bhutto, G.M., Bak, C.L. (2019), Energies 12(15), 2964. doi:10.3390/en12152964 (CC BY). https://vbn.aau.dk/ws/files/329698687/energies_12_02964.pdf |
+| 3 | CIGRE LV European benchmark, residential feeder only: 200 kVA 20/0.4 kV transformer, loads R11 15, R15 72, R16 55, R17 15, R18 47 kVA (Table 2, p. 4; pf 0.95, sum 204 kVA; no load on R1); PSCAD. Transformer impedance and base tap position are not printed | EN 50160 0.9-1.1 pu and unbalance 2-3 %. The "limit" is where a performance index (Eq. 5, squared deviations normalised by DeltaV_max, weight W = 20) leaves its permitted region, not a hard bus-voltage cut. The numeric permitted-region threshold, the bus voltage at the 19 % limit and the unbalance share of the index are not printed in the paper (Eq. 5, p. 6; Table 3, p. 10). **Classification: not comparable with a hard-limit capacity** | Steady state, 25 % and 100 % loading, PV 0-90 % in steps; unity-pf PV; stiff MV grid at 1 pu. Dynamic check with measured irradiance/load (worst day Sept 14) | PV penetration limit, voltage-magnitude criterion, no tap change, single-phase PV, 25 % loading: SPP 12 %, DS1 14 %, DS2 25 %, **APP (alternate phase, near balanced) 19 %**; 100 % loading: APP 56 % (Table 3, rendered page checked). With switched OLTC and 5 % tap, DS2 74 % (25 % loading) | L as printed: 0.19 (APP, 25 % load) and 0.56 (APP, 100 % load); penetration = rated PV / rated load (Eq. 1), the same ratio as lambda. These are performance-index limits, not hard-limit capacities | Wajahat, M., Khalid, H.A., Bhutto, G.M., Bak, C.L. (2019), Energies 12(15), 2964. doi:10.3390/en12152964 (CC BY). https://vbn.aau.dk/ws/files/329698687/energies_12_02964.pdf |
 | 4 | CIGRE LV benchmark, residential subnetwork; PV on R11, R15-R18, none on R1 (R1 = effective load of the other feeders) | 0.95-1.10 pu | Time series of CIGRE profiles; PV sized so that PV peak = peak load on a given day; no reactive control for this number | "100 percent PV penetration for the residential subnetwork is feasible without violating grid voltage constraints" at the original feeder length; 65 % when the feeder is 20 times longer. 100 % was the study target, so the value is **not an upper bound of the capacity** | L >= 1.0 (peak PV / peak load), a lower bound | Chillamcherla, S.A. (2021), "Achieving 100% roof-top based PV penetration in a low voltage distribution network", MSc thesis, TU Delft, 26 Aug 2021 (not peer reviewed). https://repository.tudelft.nl/record/uuid:fac0f541-b945-4f71-a53f-f437f3e45622 |
 | 5 | IEEE European LV test feeder (EU LV: 55 loads, 907 buses, source 1.05 pu) and four ENWL feeders (loads 55/175/94/24, source 1.00 pu); UK | Probability(max voltage > v+) = 5 %; v+ is drawn at 1.1 pu in Fig. 1 but is **not stated numerically in the text read** | Linearised three-phase power flow, 1,000 Monte Carlo scenarios, equal PV on randomly chosen customers, loads 0.3 kW at pf 0.95; no time series; checked against OpenDSS by the authors | Hosting capacity at 5 % risk of overvoltage and 50 % of customers with PV: EU LV 15.3 kW (14.9 kW in run B); N1.1 92.4, N2.1 230.1, N3.1 115.5, N4.1 120.5 kW (Table II) | EU LV: L = 0.93 (15.3 kW over 55 x 0.3 kW) and C = 0.28 kW per customer, both derived by us | Deakin, M., Crozier, C., Apostolopoulou, D., Morstyn, T., McCulloch, M. (2019), "Stochastic Hosting Capacity in LV Distribution Networks", IEEE PES General Meeting 2019. arXiv:1902.08780. https://arxiv.org/pdf/1902.08780 |
 | 6 | Real three-phase 400 V radial grid, 7 feeders, 58 nodes, 19 load nodes, Swiss DSO; 2025 | Voltages within +-10 %, line ampacity, transformer apparent power within rating | Linearised sensitivity OPF, 10-min intervals, synthetic residential load profile rescaled per node, PV 1 kWp profile, unity pf, one load/PV day set; optimal siting (no proportional-to-load rule) at the unfair end | About 840 kWp maximum installable PV with no fairness constraint; about 300 kWp if perfect spatial fairness (equal per-unit PV on every node) is enforced (Sec. 3.5.3, "approximately") | Total demand 319 kW, 630 kVA transformer: L = 2.63 (840 kWp) and 0.94 (300 kWp); T = 1.33 and 0.476. All derived by us, assuming the node nominal power used for fairness is the node demand | Ali, A.M., Raeisi, Y., Grammatikos, P., Pavanello, D., Roduit, P., Sossan, F. (2025), ACM SIGENERGY Energy Informatics Review 5(3). arXiv:2507.08684. https://arxiv.org/pdf/2507.08684 |
@@ -68,8 +70,8 @@ section 6.
 | 8 | One LV feeder of a distribution transformer in Sao Paulo, Brazil (Brazilian utility data); 2023 | Overvoltage 1.05 pu [as cited in the paper] | Hourly power flows, four measured demand profiles, same irradiance for all PV, 100 scenarios | HC "about 30 %" (range 13.33-63.33 %) with spatially dependent adoption; "about 40 %" (range 16.67-63.33 %) with uniform Monte Carlo. Spatial dependence reduces HC by 10 % (percentage points of penetration, as printed) | **Not convertible**: HC is the percent of consumers with PV and the PV size per system ("the most common installed capacity in the city") is not given numerically. The granularity of the percentages suggests 30 consumers (our inference) | Villavicencio Gastelu, J., Leite, J.B., Melo Trujillo, J.D. (2023), LACCEI 2023 (21st), Buenos Aires. doi:10.18687/LACCEI2023.1.1.996. https://proceedings.laccei.org/index.php/laccei/article/download/3194/3189 |
 | 9 | Existing European (Walloon, Belgium) three-phase LV network, 128 customers, 256 nodes, 250 kVA transformer | Energy spilled <= 5 % of potential PV production (inverter disconnection on overvoltage); voltage limits not read in the extraction | Weekly 30-min simulation, 500 random configurations per penetration, ELIA PV data | Network capacity "evaluated as a 45 % penetration rate for photovoltaic installations" (median risk 0.5); strict zero risk gives 15 %; 64 % if the substation power is the only KPI limit | 13 panels x 290 W = 3.77 kWp per installation; 45 % of 128 customers = 57.6 installations, about 217 kWp: T = 0.87 and C = 1.70 kW per customer, all derived by us | Benzerga, A., Mathieu, S., Bahmanyar, A., Ernst, D., "Probabilistic capacity assessment for three-phase low-voltage distribution networks", University of Liege, ORBi 2268/262549. https://orbi.uliege.be/bitstream/2268/262549/1/Benzerga2021Probabilistic.pdf. Venue, year and DOI **not read** (the file name suggests 2021) |
 
-Residual flags on the published rows: row 3, the value is read from Table 3 but the exact threshold of the
-performance index that defines "limit" was not fully recovered; row 5, the limit v+ is read from a figure;
+Residual flags on the published rows: row 3, the value is read from Table 3 but the numeric threshold of the
+performance index that defines "limit" is not printed in the paper; row 5, the limit v+ is read from a figure;
 row 6, the normalization assumes node nominal power equals node demand; row 8, the consumer count is
 inferred; row 9, venue and year are missing.
 
@@ -124,28 +126,45 @@ thermal limit rather than a voltage limit; all rows are n = 1 deterministic solv
 "AtO" means apples-to-oranges. Published values are the ones of section 3; the GridSense values carry their
 tags. Deviation = (GridSense - published) / published.
 
-**6.1 Row 3 (Wajahat et al., CIGRE LV residential, 25 % loading, alternate phase) against cigre_lv. AtO.**
+**6.1 Row 3 (Wajahat et al., CIGRE LV residential, 25 % loading, alternate-phase PV "APP") against cigre_lv.
+NOT COMPARABLE.**
 Published L 0.19. GridSense lambda 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}}
 (PRODIST) and 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}}
-(EN 50160, provisional). Deviation +513 % and +735 %.
-Explanation attempted, none sufficient: the load level and the ratio definition are the same, so they do not
-explain the gap. (a) The networks differ: the published one is the residential feeder only (200 kVA
-transformer, 204 kVA of load), GridSense builds three feeders with a 500 kVA transformer_0, PV also on R1 and on
-the industrial/commercial buses, and in the EN 50160 row the binding constraint is transformer loading, not
-voltage. (b) The published limit is a performance-index threshold that includes voltage unbalance, with
-single-phase PV placed one phase per house; GridSense uses a balanced equivalent and models neither. (c) The
-published band is wider (0.9-1.1 pu) than the GridSense PRODIST edge (1.05 pu), which would push GridSense
-lower, so it does not explain the gap either. **No cause is established for this row, and the A7 requirement of an
-explanation for each deviation above 30 % is NOT met here: this is an open item.** What the research supports is
-only that the published 19 % is very low for a 1.1 pu limit and a stiff 1.0 pu source and that it could not be
-reproduced from the paper text. What would explain it: obtain the network data of Wajahat et al. and the exact
-definition and threshold of their performance index, then run GridSense on that residential-only network (next
-step 2 in section 10). Until then the row is flagged as unexplained; it is not attributed to a fault of
-GridSense nor to the paper.
+(EN 50160, provisional). The raw deviations are +513 % and +735 %, kept here for transparency; they are
+**not deviations between like quantities**, for these reasons (page numbers are the printed "n of 17" of the
+paper's PDF):
+
+1. **The published 19 % is the limit of a performance index, not a hard voltage limit.** Eq. (5), p. 6, sums
+   squared voltage deviations (normalised by DeltaV_max) and a squared voltage-unbalance term over all buses,
+   with weight W = 20. The paper does not print the numeric permitted-region threshold (compliance is "well
+   below unity", p. 6), the numeric DeltaV_max and VU_max, the rule that turns the index into the voltage
+   magnitude and unbalance columns of Table 3 (p. 10), the bus voltage reached at the 19 % limit, or the
+   unbalance share of the index.
+2. **The index stops before a bus reaches 1.1 pu.** Fig. 5 and the text of p. 8 show buses still inside the
+   paper's 10 % voltage-difference line at 30 % PV for DS1 and APP, while Table 3 stops them at 14 % and 19 %.
+   This rests on Fig. 5 being the 25 % loading case, which was matched by eye to the no-PV voltages of Fig. 4
+   and is not stated by the paper. So the 19 % is set by the index (with its unbalance term), not by a bus
+   reaching 1.1 pu.
+3. **The published network starts high.** With no PV, Fig. 4 (p. 7) shows buses already at about 1.05-1.07 pu
+   at 25 % loading (read visually from a bar chart; the paper gives no table).
+4. **The network is the residential-only variant.** A 200 kVA 20/0.4 kV transformer, loads R11 15, R15 72, R16 55,
+   R17 15 and R18 47 kVA at pf 0.95 and no load on R1 (Table 2, p. 4); the transformer impedance and the base tap
+   position are not printed. GridSense `cigre_lv` is the pandapower three-feeder network with a 500 kVA
+   transformer_0 and a load on R1, and it uses hard limits on a balanced equivalent (1.05 pu PRODIST edge; in
+   the EN 50160 row the binding constraint is transformer loading).
+5. The load level (25 %) and the ratio definition (rated PV over rated load, Eq. 1) are the same in both, so
+   they do not account for the difference.
+
+Conclusion: a hard-limit capacity (GridSense PRODIST and EN 50160 criteria, transformer-bound in the EN 50160
+case) is set against the threshold of an undisclosed performance index on a different network. This is a
+**qualitative explanation**. No GridSense simulation was run on the residential-only network, and no number
+here comes from one. The quantitative closure is the replication run of section 10, step 2, together with the
+unprinted index threshold and transformer data from the authors. Row 3 is therefore classified as not
+comparable and is not counted as a deviation to be explained numerically.
 
 **6.2 Row 3 at 100 % loading (published L 0.56).** GridSense gives no capacity: `baseline_infeasible` at
 x1.0 (section 5). The PRODIST lower edge is violated with no PV, whereas the published single-feeder network
-does not hit the lower limit. This is a missing value, not a deviation.
+does not hit the lower limit. The published 56 % is also a performance-index value (6.1). This is a missing value, not a deviation.
 
 **6.3 Row 4 (Chillamcherla, CIGRE LV residential, 100 % feasible) against cigre_lv. Partly comparable.**
 Published L >= 1.0 (a lower bound at the study target). GridSense 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} and 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}}: +16 % and
