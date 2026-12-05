@@ -39,7 +39,7 @@ def test_prodist_allowances_over_1008_readings() -> None:
     assert PRODIST.allowed(PRODIST.upper_precarious_max, 1008) == 30
     assert PRODIST.allowed(PRODIST.upper_critical_max, 1008) == 5
     assert PRODIST.adequate_hi_pu == pytest.approx(1.05) and PRODIST.critical_hi_pu == pytest.approx(1.0591, abs=1e-4)
-    assert PRODIST.to_verify
+    assert not PRODIST.to_verify                                        # see test_criteria_verification
 
 
 def test_en50160_upper_side_has_zero_tolerance() -> None:

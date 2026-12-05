@@ -55,10 +55,10 @@ def test_each_criteria_file_pins_its_prodist_revision_and_edges() -> None:
         spec = json.loads((CRITERIA / name).read_text(encoding="utf-8"))
         crit = criterion_from_dict(spec)                                # not registered: no global state
         assert crit.name == crit_name and _band_volts(crit, base_kv) == pytest.approx(volts)
-        assert crit.to_verify                                           # the ANEEL PDF has not been read
+        assert not crit.to_verify                                       # read in the REN 956/2021 text
         text = spec["reference"] + " " + spec["verification"]
         assert "REN 956/2021" in text and table in spec["reference"] and "v14" in spec["verification"]
-        assert "unverified" in spec["verification"]
+        assert "NOT read" in spec["verification"]                       # v14 is inferred, never claimed
         assert (crit.upper_precarious_max, crit.upper_critical_max) == (0.03, 0.005)
 
 

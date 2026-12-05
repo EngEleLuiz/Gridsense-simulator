@@ -42,10 +42,19 @@ value. Each step therefore has thresholds ``lambda^P_t <= lambda^C_t``
 which :func:`weekly_capacity` computes exactly from the thresholds by a
 single sweep (counts only change at thresholds).
 
-Band edges here are per unit of nominal voltage. The PRODIST values come
-from the 220 V table of Module 8 (adequate 202-231 V, precarious
-191-202 / 231-233 V, critical outside); they are marked ``to_verify``
-until checked against the revision in force.
+Band edges here are per unit of nominal voltage. The PRODIST values are
+Annex 8.A of Module 8 (adequate 202-231 V, precarious 191-202 / 231-233 V,
+critical outside, on the 220 V base); the evidence level is stated in the
+``verification`` text of each criterion (read in the REN 956/2021 text; the
+v14 file of REN 1.137/2025 was not read).
+
+Inequality convention (Annex 8.A, read in the text): the adequate band is
+inclusive at both ends, the precarious band is inclusive at its outer edge
+(``191 <= V < 202`` and ``231 < V <= 233``), critical is strict
+(``V < 191`` or ``V > 233``). The search code implements it as
+``precarious iff V > adequate_hi`` / ``V < adequate_lo`` and
+``critical iff V > critical_hi`` / ``V < critical_lo``, with a numerical
+tolerance of 1e-6 pu (0.0002 V at 220 V).
 """
 
 from __future__ import annotations
@@ -81,6 +90,24 @@ class DurationCriterion:
             source (the regulation itself, in the revision in force).
         verification: What has been checked so far, against which document
             and when. Free text, stored with every result.
+
+    How the PRODIST criteria count against the text of Module 8 (Section 8.1,
+    items 26.2, 26.5, 26.6, 28): the arithmetic matches (1008 readings of
+    10 min = 168 h, DRP <= 3 %, DRC <= 0.5 %, i.e. 30 and 5 allowed readings
+    of 1008, edges as in the module docstring). Documented departures, none of
+    them a silent change of a number:
+
+    * a reading counts when the *worst bus* of the voltage scope violates
+      (any-bus count), not per consumer on its worst phase (item 26.5):
+      conservative, and the per-bus counts are reported next to it;
+    * every 168-h window must comply (the eventual-measurement rule of item
+      26.7), whereas permanent measurement uses the monthly mean of the
+      windows (item 26.6): stricter than the text for permanent measurement;
+    * the baseline relief (``max(allowance, baseline count)``) is a project
+      extension from the hosting-capacity literature, not part of PRODIST;
+    * no interval is purged or replaced (items 26.3 and 87): a step whose
+      power flow does not converge, or an isolated bus, counts as critical;
+    * thresholds carry a numerical tolerance of 1e-6 pu (negligible).
     """
 
     name: str
@@ -125,6 +152,17 @@ class DurationCriterion:
         return asdict(self)
 
 
+_M8_EVIDENCE = (
+    "Confirmed-primary for REN 956/2021 Module 8 (v13 PDF read via the Internet Archive snapshot of the "
+    "ANEEL file, 2025-09-24; read on 2026-12-05): Annex 8.A tables 4 and 5, items 26.2/26.5/26.6/28/87; "
+    "v14 (REN 1.137/2025) PDF NOT read, inferred unchanged for Annex 8.A and items 18-28/79-88 from the "
+    "amending act text (its Art. 5 rewrites items 171-181 and 214-227 and the Annex 8.B tables, none of 18-28, 79-88 or Annex 8.A). Inequality signs "
+    "read in the text: adequate inclusive at both ends, precarious outer edge inclusive, critical strict. "
+    "Which table column is line-line and which phase-neutral is inferred from the nominal designation "
+    "(the tables do not label them). Sources: https://www2.aneel.gov.br/cedoc/aren2021956_prodist_modulo_8_v13.pdf "
+    "(archive snapshot 2025-09-24) and https://www2.aneel.gov.br/cedoc/ren20251137.pdf (archive snapshot 2025-11-29)"
+)
+
 DURATION_CRITERIA: dict[str, DurationCriterion] = {
     "prodist_m8_drp_drc": DurationCriterion(
         name="prodist_m8_drp_drc",
@@ -132,13 +170,15 @@ DURATION_CRITERIA: dict[str, DurationCriterion] = {
         critical_lo_pu=191 / 220, critical_hi_pu=233 / 220,
         upper_precarious_max=0.03, upper_critical_max=0.005,
         lower_precarious_max=0.03, lower_critical_max=0.005,
-        reference="ANEEL PRODIST Module 8, rev. 13 (REN 956/2021): items 26.2 (1008 10-min readings), "
-                  "26.5 (nlp/nlc = worst phase), 28 (DRP <= 3 %, DRC <= 0.5 %), Table 4 adequate band "
-                  "202-231 V (verified). Precarious/critical edges 191 V and 233 V from secondary sources. "
-                  "Each 168-h window must comply (eventual measurement); permanent measurement uses the "
-                  "monthly mean of the windows (item 26.6), which is less strict",
-        to_verify=True,  # only the precarious/critical edges remain unverified
-        verification="Band edges agree with the ARSESP guide 'Conformidade dos Niveis de Tensao de Fornecimento' (Sao Paulo state regulator, citing PRODIST Module 8 without a revision number; read 2026-11-15): 220 V adequate 202-231, precarious 191-202 and 231-233, critical outside; DRP 3 %, DRC 0.5 %, 1008 readings. Primary source (Annex VIII of REN 956/2021, voltage table for 220/127 V) not read yet",
+        reference="ANEEL PRODIST Module 8 (Annex VIII of REN 956/2021): Annex 8.A, Table 4, 220/127 V "
+                  "system, line-line column on a 220 V base (also the phase-neutral column of Table 5, "
+                  "380/220 V): adequate 202-231 V, precarious 191-202 and 231-233 V, critical outside; "
+                  "items 26.2 (1008 10-min readings = 168 h), 26.5 (nlp/nlc = worst phase), 28 (DRP <= 3 %, "
+                  "DRC <= 0.5 %). Each 168-h window must comply (eventual measurement, item 26.7); "
+                  "permanent measurement uses the monthly mean of the windows (item 26.6), which is less "
+                  "strict. Departures from the text: see the DurationCriterion docstring",
+        to_verify=False,
+        verification=_M8_EVIDENCE,
     ),
     "en50160_weekly": DurationCriterion(
         name="en50160_weekly",
@@ -157,10 +197,13 @@ DURATION_CRITERIA: dict[str, DurationCriterion] = {
         critical_lo_pu=202 / 220, critical_hi_pu=231 / 220,
         upper_precarious_max=0.0, upper_critical_max=0.0,
         lower_precarious_max=0.0, lower_critical_max=0.0,
-        reference="PRODIST adequate band with no duration allowance (tau_bar = 0): the "
-                  "zero-tolerance reference for measuring what the duration criterion changes",
-        to_verify=True,
-        verification="Same adequate band as prodist_m8_drp_drc (202-231 V), see there",
+        reference="Project reference arm, not a regulatory criterion: the PRODIST adequate band "
+                  "(Annex 8.A, Table 4 line-line / Table 5 phase-neutral, 202-231 V on a 220 V base, "
+                  "Annex VIII of REN 956/2021) with no duration allowance (tau_bar = 0), for measuring "
+                  "what the DRP/DRC duration criterion changes. The zero allowance is a project "
+                  "construct; PRODIST (item 28) allows DRP <= 3 % and DRC <= 0.5 %",
+        to_verify=False,
+        verification="Band of prodist_m8_drp_drc. " + _M8_EVIDENCE + ". The zero allowance is a project construct, not in the regulation",
     ),
 }
 
