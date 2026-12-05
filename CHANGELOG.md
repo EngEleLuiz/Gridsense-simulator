@@ -17,17 +17,6 @@ Proposed tag: `v0.1.0`, matching `version = "0.1.0"` in `simulator/pyproject.tom
 `version: "0.1.0"` in `CITATION.cff` (proposed, unreleased). Nothing is tagged yet apart from
 `protocol-v1`, which marks a frozen protocol, not a software release.
 
-Proposed results tags (each sha resolves with `git cat-file -e`; they mark the commits that produced the
-committed results, as recorded in `provenance/results-summary.csv` and `provenance/validation-summary.csv`):
-- `results-protocol-v2-v3` -> `f37d749a6a8c1537c4a089bb0e44b7b10029db37` (protocol-v2 and protocol-v3 rows)
-- `results-protocol-v4` -> `a8b1731810a6c22e9da6dbd85624793ba8eba029` (protocol-v4 rows)
-- `results-validation-2026-12-05` -> `c7a089cc04a522a122294b52aefe3b6505ee7780` (OpenDSS cross-check report)
-
-The owner creates these tags, and `v0.1.0`; agents do not. Reproduction of one headline table from a fresh
-clone is described in the README ("Reproduce one headline table"); the owner records each outcome here as a
-dated line (date, commit, pass or fail against the stated tolerance). torch is not pinned, so torch-backend
-runs are outside that reproduction.
-
 Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
 - Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
   licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
@@ -36,7 +25,7 @@ Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
   exits 0.
 - A4 (solver validation current) and M7 (release engineering) are PASS.
 - This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
-  the `CITATION.cff` DOI and release metadata are filled in by the owner after the release is archived.
+  the `CITATION.cff` author and release metadata are filled in by the owner.
 
 The owner creates the tag (for example `git tag -a v0.1.0 -m "GridSense 0.1.0"` on the verified
 commit) and pushes it. Agents never create tags or push.
@@ -44,29 +33,6 @@ commit) and pushes it. Agents never create tags or push.
 ## [Unreleased]
 
 ### Added
-- Reproducibility and traceability metadata (A2, A11, M7): `environment.lock.txt` pins the exact package
-  versions of the environment that produced the results (`scripts/freeze_environment.py`, `make env-lock`;
-  the closure of `simulator/pyproject.toml` runtime dependencies and extras, no paths, no timestamp).
-  PyTorch is NOT pinned: it was not installed in that environment and every committed result row records
-  `torch=None` and `device=cpu`, so protocol runs with `"backend": "torch"` are not covered; the lock header
-  says so, and the script pins torch when it is installed.
-  `provenance/results-summary.csv`, `provenance/validation-summary.csv` and
-  `provenance/results-manifest.sha256` summarise the git-ignored `data/protocol-v2`, `-v3`, `-v4` and
-  `data/validation` results: every row carries the git commit, protocol SHA-256 and device copied from the
-  result row and run marker, and the manifest holds a SHA-256 for every result file
-  (`scripts/build_results_summary.py`, `make results-summary`; `--check` verifies against a local `data/`).
-  No result number and no frozen protocol file changed.
-- `CITATION.cff` names the author (Luiz Rosa); version `0.1.0` stays proposed and no DOI is claimed.
-  `CONTRIBUTING.md` states how to run the tests and the gate, the trace tags, the frozen-protocol rule,
-  the English/ASCII rule and the no-secrets rule. `ruff.toml` mirrors the CI lint (E9 and pyflakes) so
-  local `ruff check` agrees with `make lint`.
-- BDGD loader hardening (A8a, A9): the build report carries a `QualityReport` (islands, self-loops,
-  zero-length segments, null nodes, missing geometry read from a `.gdb`/`.gpkg` without keeping
-  coordinates, unmatched consumers, flagged `EQTRMT` impedance), nulls are no longer read as the node
-  `None`, the result does not depend on row order, 380/220 V and 220/127 V are detected and checked
-  against `TEN_LIN_SE` with one Module 8 criterion per base (new `protocol/criteria/prodist_m8_380v.json`),
-  and the balanced-equivalent limitation is stated in the report and in `docs/BDGD.md`. The synthetic
-  fixture gains a `.gdb` writer; `pyogrio` is an optional `bdgd` extra and part of `dev`.
 - Result rows record the network's default source voltage (`source_vm_pu_default`) and the
   compute `device`, so every baseline row states the operating condition it ran under.
 - `scripts/check_traceability.py`: checks that numbers cited in documentation map to a result
