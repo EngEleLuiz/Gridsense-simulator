@@ -75,6 +75,8 @@ PANEL_PRIMARY, PANEL_CONTRAST = "prodist_m8_bt", "en50160_envelope"
 MIN_WEEKS_FOR_BOOTSTRAP = 8
 FLOOR_CAVEAT, FLOOR_ANY, FLOOR_HEADLINE = 30, 100, 500    # n below which a caveat / a flag is required
 BLOCK_METHOD = "percentile bootstrap, circular block resampling of weeks (block 4)"
+WEEKLY_CONVERGENCE_METHOD = ("percentile bootstrap, iid resampling of weeks "
+                             "(width understated: weeks are autocorrelated)")
 ORDER_STAT_METHOD = "distribution-free order-statistic interval (stored in the result)"
 
 
@@ -506,15 +508,17 @@ def convergence_rows(records: Records, seed: int, n_boot: int) -> list[dict]:
             continue
         if method == "stochastic" and rec.extra.get("scenario_lambdas"):
             values, q, label = rec.extra["scenario_lambdas"], rec.alpha or 0.10, "scenarios"
+            interval_method = BOOTSTRAP_METHOD
         elif method == "qsts" and len(rec.weekly_lambdas) >= MIN_WEEKS_FOR_BOOTSTRAP:
-            values, q, label = list(rec.weekly_lambdas), 0.10, "weeks (iid resampling: width understated)"
+            values, q, label = list(rec.weekly_lambdas), 0.10, "weeks"
+            interval_method = WEEKLY_CONVERGENCE_METHOD
         else:
             continue
         if len(values) < MIN_WEEKS_FOR_BOOTSTRAP:
             continue
         for r in convergence_curve(values, q, n_boot=n_boot, seed=seed):
             out.append({"run": run, "method": method, "statistic": f"p{100 * q:g}", "n_counts": label,
-                        "interval_method": BOOTSTRAP_METHOD, **r})
+                        "interval_method": interval_method, **r})
     return out
 
 

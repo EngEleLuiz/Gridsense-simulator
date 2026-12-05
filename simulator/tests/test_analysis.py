@@ -486,3 +486,20 @@ def test_check_n_cannot_pass_without_a_headline_set_or_a_sampled_group(tmp_path,
     assert analyze_protocol.main([str(tmp_path / "none"), "--readme", str(readme), "--out", str(tmp_path / "o3"),
                                   "--check-n"]) == 1                                   # empty results directory
     assert "no sampled group" in capsys.readouterr().out
+
+
+def test_convergence_rows_label_the_interval_method_of_each_source() -> None:
+    weeks = tuple(np.round(np.random.default_rng(3).uniform(1.5, 3.0, size=12), 3))
+    rec = {("W", "qsts"): analyze_protocol.ResultRecord(
+        run="W", protocol="p", method="qsts", network="n", status="ok", criterion="prodist_m8_drp_drc",
+        lambda_max=1.6, bounded=True, resolved=True, total_pv_mw=1.0, binding=None, tolerance=0.01,
+        weekly_lambdas=weeks)}
+    rows = analyze_protocol.convergence_rows(rec, 1, 200)
+    assert rows and {r["interval_method"] for r in rows} == {analyze_protocol.WEEKLY_CONVERGENCE_METHOD}
+    assert "weeks" in rows[0]["interval_method"] and "autocorrelated" in rows[0]["interval_method"]
+    assert rows[0]["interval_method"] != BOOTSTRAP_METHOD and rows[0]["n_counts"] == "weeks"
+    sto = {("S", "stochastic"): analyze_protocol.ResultRecord(
+        run="S", protocol="p", method="stochastic", network="n", status="ok", criterion=None, lambda_max=0.4,
+        bounded=True, resolved=True, total_pv_mw=1.0, binding=None, tolerance=0.01, alpha=0.1,
+        extra={"scenario_lambdas": [float(v) for v in np.linspace(0.3, 1.2, 30)]})}
+    assert {r["interval_method"] for r in analyze_protocol.convergence_rows(sto, 1, 200)} == {BOOTSTRAP_METHOD}
