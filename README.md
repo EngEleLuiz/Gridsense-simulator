@@ -260,7 +260,7 @@ python scripts/run_hosting_capacity_study.py --network cigre_lv \
 
 | Option | Meaning |
 |---|---|
-| `--framework` | `ansi_c84_range_a` (0.95–1.05) · `prodist_m8_bt` (0.92–1.05, Annex 8.A of REN 956/2021; the lower edge 0.92 rounds 202/220 = 0.9182) · `en50160_envelope` (0.90–1.10; for overvoltage every 10-min mean must stay ≤ +10 %, the weekly 95 % allowance applies to the lower side only). Default: per network (`cigre_lv` → EN 50160 envelope). |
+| `--framework` | `ansi_c84_range_a` (0.95-1.05) / `prodist_m8_bt` (0.92-1.05, Annex 8.A of REN 956/2021; the lower edge 0.92 rounds 202/220 = 0.9182) / `en50160_envelope` (0.90-1.10; for overvoltage every 10-min mean must stay <= +10 %, the weekly 95 % allowance applies to the lower side only). Default: per network (`cigre_lv` -> EN 50160 envelope). |
 | `--load-scale` | Load multiplier at the critical operating point for deterministic/stochastic (default 0.25, an assumption until Phase 8). `1.0` reproduces the old nominal-load numbers. |
 | `--mc-n-scenarios`, `--mc-alpha` | Stochastic HC = F⁻¹(α) of λ\*. A finite 95 % CI for p10 needs **n ≥ 36**; use ≥ 60. |
 | `--mc-adoption-min/max`, `--mc-size-dispersion` | Adoption model (assumptions — run a sensitivity analysis before citing). |
