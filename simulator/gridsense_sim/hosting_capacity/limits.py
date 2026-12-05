@@ -30,7 +30,9 @@ pair of numbers, because the frameworks are not interchangeable:
     +10 % check is the right test for overvoltage *if* the simulated
     step represents a 10-min mean; it is too strict only for the lower
     side. Flagged :attr:`CriterionKind.STATISTICAL` so every result
-    carries the caveat. The full weekly criterion is
+    carries the caveat. Source status (``to_verify=True``): corroborated, not
+    confirmed, by a vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the
+    1994 edition; the standard itself was NOT read. The full weekly criterion is
     ``en50160_weekly`` in :mod:`.duration` (Phase 7.1, finding C7).
 
 The per-network *default* framework below reproduces the behaviour of
@@ -137,7 +139,12 @@ FRAMEWORKS: dict[str, VoltageFramework] = {
         "en50160_envelope", 0.90, 1.10, CriterionKind.STATISTICAL,
         "EN 50160, +-10% (95% of 10-min means per week)",
         to_verify=True,
-        verification="EN 50160 not read; edition and clause unverified",
+        verification=(
+            "Corroborated, not confirmed: vendor technical sheet TSE006 rev 2.1 (Oct 1997) describing the "
+            "1994 edition: 95 % of 10-min means per week within Un +/-10 %, Nn/N <= 5 %, counted while "
+            "within Un -15 %; the standard itself (current edition EN 50160:2010+A3:2019), its clause and "
+            "the 100 % limit were NOT read"
+        ),
     ),
 }
 

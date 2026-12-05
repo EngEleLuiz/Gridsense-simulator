@@ -68,6 +68,8 @@ by a regression test.
 | Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (95 % CI 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
 | QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=params.peak_load_mult}} | 2.108 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=lambda_max}} | 1.448 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=total_pv_mw}} MW | trafo 0 (day 47, 11:40); zero-tolerance criterion |
 
+Note on the EN 50160 rows: they use a criterion (0.90/1.10 pu edges, +/-10 %) whose source is a secondary vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the 1994 edition of EN 50160; the standard itself was NOT read (`to_verify=True`).
+
 Rows without a trace tag in an earlier version of this table now trace to
 `protocol-v4` (`docs/EXPERIMENT_PROTOCOL.md`), run at one commit with the
 seed fixed. **Correction to the stochastic row** (reported, not silent): it

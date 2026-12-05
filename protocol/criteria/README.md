@@ -33,7 +33,9 @@ The built-in criteria (`prodist_m8_drp_drc` on the 220 V base, `en50160_weekly`,
 `prodist_m8_zero_tolerance`) live in `duration.py`. `prodist_m8_drp_drc` is `to_verify: false` on
 the same evidence; `prodist_m8_zero_tolerance` has the same band with a zero allowance, which is a
 project reference arm and not a regulatory criterion; `en50160_weekly` stays `to_verify: true`
-because EN 50160 is not open access and was not read.
+because its source is a secondary vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the 1994
+edition of EN 50160 and the standard itself (current edition EN 50160:2010+A3:2019) was NOT read. The
+`en50160_envelope` voltage framework (0.90-1.10 pu) is in the same state (`to_verify=True`).
 
 Inequality convention (Annex 8.A, read in the text): adequate band inclusive at both ends,
 precarious band inclusive at its outer edge, critical strict. The search code applies it with a

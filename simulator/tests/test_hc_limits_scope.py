@@ -45,6 +45,7 @@ def test_every_framework_states_what_was_read_and_only_prodist_is_cleared() -> N
         assert fw.verification.strip(), f"framework '{key}' has no verification statement"
     assert FRAMEWORKS["prodist_m8_bt"].to_verify is False
     assert FRAMEWORKS["en50160_envelope"].to_verify is True
+    assert "NOT read" in FRAMEWORKS["en50160_envelope"].verification   # secondary source only
     assert FRAMEWORKS["ansi_c84_range_a"].to_verify is True
 
 
