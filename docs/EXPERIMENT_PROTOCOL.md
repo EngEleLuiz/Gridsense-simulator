@@ -111,10 +111,10 @@ make protocol-v4          # python scripts/run_protocol.py --protocol protocol/p
 
 ## Number traceability scope (checklist item A2)
 
-Headline numbers in the documentation that come from `protocol-v2`, `protocol-v3` or `protocol-v4` carry a trace tag right after the number, for example `{{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}}`. `scripts/check_traceability.py` maps each tag to a result row and checks that the row records the git commit and device, and that the run marker records the protocol SHA-256 (see the script's docstring). Rows come from local, untracked `data/protocol-v2`, `data/protocol-v3` and `data/protocol-v4`:
+Headline numbers in the documentation that come from `protocol-v2`, `protocol-v3` or `protocol-v4` carry a trace tag right after the number, for example `{{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}}`. `scripts/check_traceability.py` maps each tag to a result row and checks that the row records the git commit and device, and that the run marker records the protocol SHA-256 (see the script's docstring). Rows come from local, untracked `data/protocol-v2`, `data/protocol-v3` and `data/protocol-v4`; `data/validation` holds the OpenDSS report cited by `docs/VALIDATION.md`:
 
 ```bash
-python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 --docs README.md docs/*.md --require-tags
+python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 data/validation --docs README.md docs/*.md --require-tags
 ```
 
 **Scope decision (owner).** The historical, untagged numbers in the phase notes `docs/CHANGES_*.md` are exempt from A2. They record what each development phase measured at the time, on code and inputs that have since changed, and are not results of a frozen protocol. They are not tagged and must not be cited as results; a number that is cited as a result must live in a document outside `CHANGES_*` and carry a trace tag.
