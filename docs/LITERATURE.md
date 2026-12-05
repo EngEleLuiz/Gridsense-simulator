@@ -258,7 +258,9 @@ to 2.4 kW per customer for real UK feeders, 2.3 to 7.2 kW for modelled national 
 of transformer); (2) the main drivers of the gaps named by the sources are the source voltage, the criterion
 (statistical or curtailment-tolerant against instantaneous), the operating point, the allocation rule and
 whether a transformer limit binds, and GridSense's own group H sweep shows a strong effect of the first;
-(3) the literature itself spreads by about a factor of five for the CIGRE LV family (19 % against >= 100 %).
+(3) the two published CIGRE LV values (rows 3 and 4) use different criteria and are not comparable with each
+other: the 19 % is the limit of a performance index and the >= 100 % is a lower bound at a study target, so neither
+is a capacity on a like basis.
 
 Does not support: validating any absolute GridSense capacity; claiming agreement with Hartvigsson et al. or
 Benzerga et al. (coincidences); any statement for Kerber Landnetz/Vorstadt, SimBench or Schutterwald on the same
