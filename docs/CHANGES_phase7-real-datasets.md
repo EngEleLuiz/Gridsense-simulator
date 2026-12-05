@@ -106,3 +106,19 @@ zero-tolerance criterion. They are not Chapter 5 results.
   - Ausgrid as the Brazilian load proxy.
 - Per-bus assignment of individual homes (the per-home columns are kept for it).
 - PVGIS tilted-plane series for the seasonal comparison.
+
+## Quirks observed on genuine raw files
+
+Moved here, unchanged, from `docs/DATASETS.md` (what the real files showed, and what the loaders do about it). Historical measurements of one run: not results of a frozen protocol, not traced.
+
+| Source | Quirk observed | Handling |
+|---|---|---|
+| INMET | Radiation is kJ/m² accumulated over the hour **ending** at the UTC stamp. Read as interval start, the energy centroid sat 45–71 min after solar noon (A806, 2024). | Shift −1 h. Centroid then −4 min. The check runs on every load. |
+| INMET | Official file is latin-1 with `;` separators, decimal comma and an 8-line header block. Copies in the wild use `,` with decimal point, lose the header, or carry U+FFFD replacement characters. | Separator sniffing; the header row is located by its `Data`/`Hora` names; coordinates come from `KNOWN_STATIONS` when the header block is lost. |
+| INMET | Night radiation empty or `-9999`. A806 2024: 7 % of daytime GHI and 34 % of temperature missing. | Night set to 0 (known value). Gaps ≤ 2 h interpolated. Longer gaps filled from same-hour climatology (±7 days) in the series builder, and counted. |
+| Ausgrid | Slot labels are interval **ends** (`0:00` closes the day). Dates are `d/mm/yyyy`. `Row Quality = NA` marks estimated rows. | Converted to interval starts. Estimated rows kept and counted. |
+| Ausgrid | Stamps follow the **Sydney wall clock with DST**. Read as fixed AEST, the PV centroid was +55…+64 min in Oct–Mar and ~0 in Apr–Sep. | Localised to `Australia/Sydney` → −1.2 min with 9 min spread across months. Slots at DST transitions are dropped (nonexistent) or interpolated (ambiguous), and counted. |
+| LCL | Stamps are **UTC**: 2013-03-31 contains 01:00 and 01:30, which do not exist in London time that day. Some records are repeated (12 extra `00:00` rows in 2013 for one home). `Null` reads. | Read as UTC. Exact duplicates dropped, conflicting ones averaged, all counted. ToU-tariff homes excluded by default. |
+| NASA POWER | Hourly GHI unit is `Wh/m^2` (= mean W/m²). Fill value −999. | Unit checked. A response not in UTC is rejected. |
+| PVGIS | SARAH stamps are `HH:10`. `H_sun` is the sun height at the stamp; our solar geometry reproduces it within 0.1°. | Records placed in the containing hour. Alignment tolerance 35 min; the measured offset is recorded. |
+| SimBench | The time axis is **CET/CEST wall clock**: 02:00–02:45 is missing on 2016-03-27 and repeated on 2016-10-30. The PV profiles have different, undocumented orientations; their mean peaks ~55 min before solar noon at 10° E. | Localised to `Europe/Berlin`. PV timing is reported as a warning, not validated. Use SimBench for load shapes only. |
