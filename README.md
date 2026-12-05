@@ -58,8 +58,8 @@ by a regression test.
 | Method | Criterion | Load | λ (PV / nominal load) | Total PV | Binding |
 |---|---|---|---|---|---|
 | Deterministic | EN 50160 envelope | ×1.0 | 2.289 | 1.572 MW | trafo 0 (old published number, reproduced) |
-| Deterministic | EN 50160 envelope | ×0.25 | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 MW | trafo 0 |
-| Deterministic | PRODIST M8 BT | ×0.25 | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 MW | overvoltage, bus 16 |
+| Deterministic | EN 50160 envelope | x0.25 | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 MW | trafo 0 |
+| Deterministic | PRODIST M8 BT | x0.25 | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 MW | overvoltage, bus 16 |
 | Deterministic | PRODIST M8 BT | ×1.0 | — | — | `baseline_infeasible` (bus 35 at 0.912 pu with no PV) |
 | Stochastic p10 | PRODIST M8 BT | ×0.25 | ≈ 0.44 (95 % CI ≈ 0.28–0.53, n = 40) | ≈ 0.30 MW | depends on the adoption model |
 | QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 | 2.108 | 1.448 MW | trafo 0 (day 47, 11:40); zero-tolerance criterion |
