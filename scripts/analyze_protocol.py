@@ -485,6 +485,19 @@ def check_n_failures(groups_: list[dict], hyp: list[dict]) -> list[str]:
     return fails
 
 
+def check_n_preconditions(headline: set[tuple[str, str]], groups_: list[dict]) -> list[str]:
+    """``--check-n`` must not pass on nothing: without a headline set only the 100 floor would apply."""
+    fails = []
+    if not headline:
+        fails.append("FAIL headline set is empty: the README is missing, has no '**Current numbers**' table or no "
+                     "trace tags in it, so the 500 floor of headline groups cannot be applied "
+                     "(pass --readme with the file that holds the table)")
+    if not any(g["kind"] == "sampled" for g in groups_):
+        fails.append("FAIL no sampled group (stochastic or QSTS) was found in the results directory: "
+                     "nothing was checked against the floors")
+    return fails
+
+
 def convergence_rows(records: Records, seed: int, n_boot: int) -> list[dict]:
     """p-quantile and bootstrap width versus n, for every run with at least 8 capacities to resample."""
     out = []
@@ -905,7 +918,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"{inv['n_rows']} row(s), {inv['n_citable']} citable, {len(inv['not_citable'])} not citable; "
           f"wrote {out}")
     if args.check_n:
-        fails = a["statistical_reporting"]["check_n_failures"]
+        fails = (check_n_preconditions(headline, a["statistical_reporting"]["groups"])
+                 + a["statistical_reporting"]["check_n_failures"])
         if fails:
             print(f"check-n: FAIL ({len(fails)})")
             for line in fails:

@@ -455,3 +455,34 @@ def test_weekly_and_scenario_bootstrap_rows_state_their_seed() -> None:
     units = analyze_protocol.statistical_units(rec, {"W": "G"}, weekly, 7, 200, set(), 0.01)
     p10 = next(u for u in units if u["statistic"] == "p10 of weekly capacities")
     assert p10["bootstrap"]["seed"] == 7 and p10["bootstrap"]["n_boot"] == 2000 and p10["bootstrap"]["method"]
+
+
+def test_check_n_cannot_pass_without_a_headline_set_or_a_sampled_group(tmp_path, capsys) -> None:
+    directory, protocol, readme = _stochastic_dir(tmp_path, 600, "ok600")
+    out = tmp_path / "o"
+    base = [str(directory), "--protocol", str(protocol), "--out", str(out), "--n-boot", "200"]
+    assert analyze_protocol.main([*base, "--readme", str(readme), "--check-n"]) == 0   # control: passes
+    capsys.readouterr()
+    empty = tmp_path / "empty.md"
+    empty.write_text("# no table of current numbers here\n", encoding="utf-8")
+    assert analyze_protocol.main([*base, "--readme", str(empty), "--check-n"]) == 1
+    assert "headline set is empty" in capsys.readouterr().out
+    drifted = tmp_path / "drifted.md"                                                  # tag format changed
+    drifted.write_text("**Current numbers**\n| 0.45 {{trace p L-x stochastic}} |\n", encoding="utf-8")
+    assert analyze_protocol.main([*base, "--readme", str(drifted), "--check-n"]) == 1
+    assert "headline set is empty" in capsys.readouterr().out
+    assert analyze_protocol.main([*base, "--readme", str(empty)]) == 0                 # without the flag: unchanged
+
+    only_det = tmp_path / "det"
+    _write(only_det, [_row("p/A-x", "deterministic", "netX", {"lambda_max": 1.0,
+                                                               "conditions": {"framework": "prodist_m8_bt"}})])
+    pfile = tmp_path / "det.json"
+    pfile.write_text(json.dumps({"id": "p", "runs": [{"group": "A_det", "name": "A-x"}]}), encoding="utf-8")
+    args = [str(only_det), "--protocol", str(pfile), "--readme", str(readme), "--out", str(tmp_path / "o2")]
+    assert analyze_protocol.main(args) == 0
+    assert analyze_protocol.main([*args, "--check-n"]) == 1
+    assert "no sampled group" in capsys.readouterr().out
+    (tmp_path / "none").mkdir()
+    assert analyze_protocol.main([str(tmp_path / "none"), "--readme", str(readme), "--out", str(tmp_path / "o3"),
+                                  "--check-n"]) == 1                                   # empty results directory
+    assert "no sampled group" in capsys.readouterr().out
