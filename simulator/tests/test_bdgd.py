@@ -15,7 +15,7 @@ import _bdgd_fixtures as fx
 from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_transformers, read_tables, save_network
 from gridsense_sim.bdgd.builder import BdgdBuildError
 from gridsense_sim.bdgd.cli import main as bdgd_main
-from gridsense_sim.bdgd.reader import BdgdReadError, inspect, to_number
+from gridsense_sim.bdgd.reader import GEOMETRY_MISSING, BdgdReadError, _wkb_is_empty, inspect, to_number
 from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic
 from gridsense_sim.networks import NETWORKS, register_network_file, unregister_network
 
@@ -66,6 +66,43 @@ def test_reader_keeps_nulls_of_a_parquet_export_empty(tmp_path) -> None:
     df.loc[df["COD_ID"] == "S2", "PAC_1"] = None
     df.to_parquet(d / "SSDBT.parquet", index=False)
     assert read_tables(d)["SSDBT"].set_index("COD_ID").loc["S2", "PAC_1"] == ""
+
+
+def _wkb_line(*xy: float, byte_order: str = "<") -> bytes:
+    import struct
+    return struct.pack(byte_order + "BII", 1 if byte_order == "<" else 0, 2, len(xy) // 2) + b"".join(
+        struct.pack(byte_order + "d", v) for v in xy)
+
+
+def test_empty_wkb_detection() -> None:
+    import struct
+    nan = float("nan")
+    assert _wkb_is_empty(None) and _wkb_is_empty(b"")
+    assert _wkb_is_empty(struct.pack("<BIdd", 1, 1, nan, nan))                   # POINT EMPTY
+    assert not _wkb_is_empty(struct.pack("<BIdd", 1, 1, -52.0, -28.1))
+    assert _wkb_is_empty(struct.pack("<BII", 1, 5, 0))                          # MULTILINESTRING EMPTY
+    assert _wkb_is_empty(struct.pack("<BII", 1, 2, 0))                          # LINESTRING EMPTY
+    assert not _wkb_is_empty(_wkb_line(0.0, 0.0, 1.0, 1.0))
+    assert not _wkb_is_empty(_wkb_line(0.0, 0.0, 1.0, 1.0, byte_order=">"))       # big endian
+
+
+def test_missing_geometry_is_flagged_without_keeping_coordinates(gdb, src) -> None:
+    t = read_tables(gdb)
+    flags = t["SSDBT"].set_index("COD_ID")[GEOMETRY_MISSING]
+    assert flags.to_dict() == {c: ("1" if c == "S4" else "0") for c in flags.index}
+    assert set(t["UNTRMT"][GEOMETRY_MISSING]) == {"0"}
+    assert GEOMETRY_MISSING not in t["UCBT_tab"] and GEOMETRY_MISSING not in t["RAMLIG"]   # plain tables
+    assert GEOMETRY_MISSING not in read_tables(src)["SSDBT"]                     # CSV: not checkable
+    for df in t.values():                                                        # no coordinates anywhere
+        assert not any(c.lower() in ("geometry", "shape", "geom") for c in df.columns)
+        assert not df.apply(lambda col: col.str.contains("-52.0", regex=False)).any().any()
+
+
+def test_missing_geometry_pages_over_a_large_layer(gdb, monkeypatch) -> None:
+    from gridsense_sim.bdgd import reader
+    monkeypatch.setattr(reader, "_GEOMETRY_PAGE", 2)                            # 8 segments -> 4 pages
+    flags = read_tables(gdb)["SSDBT"].set_index("COD_ID")[GEOMETRY_MISSING]
+    assert flags["S4"] == "1" and (flags.drop("S4") == "0").all()
 
 
 def test_reader_reports_missing_layers_and_columns(tmp_path) -> None:
