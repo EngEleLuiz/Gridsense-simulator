@@ -24,14 +24,21 @@ Acceptance (exit code 1 otherwise):
 Networks the translation does not cover are listed as ``unsupported`` with the
 reason and do not fail the check: they are a stated limit of the validation,
 not a silent gap. Results go to ``reports/validation/opendss.{json,md}``.
+
+A flat, machine-readable report with one row per network and criterion (git commit,
+device, protocol SHA-256 and every value) is also written to
+``data/validation/opendss-<UTC date>.json`` (untracked). ``scripts/check_traceability.py``
+resolves ``{{trace source=validation ...}}`` tags in the documentation against it.
 """
 
 from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import sys
+from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -129,6 +136,21 @@ def render(report: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+def flat_rows(report: dict, protocol_id: str, protocol_sha256: str, device: str = "cpu") -> list[dict]:
+    """One row per network and criterion, each carrying its own provenance (A2 traceability)."""
+    common = {"git_commit": report["provenance"]["git_commit"], "device": device,
+              "protocol_id": protocol_id, "protocol_sha256": protocol_sha256}
+    out = []
+    for r in report["rows"]:
+        a, b = r.get("pandapower") or {}, r.get("opendss") or {}
+        out.append({"network": r["network"], "criterion": r["framework"], "status": r["status"],
+                    "load_scale": r["load_scale"], "lambda_pandapower": a.get("lambda_max"),
+                    "lambda_opendss": b.get("lambda_max"), "max_abs_dv_pu": r.get("max_abs_dv_pu"),
+                    "max_abs_dloading_percent": r.get("max_abs_dloading_percent"),
+                    "binding": _family(a.get("binding_constraint")), **common})
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     p.add_argument("--networks", nargs="+", default=list(PANEL))
@@ -138,6 +160,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--max-dv", type=float, default=1e-4, help="Accepted voltage difference, pu.")
     p.add_argument("--max-dloading", type=float, default=0.1, help="Accepted loading difference, percentage points.")
     p.add_argument("--out", default=str(ROOT / "reports" / "validation"))
+    p.add_argument("--data-out", default=str(ROOT / "data" / "validation"),
+                   help="Directory of the flat opendss-<date>.json report (untracked).")
+    p.add_argument("--protocol", default=str(ROOT / "protocol" / "protocol-v2.json"),
+                   help="Protocol whose panel and SHA-256 the flat report records.")
     args = p.parse_args(argv)
     if not opendss_available():
         raise SystemExit(INSTALL_HINT)
@@ -153,6 +179,15 @@ def main(argv: list[str] | None = None) -> int:
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "opendss.json").write_text(json.dumps(report, indent=1) + "\n", encoding="utf-8")
+    protocol = Path(args.protocol)
+    stamp = datetime.now(timezone.utc)
+    flat = {"kind": "opendss_validation", "generated_utc": stamp.isoformat(timespec="seconds"),
+            "opendssdirect": report["opendssdirect"], "acceptance": report["acceptance"],
+            "rows": flat_rows(report, protocol.stem, hashlib.sha256(protocol.read_bytes()).hexdigest())}
+    data_out = Path(args.data_out)
+    data_out.mkdir(parents=True, exist_ok=True)
+    flat_path = data_out / f"opendss-{stamp:%Y-%m-%d}.json"
+    flat_path.write_text(json.dumps(flat, indent=1) + "\n", encoding="utf-8")
     text = render(report)
     (out / "opendss.md").write_text(text, encoding="utf-8")
     print(text)
