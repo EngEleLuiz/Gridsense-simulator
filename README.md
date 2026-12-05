@@ -70,13 +70,18 @@ seed fixed. **Correction to the stochastic row** (reported, not silent): it
 used to read about 0.44 (95 % CI 0.28 to 0.53) and about 0.30 MW, copied from
 `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); it now reads
 0.453 (95 % CI 0.305 to 0.547) and 0.311 MW, the values of
-`protocol-v4` run `L-cigre_lv-prodist-n40`. The cause is the bisection
-tolerance, not the code: the same seed 42, 40 scenarios and adoption model
-give 0.4375 [0.28125; 0.53125] at `--tolerance 0.05` (a grid of 1/32 in
-lambda) and 0.4531 [0.3047; 0.5469] at the protocol's `--tolerance 0.01` (a
-grid of 1/128); each coarse value is the fine one rounded down to the grid.
-The estimator and its sampling are unchanged since `0063514`. The three other
-rows of this paragraph reproduced the published numbers and are unchanged.
+`protocol-v4` run `L-cigre_lv-prodist-n40` (default tolerance 0.01; its run
+marker records commit `a8b1731`, not the commit that holds this README).
+**Probable cause, not stored:** the review document does not state the
+bisection tolerance, but a local re-run (same seed 42, 40 scenarios and
+adoption model, `--tolerance 0.05`) gave 0.4375 [0.28125; 0.53125], and 0.05
+makes the search grid 1/32 in lambda against 1/128 at 0.01; each review value
+is the finer one rounded down to the grid. That re-run is not part of any
+protocol, so the explanation is not traced. The same command at commits
+`0063514`, `22b70cf` and `faa0a3b` also gave 0.4531 at tolerance 0.01; the
+intermediate commits that touch `stochastic.py` (`e1a8c57`, `a6d6279`,
+`9887ade`, `648c8d4`) were not re-run one by one. The three other rows of this
+paragraph reproduced the published numbers and are unchanged.
 
 Two findings are already methodological results: the operating point
 and the regulatory criterion dominate the answer (≈ 2× between the old
