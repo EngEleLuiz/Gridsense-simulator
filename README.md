@@ -326,6 +326,29 @@ curl "http://localhost:8000/api/v1/hosting-capacity/compare?comparable_only=fals
   (see [`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md)). How to contribute, run the gate and
   keep protocols frozen: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
+### Reproduce one headline table
+
+The headline table is the deterministic panel on CIGRE LV (group A of `protocol-v2`: runs
+`A-cigre_lv-prodist_m8_bt` and `A-cigre_lv-en50160_envelope`, about 13 s each on CPU). From an empty
+temporary directory:
+
+```bash
+git clone https://github.com/EngEleLuiz/Gridsense-simulator gridsense-repro && cd gridsense-repro
+python -m venv .venv && source .venv/bin/activate         # Windows: .venv\Scripts\activate
+python -m pip install -r environment.lock.txt             # the lock and provenance/ are newer than the results commit
+git checkout f37d749a6a8c1537c4a089bb0e44b7b10029db37     # the commit that produced the protocol-v2 rows
+python -m pip install -e simulator --no-deps
+python scripts/run_protocol.py --protocol protocol/protocol-v2.json --only "A-cigre_lv-*"
+git checkout -                                            # back to the branch with provenance/ (data/ is git-ignored and stays)
+```
+
+`scripts/run_protocol.py` and its `--only` flag (a glob over group or run names) exist as written; the
+results go to `data/protocol-v2` (git-ignored). The two `A-cigre_lv-*` rows must match the same runs in
+`provenance/results-summary.csv`: each `lambda_max` and `total_pv_mw` must equal the committed value
+within |delta lambda| <= 0.01 (one bisection step; for `total_pv_mw` that means the change a lambda step of
+0.01 causes). The owner records the outcome as a dated line in `CHANGELOG.md`. The lock lists the Python and package versions of the original
+machine; torch is not pinned, so the runs with `"backend": "torch"` are outside this reproduction.
+
 ## Tests and CI
 
 ```bash
