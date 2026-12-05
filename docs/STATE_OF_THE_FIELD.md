@@ -71,8 +71,8 @@ only (no GitLab, PyPI or Zenodo sweep), so it is not exhaustive.
 
 ## 4. Where GridSense is weaker
 
-- **Balanced positive-sequence only.** bdgd2opendss and bdgdcase carry phases into OpenDSS; GridSense reports
-  phase counts but does not represent them (`docs/BDGD.md`).
+- **Balanced positive-sequence only.** the READMEs of bdgd2opendss and bdgdcase describe phase-level models (fidelity not run
+  by us); GridSense reports phase counts but does not represent them (`docs/BDGD.md`).
 - **One LV network per build**, not a whole MV/LV feeder.
 - **No cross-validation of the converter**: not against ANEEL's loss calculation, not against an OpenDSS model of
   the same transformer built by bdgd2opendss. The OpenDSS agreement in `docs/VALIDATION.md` covers the solver on
