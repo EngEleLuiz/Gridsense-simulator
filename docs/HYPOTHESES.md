@@ -11,7 +11,7 @@ case (H-BR) at the very end is **not** frozen.
 | | |
 |---|---|
 | Frozen on | 2026-12-05 |
-| Frozen at commit | *(sha of the freeze commit: filled in by the next commit, entry DEV-12 of the deviation log)* |
+| Frozen at commit | a684eb9 (recorded by the following commit, see DEV-12 of the deviation log) |
 | Parent of the freeze commit | 1ed84b2 |
 | Agreed with the advisor | not recorded; this freeze is by the author alone |
 
