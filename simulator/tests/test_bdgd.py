@@ -13,7 +13,7 @@ import pytest
 
 import _bdgd_fixtures as fx
 from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_transformers, read_tables, save_network
-from gridsense_sim.bdgd.builder import BdgdBuildError
+from gridsense_sim.bdgd.builder import BALANCED_LIMITATION, BdgdBuildError
 from gridsense_sim.bdgd.cli import main as bdgd_main
 from gridsense_sim.bdgd.reader import GEOMETRY_MISSING, BdgdReadError, _wkb_is_empty, inspect, to_number
 from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic
@@ -159,6 +159,105 @@ def test_build_topology_loads_and_report(src) -> None:
     assert 0.9 < rep.nominal_state["vm_min_pu"] <= 1.0
 
 
+def _issues(report) -> dict:
+    return {i.code: i for i in report.quality.issues}
+
+
+def test_quality_report_of_a_clean_feeder_has_no_defect(src) -> None:
+    net, rep = build_lv_network(read_tables(src), "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5,
+                                                                   vk_percent=4.5))
+    assert len(net.load) == 2
+    issues = _issues(rep)
+    assert set(issues) == {"GEOMETRY_NOT_CHECKED", "PHASE_SHARE", "BALANCED_EQUIVALENT"}
+    assert not rep.quality.has_errors and rep.quality.stats["consumers_unmatched"] == 0
+    assert json.loads(json.dumps(rep.to_dict()))["quality"]["dataset"] == "bdgd_lv_feeder"   # JSON-safe
+
+
+def test_quality_reports_disconnected_islands(src) -> None:
+    _, rep = build_lv_network(read_tables(src), "T1", OPT)
+    assert _issues(rep)["ISLAND_NODES"].count == 2                    # X1 - X2 on one segment
+    assert "1 branch" in _issues(rep)["ISLAND_NODES"].detail
+
+
+def test_quality_reports_self_loops(src) -> None:
+    _, rep = build_lv_network(read_tables(src), "T1", OPT)
+    assert _issues(rep)["SELF_LOOP"].count == 1
+
+
+def test_quality_reports_zero_length_segments(src) -> None:
+    t = read_tables(src)
+    seg = t["SSDBT"]
+    seg.loc[seg["COD_ID"] == "S2", "COMP"] = "0"                        # zero
+    seg.loc[seg["COD_ID"] == "S3", "COMP"] = ""                         # blank
+    net, rep = build_lv_network(t, "T1", OPT)
+    assert _issues(rep)["ZERO_LENGTH_SEGMENT"].count == 2 and rep.counts["zero_length_branches"] == 2
+    assert net.line["length_km"].min() == pytest.approx(1e-4)
+    assert "ZERO_LENGTH_SEGMENT" not in _issues(build_lv_network(read_tables(src), "T1", OPT)[1])
+
+
+def test_quality_reports_unmatched_consumers(src) -> None:
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(rep)["UNMATCHED_CONSUMER"]
+    assert issue.count == 2 and issue.severity == "warning"            # U6 off the network, U7 on the island
+    assert "1 of them on disconnected segments" in issue.detail
+    assert rep.quality.stats["consumers_unmatched"] == 2 and len(net.load) == 5
+
+
+def test_quality_reports_missing_geometry_from_a_gdb(gdb) -> None:
+    _, rep = build_lv_network(read_tables(gdb), "T1", OPT)
+    assert _issues(rep)["MISSING_GEOMETRY"].count == 1 and "GEOMETRY_NOT_CHECKED" not in _issues(rep)
+    assert rep.quality.stats["geometry_checked"] is True
+
+
+def test_quality_missing_geometry_counts_the_transformer_point_too(tmp_path) -> None:
+    pytest.importorskip("pyogrio")
+    g = fx.write(tmp_path / "geo2", fmt="gdb", missing_geometry=("S4", "S2", "T1"))
+    _, rep = build_lv_network(read_tables(g), "T1", OPT)
+    assert _issues(rep)["MISSING_GEOMETRY"].count == 3
+    g = fx.write(tmp_path / "geo3", fmt="gdb", missing_geometry=())
+    _, rep = build_lv_network(read_tables(g), "T1", OPT)
+    assert "MISSING_GEOMETRY" not in _issues(rep) and rep.quality.stats["geometry_checked"] is True
+
+
+def test_null_nodes_are_dropped_and_do_not_bridge_an_island(src) -> None:
+    t = read_tables(src)
+    extra = t["SSDBT"].iloc[[0, 0]].copy()                              # two segments that meet at a null node
+    extra["COD_ID"] = ["N1", "N2"]
+    extra["PAC_1"], extra["PAC_2"] = ["L4", ""], ["", "X1"]            # L4 - null, null - X1 (X1 - X2 is the island)
+    t["SSDBT"] = pd.concat([t["SSDBT"], extra], ignore_index=True)
+    net, rep = build_lv_network(t, "T1", OPT)
+    assert _issues(rep)["NULL_NODE"].count == 2
+    assert _issues(rep)["ISLAND_NODES"].count == 2 and len(net.load) == 5     # X2 consumer still unreached
+    assert len(net.line) == 5
+
+
+def test_quality_error_when_the_service_drop_layer_is_absent(src) -> None:
+    t = read_tables(src)
+    del t["RAMLIG"]
+    net, rep = build_lv_network(t, "T1", BuildOptions(mv_kv=13.8, load_factor=0.5, vk_percent=4.5,
+                                                     max_dropped_load_share=0.9))
+    assert rep.quality.has_errors and _issues(rep)["SERVICE_DROP_LAYER_MISSING"].severity == "error"
+    assert len(net.load) == 4                                           # U5 hung on a service drop
+
+
+def test_quality_flags_equipment_impedance_but_keeps_the_published_number(src, tmp_path) -> None:
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(rep)["TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT"]
+    assert "unit unverified" in issue.detail and "1.47 %" in issue.detail   # copper losses (1400-300)/75000
+    assert net.trafo["vkr_percent"].iloc[0] == pytest.approx(1.5)           # unchanged
+    _, rep = build_lv_network(read_tables(fx.write(tmp_path / "noeq", with_equipment=False)), "T1", OPT)
+    assert "TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT" not in _issues(rep)
+
+
+def test_quality_states_the_balanced_equivalent_limitation(src) -> None:
+    _, rep = build_lv_network(read_tables(src), "T1", OPT)
+    assert rep.quality.stats["phase_loads"] == {"1": 3, "2": 1, "3": 1}
+    text = _issues(rep)["BALANCED_EQUIVALENT"].detail
+    assert text == BALANCED_LIMITATION
+    assert "neutral" in text and "phase letters" in text and "over-estimates hosting capacity" in text
+    assert _issues(rep)["PHASE_SHARE"].count == 4                         # single- plus two-phase loads
+
+
 def test_transformer_impedance_sources(src, tmp_path) -> None:
     net, rep = build_lv_network(read_tables(src), "T1", OPT)
     assert net.trafo["vkr_percent"].iloc[0] == pytest.approx(1.5)
@@ -198,6 +297,8 @@ def test_save_register_and_run_a_study(src, tmp_path) -> None:
     meta = json.loads(save_network(net, rep, out, source_label="synthetic test export").read_text(encoding="utf-8"))
     assert meta["default_framework"] == "prodist_m8_bt" and meta["voltage_levels_kv"] == [0.38]
     assert "synthetic test export" in meta["citation"] and meta["build_report"]["counts"]["loads"] == 5
+    assert meta["build_report"]["quality"]["dataset"] == "bdgd_lv_feeder"
+    assert any(i["code"] == "UNMATCHED_CONSUMER" for i in meta["build_report"]["quality"]["issues"])
     try:
         info = register_network_file("br_feeder_test", out)
         assert info.source.startswith("file:") and info.country == "Brazil"

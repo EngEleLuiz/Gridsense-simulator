@@ -59,7 +59,8 @@ def _cmd_build(args: argparse.Namespace) -> int:
     meta = save_network(net, report, args.out, source_label=args.source_label,
                         default_framework=args.default_framework)
     print(json.dumps({"counts": report.counts, "nominal_state": report.nominal_state,
-                      "assumptions": report.assumptions, "warnings": report.warnings}, indent=2))
+                      "assumptions": report.assumptions, "warnings": report.warnings,
+                      "quality": report.quality.to_dict()}, indent=2))
     print(f"wrote {args.out} and {meta}")
     return 0
 
