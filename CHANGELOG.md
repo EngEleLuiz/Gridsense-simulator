@@ -33,6 +33,13 @@ commit) and pushes it. Agents never create tags or push.
 ## [Unreleased]
 
 ### Added
+- BDGD loader hardening (A8a, A9): the build report carries a `QualityReport` (islands, self-loops,
+  zero-length segments, null nodes, missing geometry read from a `.gdb`/`.gpkg` without keeping
+  coordinates, unmatched consumers, flagged `EQTRMT` impedance), nulls are no longer read as the node
+  `None`, the result does not depend on row order, 380/220 V and 220/127 V are detected and checked
+  against `TEN_LIN_SE` with one Module 8 criterion per base (new `protocol/criteria/prodist_m8_380v.json`),
+  and the balanced-equivalent limitation is stated in the report and in `docs/BDGD.md`. The synthetic
+  fixture gains a `.gdb` writer; `pyogrio` is an optional `bdgd` extra and part of `dev`.
 - Result rows record the network's default source voltage (`source_vm_pu_default`) and the
   compute `device`, so every baseline row states the operating condition it ran under.
 - `scripts/check_traceability.py`: checks that numbers cited in documentation map to a result
