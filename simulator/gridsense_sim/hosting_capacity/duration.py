@@ -156,7 +156,7 @@ _M8_EVIDENCE = (
     "Confirmed-primary for REN 956/2021 Module 8 (v13 PDF read via the Internet Archive snapshot of the "
     "ANEEL file, 2025-09-24; read on 2026-12-05): Annex 8.A tables 4 and 5, items 26.2/26.5/26.6/28/87; "
     "v14 (REN 1.137/2025) PDF NOT read, inferred unchanged for Annex 8.A and items 18-28/79-88 from the "
-    "amending act text (its Art. 5 rewrites items 171-181 and 214-227 and the Annex 8.B tables, none of 18-28, 79-88 or Annex 8.A). Inequality signs "
+    "amending act text (its Art. 5 rewrites items 171, 172, 173(e), 180, 180-A, 181, 214, 216, 219, 220, 220-A, 225, 226 and 227 and the Annex 8.B tables, none of 18-28, 79-88 or Annex 8.A). Inequality signs "
     "read in the text: adequate inclusive at both ends, precarious outer edge inclusive, critical strict. "
     "Which table column is line-line and which phase-neutral is inferred from the nominal designation "
     "(the tables do not label them). Sources: https://www2.aneel.gov.br/cedoc/aren2021956_prodist_modulo_8_v13.pdf "

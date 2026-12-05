@@ -142,6 +142,18 @@ def test_prodist_evidence_level_does_not_overclaim_v14() -> None:
         assert "items 26.2/26.5/26.6/28/87" in text and "item 26.x" not in text      # the limits are in item 28
 
 
+def test_m8_evidence_lists_the_items_rewritten_by_ren_1137_and_matches_the_json_files() -> None:
+    """Research section 3.4: Art. 5 rewrites items 171, 172, 173(e), 180, 180-A, 181, 214, 216, 219, ..., 227."""
+    from gridsense_sim.hosting_capacity.duration import _M8_EVIDENCE
+
+    items = "items 171, 172, 173(e), 180, 180-A, 181, 214, 216, 219, 220, 220-A, 225, 226 and 227"
+    assert items in _M8_EVIDENCE and "171-181" not in _M8_EVIDENCE
+    for suffix in ("127v", "380v"):
+        spec = json.loads((CRITERIA_DIR / f"prodist_m8_{suffix}.json").read_text(encoding="utf-8"))
+        assert spec["verification"].startswith(_M8_EVIDENCE), suffix
+        assert "171-181" not in spec["verification"]
+
+
 def test_zero_tolerance_is_flagged_as_a_project_construct() -> None:
     crit = DURATION_CRITERIA["prodist_m8_zero_tolerance"]
     assert "not a regulatory criterion" in crit.reference and "project construct" in crit.reference
