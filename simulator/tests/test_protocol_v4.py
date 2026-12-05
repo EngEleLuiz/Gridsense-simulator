@@ -10,10 +10,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-import build_readme_protocol as builder  # noqa: E402
-import run_hosting_capacity_study as study  # noqa: E402
-import run_protocol  # noqa: E402
-from gridsense_sim.networks import NETWORKS  # noqa: E402
+import build_readme_protocol as builder
+import run_hosting_capacity_study as study
+import run_protocol
+from gridsense_sim.networks import NETWORKS
 
 V2 = ROOT / "protocol" / "protocol-v2.json"
 V3 = ROOT / "protocol" / "protocol-v3.json"
