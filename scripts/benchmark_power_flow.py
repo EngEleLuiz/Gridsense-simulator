@@ -162,11 +162,12 @@ def flat_rows(report: dict, batch: int) -> list[dict]:
     """One row per (network, study) for ``source=validation`` trace tags.
 
     ``criterion`` names the study (``per_power_flow_<device>_<dtype>_batch<N>``, or
-    ``end_to_end_prodist_week_<backend>``). The device is the one that ran, not the one
-    requested. These benchmarks belong to no frozen protocol, so ``protocol_applicable``
+    ``end_to_end_prodist_week_<backend>[_<device>]``, so the cpu and cuda rows of one network
+    do not collide). The device is the one that ran, not the one requested. These benchmarks belong to no frozen protocol, so ``protocol_applicable``
     is false and the checker does not ask for a protocol hash.
     """
-    common = {"git_commit": report["provenance"]["git_commit"], "protocol_applicable": False,
+    common = {"git_commit": report["provenance"]["git_commit"], "git_dirty": report["provenance"]["git_dirty"],
+              "protocol_applicable": False,
               "protocol_id": None, "protocol_sha256": None, "timing_is_result": False}
     rows: list[dict] = []
     for r in report["per_power_flow"]:
@@ -183,7 +184,7 @@ def flat_rows(report: dict, batch: int) -> list[dict]:
     for e in report["end_to_end"]:
         for r in e["runs"]:
             backend, _, dev = r["backend"].partition("/")
-            rows.append({**common, "network": e["network"], "criterion": f"end_to_end_prodist_week_{backend}",
+            rows.append({**common, "network": e["network"], "criterion": f"end_to_end_prodist_week_{backend}" + (f"_{dev}" if dev else ""),
                          "device": dev or "cpu", "readings": e["readings"], "lambda_max": r["lambda_max"],
                          "power_flows": r["power_flows"], "seconds": r["seconds"],
                          **({"abs_diff_lambda": r["abs_diff_lambda"]} if "abs_diff_lambda" in r else {})})
