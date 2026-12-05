@@ -17,7 +17,7 @@ DBT_ARGS := --project-dir transform --profiles-dir transform
         load-timescale seed-scope dbt-seed dbt-run dbt-test dbt-build dbt-docs \
         hc-study hc-qsts hc-load api-run \
         data-list data-qc series-flo hc-qsts-real test-datasets test-real-data \
-        test-accel benchmark protocol-v2 protocol-v3 series-london-5min report validate-opendss env-lock \
+        test-accel benchmark protocol-v2 protocol-v3 protocol-v4 series-london-5min report validate-opendss env-lock \
         test test-simulator test-hc test-ingestion test-api lint
 
 help:
@@ -144,6 +144,9 @@ protocol-v2: ## Run the accelerated protocol (same runs as v1, batched QSTS)
 
 protocol-v3: ## Run the sensitivity addendum (power factor, source voltage, resolution, adoption)
 	$(PYTHON) scripts/run_protocol.py --protocol protocol/protocol-v3.json
+
+protocol-v4: ## Run the README cases no other group covers (x1.0 deterministic, stochastic n=40, 60-day QSTS)
+	$(PYTHON) scripts/run_protocol.py --protocol protocol/protocol-v4.json
 
 series-london-5min: ## 5-minute London series for the resolution curve of protocol v3 (needs LCL + uk_pv files)
 	$(PYTHON) -m gridsense_sim.datasets build-series --load lcl --load-file $${LCL_FILE:?set LCL_FILE} \
