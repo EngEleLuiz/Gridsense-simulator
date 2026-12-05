@@ -74,9 +74,9 @@
     100,
     180
    ],
-   "requires_option": "--max-trafo-loading-percent",
    "status": "new",
-   "step": 20
+   "step": 20,
+   "study_option": "--max-trafo-loading-percent"
   }
  },
  "base_protocol": {
@@ -115,7 +115,6 @@
   "tolerance": 0.01
  },
  "freeze_checklist": [
-  "add and test the study option --max-trafo-loading-percent (default 100, recorded in the result conditions)",
   "write the hypotheses or qualification rules of these sweeps in docs/HYPOTHESES.md before the freeze",
   "copy this file to protocol/protocol-v5.json, record its SHA-256, and only then run it"
  ],
@@ -157,8 +156,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-cigre_lv-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-cigre_lv-prodist-trafo120"
   },
   {
    "args": [
@@ -184,8 +182,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-cigre_lv-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-cigre_lv-prodist-trafo140"
   },
   {
    "args": [
@@ -211,8 +208,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-cigre_lv-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-cigre_lv-prodist-trafo160"
   },
   {
    "args": [
@@ -238,8 +234,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-cigre_lv-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-cigre_lv-prodist-trafo180"
   },
   {
    "args": [
@@ -265,8 +260,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_landnetz-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_landnetz-prodist-trafo120"
   },
   {
    "args": [
@@ -292,8 +286,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_landnetz-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_landnetz-prodist-trafo140"
   },
   {
    "args": [
@@ -319,8 +312,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_landnetz-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_landnetz-prodist-trafo160"
   },
   {
    "args": [
@@ -346,8 +338,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_landnetz-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_landnetz-prodist-trafo180"
   },
   {
    "args": [
@@ -373,8 +364,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_vorstadt-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_vorstadt-prodist-trafo120"
   },
   {
    "args": [
@@ -400,8 +390,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_vorstadt-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_vorstadt-prodist-trafo140"
   },
   {
    "args": [
@@ -427,8 +416,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_vorstadt-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_vorstadt-prodist-trafo160"
   },
   {
    "args": [
@@ -454,8 +442,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-kerber_vorstadt-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-kerber_vorstadt-prodist-trafo180"
   },
   {
    "args": [
@@ -481,8 +468,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_rural1-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_rural1-prodist-trafo120"
   },
   {
    "args": [
@@ -508,8 +494,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_rural1-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_rural1-prodist-trafo140"
   },
   {
    "args": [
@@ -535,8 +520,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_rural1-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_rural1-prodist-trafo160"
   },
   {
    "args": [
@@ -562,8 +546,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_rural1-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_rural1-prodist-trafo180"
   },
   {
    "args": [
@@ -589,8 +572,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_semiurb4-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_semiurb4-prodist-trafo120"
   },
   {
    "args": [
@@ -616,8 +598,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_semiurb4-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_semiurb4-prodist-trafo140"
   },
   {
    "args": [
@@ -643,8 +624,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_semiurb4-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_semiurb4-prodist-trafo160"
   },
   {
    "args": [
@@ -670,8 +650,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_semiurb4-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_semiurb4-prodist-trafo180"
   },
   {
    "args": [
@@ -697,8 +676,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_urban6-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_urban6-prodist-trafo120"
   },
   {
    "args": [
@@ -724,8 +702,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_urban6-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_urban6-prodist-trafo140"
   },
   {
    "args": [
@@ -751,8 +728,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_urban6-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_urban6-prodist-trafo160"
   },
   {
    "args": [
@@ -778,8 +754,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-simbench_lv_urban6-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-simbench_lv_urban6-prodist-trafo180"
   },
   {
    "args": [
@@ -805,8 +780,7 @@
     "value": 120
    },
    "group": "N_trafo_limit",
-   "name": "N-lv_schutterwald-prodist-trafo120",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-lv_schutterwald-prodist-trafo120"
   },
   {
    "args": [
@@ -832,8 +806,7 @@
     "value": 140
    },
    "group": "N_trafo_limit",
-   "name": "N-lv_schutterwald-prodist-trafo140",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-lv_schutterwald-prodist-trafo140"
   },
   {
    "args": [
@@ -859,8 +832,7 @@
     "value": 160
    },
    "group": "N_trafo_limit",
-   "name": "N-lv_schutterwald-prodist-trafo160",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-lv_schutterwald-prodist-trafo160"
   },
   {
    "args": [
@@ -886,8 +858,7 @@
     "value": 180
    },
    "group": "N_trafo_limit",
-   "name": "N-lv_schutterwald-prodist-trafo180",
-   "requires_option": "--max-trafo-loading-percent"
+   "name": "N-lv_schutterwald-prodist-trafo180"
   },
   {
    "args": [

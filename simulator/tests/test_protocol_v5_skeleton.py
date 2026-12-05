@@ -94,7 +94,7 @@ def test_runs_have_one_factor_a_v2_baseline_and_no_duplicate_of_v2_v3_v4() -> No
     for r in by_group["O_operating_point"]:
         assert r["args"][-2:] == ["--load-scale", f"{r['factor']['value']:.2f}"]
     for r in by_group["N_trafo_limit"]:
-        assert r["requires_option"] == builder.TRAFO_LIMIT_OPTION == r["args"][-2]   # open item, stated per run
+        assert builder.TRAFO_LIMIT_OPTION == r["args"][-2] and "requires_option" not in r   # option exists now
 
 
 def test_existing_protocol_files_are_not_touched_and_frozen_names_are_refused(tmp_path: Path) -> None:

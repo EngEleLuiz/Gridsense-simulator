@@ -14,9 +14,8 @@ A5 asks for sweeps of four dominant assumptions. What exists and what is new:
 * Source voltage 1.00 to 1.05 pu: partly exists, protocol v3 group H (0.98, 1.00, 1.02, 1.04 pu).
   The upper end of the A5 range, 1.05 pu, has no run: new group ``P_source_voltage_gap``.
 * Transformer loading limit 100 to 180 %: no run anywhere; new group ``N_trafo_limit``. The study
-  script has no option to set the limit yet (``NetworkLimits.max_trafo_loading_percent`` is 100.0 and
-  fixed), so each run names the option it needs (``requires_option``); it must be added and tested
-  before the freeze.
+  study script gained the option ``--max-trafo-loading-percent`` (default 100.0, the model's own value,
+  so every earlier run is unchanged) for this sweep.
 * Operating point (load scale) 0.10 to 0.50: no run anywhere (v2 uses 0.25, v4 adds 1.0); new group
   ``O_operating_point``, through the existing ``--load-scale``.
 
@@ -58,7 +57,7 @@ FROZEN_NAME = re.compile(r"protocol-v\d+\.json$")        # names this script ref
 TRAFO_LIMIT_RANGE_PCT = (100, 180)
 TRAFO_LIMIT_STEP_PCT = 20
 TRAFO_LIMIT_BASE_PCT = 100
-TRAFO_LIMIT_OPTION = "--max-trafo-loading-percent"      # does not exist yet in run_hosting_capacity_study.py
+TRAFO_LIMIT_OPTION = "--max-trafo-loading-percent"      # run_hosting_capacity_study.py, default 100.0
 
 # Operating point = load multiplier at the critical point (--load-scale). The v2 base is 0.25 (the
 # literature point, read from the base protocol). 0.05 steps give nine levels from 0.10 to 0.50.
@@ -122,7 +121,7 @@ def build(v2: dict, v3: dict, hashes: dict[str, str]) -> dict:
             runs.append(_run("N_trafo_limit", f"N-{net}-prodist-trafo{pct}",
                              [*det(net)["args"], TRAFO_LIMIT_OPTION, str(pct)],
                              {"name": "max_trafo_loading_percent", "value": pct, "base_value": TRAFO_LIMIT_BASE_PCT},
-                             baseline(net), requires_option=TRAFO_LIMIT_OPTION))
+                             baseline(net)))
     for net in PANEL:
         for scale in (s for s in operating_point_levels() if s != base_scale):
             runs.append(_run("O_operating_point", f"O-{net}-prodist-x{scale:.2f}",
@@ -147,7 +146,6 @@ def build(v2: dict, v3: dict, hashes: dict[str, str]) -> dict:
         "base_protocol": {"id": v2["id"], "sha256": hashes[v2["id"]], "output_dir": v2["output_dir"]},
         "referenced_protocols": [{"id": pid, "sha256": hashes[pid]} for pid in ("protocol-v3", "protocol-v4")],
         "freeze_checklist": [
-            f"add and test the study option {TRAFO_LIMIT_OPTION} (default 100, recorded in the result conditions)",
             "write the hypotheses or qualification rules of these sweeps in docs/HYPOTHESES.md before the freeze",
             "copy this file to protocol/protocol-v5.json, record its SHA-256, and only then run it",
         ],
@@ -155,7 +153,7 @@ def build(v2: dict, v3: dict, hashes: dict[str, str]) -> dict:
             "transformer_limit_percent": {
                 "range": list(TRAFO_LIMIT_RANGE_PCT), "step": TRAFO_LIMIT_STEP_PCT,
                 "levels": trafo_limit_levels(), "base_level": TRAFO_LIMIT_BASE_PCT,
-                "status": "new", "group": "N_trafo_limit", "requires_option": TRAFO_LIMIT_OPTION},
+                "status": "new", "group": "N_trafo_limit", "study_option": TRAFO_LIMIT_OPTION},
             "operating_point_load_scale": {
                 "range": [v / 100 for v in OPERATING_POINT_RANGE_HUNDREDTHS],
                 "step": OPERATING_POINT_STEP_HUNDREDTHS / 100, "levels": operating_point_levels(),
