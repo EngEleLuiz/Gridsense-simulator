@@ -25,7 +25,7 @@ Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
   exits 0.
 - A4 (solver validation current) and M7 (release engineering) are PASS.
 - This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
-  the `CITATION.cff` author and release metadata are filled in by the owner.
+  the `CITATION.cff` DOI and release metadata are filled in by the owner after the release is archived.
 
 The owner creates the tag (for example `git tag -a v0.1.0 -m "GridSense 0.1.0"` on the verified
 commit) and pushes it. Agents never create tags or push.
@@ -33,6 +33,19 @@ commit) and pushes it. Agents never create tags or push.
 ## [Unreleased]
 
 ### Added
+- Reproducibility and traceability metadata (A2, A11, M7): `environment.lock.txt` pins the exact package
+  versions of the environment that produced the results (`scripts/freeze_environment.py`, `make env-lock`;
+  the closure of `simulator/pyproject.toml` runtime dependencies and extras, no paths, no timestamp).
+  `provenance/results-summary.csv`, `provenance/validation-summary.csv` and
+  `provenance/results-manifest.sha256` summarise the git-ignored `data/protocol-v2`, `-v3`, `-v4` and
+  `data/validation` results: every row carries the git commit, protocol SHA-256 and device copied from the
+  result row and run marker, and the manifest holds a SHA-256 for every result file
+  (`scripts/build_results_summary.py`, `make results-summary`; `--check` verifies against a local `data/`).
+  No result number and no frozen protocol file changed.
+- `CITATION.cff` names the author (Luiz Rosa); version `0.1.0` stays proposed and no DOI is claimed.
+  `CONTRIBUTING.md` states how to run the tests and the gate, the trace tags, the frozen-protocol rule,
+  the English/ASCII rule and the no-secrets rule. `ruff.toml` mirrors the CI lint (E9 and pyflakes) so
+  local `ruff check` agrees with `make lint`.
 - BDGD loader hardening (A8a, A9): the build report carries a `QualityReport` (islands, self-loops,
   zero-length segments, null nodes, missing geometry read from a `.gdb`/`.gpkg` without keeping
   coordinates, unmatched consumers, flagged `EQTRMT` impedance), nulls are no longer read as the node
