@@ -34,6 +34,33 @@ def gdb(tmp_path) -> Path:
     return fx.write(tmp_path / "geo", fmt="gdb")
 
 
+CRITERIA = Path(__file__).resolve().parents[2] / "protocol" / "criteria"
+
+
+def _band_volts(spec_or_criterion, base_kv: float) -> tuple[float, ...]:
+    """(adequate lo, adequate hi, critical lo, critical hi) in volts for a base voltage in kV."""
+    c = spec_or_criterion
+    return tuple(round(v * base_kv * 1000.0, 6) for v in
+                 (c.adequate_lo_pu, c.adequate_hi_pu, c.critical_lo_pu, c.critical_hi_pu))
+
+
+def test_each_criteria_file_pins_its_prodist_revision_and_edges() -> None:
+    from gridsense_sim.hosting_capacity.duration import criterion_from_dict
+
+    files = {"prodist_m8_127v.json": ("prodist_m8_drp_drc_127v", 0.127, (117, 133, 110, 135), "Table 4"),
+             "prodist_m8_380v.json": ("prodist_m8_drp_drc_380v", 0.380, (350, 399, 331, 403), "Table 5")}
+    assert {p.name for p in CRITERIA.glob("*.json")} == set(files)
+    for name, (crit_name, base_kv, volts, table) in files.items():
+        spec = json.loads((CRITERIA / name).read_text(encoding="utf-8"))
+        crit = criterion_from_dict(spec)                                # not registered: no global state
+        assert crit.name == crit_name and _band_volts(crit, base_kv) == pytest.approx(volts)
+        assert crit.to_verify                                           # the ANEEL PDF has not been read
+        text = spec["reference"] + " " + spec["verification"]
+        assert "REN 956/2021" in text and table in spec["reference"] and "v14" in spec["verification"]
+        assert "unverified" in spec["verification"]
+        assert (crit.upper_precarious_max, crit.upper_critical_max) == (0.03, 0.005)
+
+
 def test_reader_handles_separators_decimal_commas_and_string_ids(src) -> None:
     t = read_tables(src)
     assert t["UCBT_tab"]["COD_ID"].tolist()[0] == "U1"

@@ -11,7 +11,7 @@
   "thermal_max": 0.0,
   "reading_minutes": 10,
   "window_days": 7,
-  "reference": "ANEEL PRODIST Module 8, 127 V phase-neutral base (220/127 V systems): adequate 117-133 V, precarious 110-117 V and 133-135 V, critical outside; DRP <= 3 %, DRC <= 0.5 %.",
+  "reference": "ANEEL PRODIST Module 8, Annex 8.A (Annex VIII of REN 956/2021), Table 4, 220/127 V system, phase-neutral column on a 127 V base: adequate 117-133 V, precarious 110-117 V and 133-135 V, critical outside; DRP <= 3 %, DRC <= 0.5 %. Revision pinned: the REN 956/2021 text. The line-line column of the same table (202-231 V on a 220 V base) is the built-in prodist_m8_drp_drc",
   "to_verify": true,
-  "verification": "Band edges agree with the ARSESP guide 'Conformidade dos Niveis de Tensao de Fornecimento' (Sao Paulo state regulator, citing PRODIST Module 8 without a revision number; read 2026-11-15). Primary source (Annex VIII of REN 956/2021, voltage table for 220/127 V) not read yet"
+  "verification": "Band edges agree with the ARSESP guide 'Conformidade dos Niveis de Tensao de Fornecimento' (Sao Paulo state regulator, citing PRODIST Module 8 without a revision number; read 2026-11-15). The same edges (Annex 8.A, Table 4, phase-neutral column) were then read in the text of Annex VIII of REN 956/2021 through a third-party PDF copy on 2026-12-05; the ANEEL PDF could not be downloaded, so the flag stays. Whether Module 8 v14 (REN 1.137/2025) changed Annex 8.A is unverified. The 2012 text (Module 8 revision 4) had other edges (116-133 V), so this file encodes only the 2021 table"
 }

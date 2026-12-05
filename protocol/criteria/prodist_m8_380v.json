@@ -1,0 +1,17 @@
+{
+  "name": "prodist_m8_drp_drc_380v",
+  "adequate_lo_pu": 0.9210526315789473,
+  "adequate_hi_pu": 1.05,
+  "critical_lo_pu": 0.8710526315789474,
+  "critical_hi_pu": 1.0605263157894738,
+  "upper_precarious_max": 0.03,
+  "upper_critical_max": 0.005,
+  "lower_precarious_max": 0.03,
+  "lower_critical_max": 0.005,
+  "thermal_max": 0.0,
+  "reading_minutes": 10,
+  "window_days": 7,
+  "reference": "ANEEL PRODIST Module 8, Annex 8.A (Annex VIII of REN 956/2021), Table 5, 380/220 V system, line-line column on a 380 V base: adequate 350-399 V, precarious 331-350 V and 399-403 V, critical outside; DRP <= 3 %, DRC <= 0.5 %. Revision pinned: the REN 956/2021 text. The phase-neutral column of the same table (202-231 V on a 220 V base) is the built-in prodist_m8_drp_drc",
+  "to_verify": true,
+  "verification": "Edges read in the text of Annex VIII of REN 956/2021 (Annex 8.A, Table 5) through a third-party PDF copy on 2026-12-05; the ANEEL PDF could not be downloaded. The inequality signs were lost in the text extraction: the adequate band is read as inclusive at both ends and the precarious band as inclusive at its outer edge. Whether Module 8 v14 (REN 1.137/2025) changed Annex 8.A is unverified. The 2012 text (Module 8 revision 4) had other edges (348-396 V), so this file encodes only the 2021 table"
+}

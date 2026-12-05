@@ -17,7 +17,14 @@ results cite a criterion by name, so a name must always mean the same numbers.
 
 | file | criterion | status |
 |---|---|---|
-| `prodist_m8_127v.json` | PRODIST Module 8 for 220/127 V systems (127 V base) | `to_verify`: edges agree with a state regulator's guide; Annex VIII not read yet |
+| `prodist_m8_127v.json` | PRODIST Module 8, Annex 8.A Table 4, 220/127 V system, phase-neutral column (127 V base) | `to_verify`: edges agree with a state regulator's guide and with the REN 956/2021 text read through a third-party copy; ANEEL PDF and Module 8 v14 not read |
+| `prodist_m8_380v.json` | PRODIST Module 8, Annex 8.A Table 5, 380/220 V system, line-line column (380 V base) | `to_verify`: read in the REN 956/2021 text through a third-party copy; ANEEL PDF and Module 8 v14 not read |
+
+Each Annex 8.A column is its own criterion, because the same numbers sit on different bases:
+the built-in `prodist_m8_drp_drc` (202-231 V on a 220 V base) is both the line-line column of the
+220/127 V table and the phase-neutral column of the 380/220 V table. The edges changed between
+Module 8 revisions (the 2012 text had 201-231 V / 116-133 V and 348-396 V), so every file pins the
+revision it encodes in `reference` and `verification`.
 
 The built-in criteria (`prodist_m8_drp_drc` on the 220 V base, `en50160_weekly`,
 `prodist_m8_zero_tolerance`) live in `duration.py`.
