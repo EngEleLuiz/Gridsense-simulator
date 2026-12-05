@@ -6,8 +6,9 @@ consumer on a node that is not in the network. Feeder T3 (220/127 V) is a
 clean two-segment line. As in the real V11 releases, only the segment and
 transformer layers are spatial; the other layers are plain tables, the
 consumer node is ``PAC_1`` of its service drop, and voltages are in kV
-(``TEN_LIN_SE``) or domain codes (``TEN_FORN``: 6 = 127 V, 10 = 220 V,
-15 = 380 V).
+(``TEN_LIN_SE``) or domain codes (``TEN_FORN``: 10 and 15 were seen in one
+real V11 release; 6 for 127 V is an unverified inference from a secondary
+code table, used here only to exercise the check).
 
 ``write(dir, fmt="csv")`` or ``"parquet"`` writes attribute tables;
 ``fmt="gdb"`` writes one OpenFileGDB with geometry, using ``pyogrio`` only
@@ -76,7 +77,7 @@ def tables(with_equipment: bool = True, with_curves: bool = True) -> dict[str, p
             _consumer("U6", "Q9", "AN", 20, ""),       # node not in the network
             _consumer("U7", "X2", "AN", 15, ""),       # on the island
             _consumer("U8", "K1", "ABCN", 500, "RES1", link="T2"),
-            _consumer("U9", "H1", "AN", 300, "RES1", link="T3", ten="6"),        # 127 V phase-neutral
+            _consumer("U9", "H1", "AN", 300, "RES1", link="T3", ten="6"),        # 6 = 127 V (unverified code)
             _consumer("U10", "H2", "ABCN", 600, "RES1", link="T3", ten="10"),    # 220 V line-line
         ]),
         "UGBT_tab": pd.DataFrame([
