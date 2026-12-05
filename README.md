@@ -77,11 +77,12 @@ bisection tolerance, but a local re-run (same seed 42, 40 scenarios and
 adoption model, `--tolerance 0.05`) gave 0.4375 [0.28125; 0.53125], and 0.05
 makes the search grid 1/32 in lambda against 1/128 at 0.01; each review value
 is the finer one rounded down to the grid. That re-run is not part of any
-protocol, so the explanation is not traced. The same command at commits
-`0063514`, `22b70cf` and `faa0a3b` also gave 0.4531 at tolerance 0.01; the
-intermediate commits that touch `stochastic.py` (`e1a8c57`, `a6d6279`,
-`9887ade`, `648c8d4`) were not re-run one by one. The three other rows of this
-paragraph reproduced the published numbers and are unchanged.
+protocol, so the explanation is not traced. Also reported from a local
+session, not stored: the same command at commits `0063514`, `22b70cf` and
+`faa0a3b` gave 0.4531 at tolerance 0.01; the intermediate commits that touch
+`stochastic.py` (`e1a8c57`, `a6d6279`, `9887ade`, `648c8d4`) were not re-run
+one by one. The three other rows of this paragraph reproduced the published
+numbers and are unchanged.
 
 Two findings are already methodological results: the operating point
 and the regulatory criterion dominate the answer (≈ 2× between the old

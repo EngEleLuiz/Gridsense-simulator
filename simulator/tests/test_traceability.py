@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
+import shlex
 import sys
 from pathlib import Path
 
@@ -200,9 +202,6 @@ def test_validation_row_without_provenance_fails(tmp_path, capsys, override, exp
 
 def test_documented_gate_commands_include_the_validation_report_directory() -> None:
     """--docs picks up docs/VALIDATION.md, whose source=validation tags need data/validation."""
-    import re
-    import shlex
-
     root = Path(__file__).resolve().parents[2]
     needed = {"data/protocol-v2", "data/protocol-v3", "data/protocol-v4", "data/validation"}
     seen = 0

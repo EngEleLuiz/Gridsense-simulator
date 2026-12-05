@@ -50,9 +50,9 @@ commit) and pushes it. Agents never create tags or push.
   the stored protocol-v4 run `L-cigre_lv-prodist-n40` (tolerance 0.01; its marker records commit
   a8b1731). Probable cause, not stored: a local re-run with `--tolerance 0.05` gave 0.4375
   [0.28125; 0.53125] (grid 1/32 against 1/128), but the review document does not state its
-  tolerance. The same command at 0063514, 22b70cf and faa0a3b also gave 0.4531 at 0.01; the later
-  commits that touch `stochastic.py` were not re-run one by one. The historical docs are not
-  edited. The other three README rows reproduced and are unchanged.
+  tolerance. Also reported from a local session, not stored: the same command at 0063514, 22b70cf
+  and faa0a3b gave 0.4531 at 0.01; the later commits that touch `stochastic.py` were not re-run one
+  by one. The historical docs are not edited. The other three README rows reproduced and are unchanged.
 
 ### Phase 8.1 (2026-11-15 to 2026-11-21)
 - Fixed inductive power factor for the study PV; source voltage as a study condition on balanced networks.
