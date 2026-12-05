@@ -350,11 +350,12 @@ def floor_flags(n: int | None, headline: bool) -> list[str]:
     return out
 
 
-def _interval(d: dict | None, method: str) -> dict | None:
+def _interval(d: dict | None, method: str, seed: int) -> dict | None:
+    """Interval of a bootstrap result; ``seed`` is the analysis seed when the result does not carry one."""
     if not d:
         return None
     return {"method": method, "low": d["low"], "high": d["high"], "confidence": d["confidence"],
-            "n_boot": d.get("n_boot"), "seed": d.get("seed")}
+            "n_boot": d.get("n_boot"), "seed": d.get("seed", seed)}
 
 
 def statistical_units(records: Records, groups: dict[str, str], weekly: list[dict], seed: int, n_boot: int,
@@ -370,7 +371,7 @@ def statistical_units(records: Records, groups: dict[str, str], weekly: list[dic
             continue
         rows: list[dict] = []
         if method == "stochastic":
-            q = rec.alpha if rec.alpha is not None else 0.10
+            q = rec.alpha or 0.10
             samples = rec.extra.get("scenario_lambdas")
             boot = reason = None
             if samples and len(samples) >= MIN_WEEKS_FOR_BOOTSTRAP:
@@ -384,7 +385,7 @@ def statistical_units(records: Records, groups: dict[str, str], weekly: list[dic
                       if rec.ci_low is not None and rec.ci_high is not None else None)
             rows.append({**base, "statistic": f"p{100 * q:g} of scenario capacities", "kind": "scenarios",
                          "n": rec.n_scenarios, "n_unit": "scenarios", "value": lam(rec),
-                         "bootstrap": _interval(boot, BOOTSTRAP_METHOD),
+                         "bootstrap": _interval(boot, BOOTSTRAP_METHOD, seed),
                          "bootstrap_unavailable": reason, "stored_interval": stored, "interval_note": None})
         elif method == "qsts" and rec.weekly_lambdas:
             n_windows = len(rec.weekly_lambdas) + rec.weekly_censored
@@ -392,7 +393,7 @@ def statistical_units(records: Records, groups: dict[str, str], weekly: list[dic
             ci = w.get("p10_ci")
             rows.append({**base, "statistic": "p10 of weekly capacities", "kind": "windows", "n": n_windows,
                          "n_unit": "weeks", "value": w.get("p10"),
-                         "bootstrap": _interval(ci, BLOCK_METHOD) if ci else None,
+                         "bootstrap": _interval(ci, BLOCK_METHOD, seed) if ci else None,
                          "bootstrap_unavailable": None if ci else
                          f"fewer than {MIN_WEEKS_FOR_BOOTSTRAP} weeks with an exceedance",
                          "stored_interval": None, "interval_note": None})
@@ -859,8 +860,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=None, help="Output directory; default reports/<results dir name>.")
     p.add_argument("--tolerance", type=float, default=None,
                    help="Search resolution; default: the protocol's fixed_parameters.tolerance, else 0.01.")
-    p.add_argument("--seed", type=int, default=0, help="Seed of the block bootstrap.")
-    p.add_argument("--n-boot", type=int, default=2000, help="Bootstrap resamples per interval (at least 100).")
+    p.add_argument("--seed", type=int, default=0,
+                   help="Seed of every bootstrap (weekly block bootstrap, iid scenario bootstrap) and of the "
+                        "convergence curve.")
+    p.add_argument("--n-boot", type=int, default=2000,
+                   help="Resamples of the iid scenario bootstrap and the convergence curve (at least 100); "
+                        "the weekly block bootstrap keeps its own 2000.")
     p.add_argument("--readme", default=None,
                    help="README whose table 'Current numbers' defines the headline groups; default README.md.")
     p.add_argument("--check-n", action="store_true",

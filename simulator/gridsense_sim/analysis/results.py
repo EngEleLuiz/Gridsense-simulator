@@ -98,7 +98,8 @@ def _record(row: dict) -> ResultRecord:
         git_commit=prov.get("git_commit"), git_dirty=prov.get("git_dirty"),
         run_timestamp=row.get("run_timestamp", ""),
         extra={"verification": p.get("verification") or {}, "notes": p.get("notes") or [],
-               "seed": params.get("seed") if params.get("seed") is not None else params.get("profile_seed"), "scenario_lambdas": p.get("scenario_lambdas")},
+               "seed": params.get("seed") if params.get("seed") is not None else params.get("profile_seed"),
+               "scenario_lambdas": p.get("scenario_lambdas")},
     )
 
 

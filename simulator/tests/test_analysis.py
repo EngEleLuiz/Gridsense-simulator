@@ -443,3 +443,15 @@ def test_small_groups_carry_the_caveat_and_fail_the_check(study, tmp_path, capsy
     code = analyze_protocol.main([str(base_dir), "--protocol", str(pfile), "--out", str(tmp_path / "r"),
                                   "--check-n"])
     assert code == 1 and "check-n: FAIL" in capsys.readouterr().out
+
+
+def test_weekly_and_scenario_bootstrap_rows_state_their_seed() -> None:
+    weeks = [2.4, 2.1, 2.6, 2.05, 2.8, 2.5, 2.3, 2.2, 2.9, 2.7]
+    rec = {("W", "qsts"): analyze_protocol.ResultRecord(
+        run="W", protocol="p", method="qsts", network="n", status="ok", criterion="prodist_m8_drp_drc",
+        lambda_max=2.05, bounded=True, resolved=True, total_pv_mw=1.0, binding=None, tolerance=0.01,
+        weekly_lambdas=tuple(weeks))}
+    weekly = analyze_protocol.weekly_table(rec, 7)
+    units = analyze_protocol.statistical_units(rec, {"W": "G"}, weekly, 7, 200, set(), 0.01)
+    p10 = next(u for u in units if u["statistic"] == "p10 of weekly capacities")
+    assert p10["bootstrap"]["seed"] == 7 and p10["bootstrap"]["n_boot"] == 2000 and p10["bootstrap"]["method"]
