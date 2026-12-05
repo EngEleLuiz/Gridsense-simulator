@@ -135,26 +135,36 @@ batches. Report measured numbers from your machine, with the baseline stated
 Measured while developing this phase with `scripts/benchmark_power_flow.py` (2 CPU
 threads, no GPU, pandapower 3.5.6 with numba, PyTorch 2.15). The pandapower column is
 what the pandapower backend pays per operating point (setting the injections plus
-`runpp`):
+`runpp`). **The times below are measured on one machine in one session; they are
+machine-dependent, are not results of a frozen protocol and carry no trace tag.**
+The accuracy (largest voltage difference to pandapower, per network) and the
+capacities of the two backends are not quoted on this page: the script writes them,
+with the git commit and the device that ran, to `data/validation/benchmark-<UTC date>.json`
+(`python scripts/benchmark_power_flow.py --end-to-end cigre_lv`), and a number is cited
+here only with a `source=validation` trace tag to that report.
 
-| network | buses | pandapower | torch, CPU, batch 1008 | max dV (pu) |
-|---|---:|---:|---:|---:|
-| `cigre_lv` | 44 | 27 ms / power flow | 5.8 µs / power flow | 2.6e-09 |
-| `kerber_landnetz` | 15 | 25 ms | 4.3 µs | 1.8e-08 |
-| `kerber_vorstadt` | 294 | 29 ms | 70 µs | 9.6e-09 |
-| `simbench_lv_rural1` | 15 | 29 ms | 5.6 µs | 3.1e-09 |
-| `simbench_lv_semiurb4` | 44 | 32 ms | 11 µs | 2.6e-09 |
-| `simbench_lv_urban6` | 59 | 30 ms | 10 µs | 3.9e-10 |
-| `lv_schutterwald` | 2940 | 77 ms | 2.6 ms | 3.9e-11 |
+<!-- trace: timing -->
+
+| network | buses | pandapower | torch, CPU, batch 1008 |
+|---|---:|---:|---:|
+| `cigre_lv` | 44 | 27 ms / power flow | 5.8 us / power flow |
+| `kerber_landnetz` | 15 | 25 ms | 4.3 us |
+| `kerber_vorstadt` | 294 | 29 ms | 70 us |
+| `simbench_lv_rural1` | 15 | 29 ms | 5.6 us |
+| `simbench_lv_semiurb4` | 44 | 32 ms | 11 us |
+| `simbench_lv_urban6` | 59 | 30 ms | 10 us |
+| `lv_schutterwald` | 2940 | 77 ms | 2.6 ms |
 
 The ratio falls from thousands on the small feeders to about 30 on the 2940-bus
 network: there the dense products are the cost, which is the case a GPU is for.
 
-| study | pandapower backend | torch backend (CPU) | capacities |
-|---|---:|---:|---|
-| `cigre_lv`, one synthetic PRODIST week (1008 readings), DRP/DRC | 74 s, 2845 power flows | 0.5 s, 10761 power flows | 2.0168 vs 2.0156 |
-| `simbench_lv_semiurb4`, own profiles, 14 days, DRP/DRC (whole command) | 87 s | 13 s | 3.0691 vs 3.0656 |
-| `simbench_lv_rural1`, own profiles, 357 days, tau = 0 (whole command) | not re-run here (protocol-v1 run D) | 14 s | compare with your run D |
+<!-- trace: timing -->
+
+| study | pandapower backend | torch backend (CPU) |
+|---|---:|---:|
+| `cigre_lv`, one synthetic PRODIST week (1008 readings), DRP/DRC | 74 s, 2845 power flows | 0.5 s, 10761 power flows |
+| `simbench_lv_semiurb4`, own profiles, 14 days, DRP/DRC (whole command) | 87 s | 13 s |
+| `simbench_lv_rural1`, own profiles, 357 days, tau = 0 (whole command) | not re-run here (protocol-v1 run D) | 14 s |
 
 The torch backend runs *more* power flows (it bisects every event instead of a few
 steps) and is still faster. The last two rows include start-up (imports, reading the

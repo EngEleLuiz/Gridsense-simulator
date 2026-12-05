@@ -28,6 +28,8 @@ Nothing under `data/` is committed.
 
 ## The six sources
 
+<!-- trace: parameters -->
+
 | Key | Provides | Coverage | Step | Access | Licence |
 |---|---|---|---|---|---|
 | `inmet` | GHI + air temperature (ground station) | ~600 Brazilian automatic stations, 2000– | 1 h | Yearly ZIP, all stations | Brazilian public open data; cite INMET |
@@ -68,6 +70,8 @@ Every loader was run on a genuine file from its source, not only on
 fixtures. The opt-in suite `tests/test_datasets_real_files.py` repeats
 those checks wherever `GRIDSENSE_REAL_DATA_DIR` points. What the real
 files showed, and what the loaders do about it:
+
+<!-- trace: parameters -->
 
 | Source | Quirk observed | Handling |
 |---|---|---|

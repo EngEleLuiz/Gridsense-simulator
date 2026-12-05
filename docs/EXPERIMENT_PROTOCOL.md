@@ -10,6 +10,8 @@ python scripts/run_protocol.py             # run (resumable; skips finished runs
 
 ## Decisions (advisor-facing; changing any of them means a new protocol version)
 
+<!-- trace: parameters -->
+
 | # | Decision | Choice |
 |---|---|---|
 | 1 | Primary voltage criterion | PRODIST Module 8; EN 50160 as the European contrast |
@@ -22,6 +24,8 @@ python scripts/run_protocol.py             # run (resumable; skips finished runs
 
 ## PRODIST verification status (rev. 13, REN 956/2021)
 
+<!-- trace: parameters -->
+
 | Element | Status |
 |---|---|
 | 1008 readings of 10 min (item 26.2) | Verified |
@@ -32,6 +36,8 @@ python scripts/run_protocol.py             # run (resumable; skips finished runs
 | Unbalance: FD95 % ≤ 3 % below 2.3 kV (Table 3) | Verified |
 
 ## Groups
+
+<!-- trace: parameters -->
 
 | Group | Runs | Content | Estimate |
 |---|---|---|---|
@@ -70,6 +76,8 @@ The dbt mart exposes all of them (`series_source`, `series_block_average_min`, `
 
 `protocol/protocol-v3.json` is written by `scripts/build_sensitivity_protocol.py` from protocol v2. It does not repeat any base run: each of its 70 runs changes **one** assumption of a v2 run and names that run (`baseline`) and the factor (`factor`). Results go to `data/protocol-v3`.
 
+<!-- trace: parameters -->
+
 | Group | Runs | Factor | Levels | Base runs |
 |---|---|---|---|---|
 | G | 17 | PV power factor (inductive, inverter rated S = P / pf) | 0.95, 0.92 on the deterministic panel; 0.92 on the annual DRP/DRC of the three SimBench grids | A (PRODIST), D (DRP/DRC) |
@@ -91,6 +99,8 @@ make report               # tables and figures from data/protocol-v2 (+ v3 when 
 ## Protocol v4: the README cases outside v2 and v3
 
 `protocol/protocol-v4.json` is written by `scripts/build_readme_protocol.py` (like v3, it records the SHA-256 of protocol v2). The README table "Current numbers" cites nine results on `cigre_lv`; the two deterministic x0.25 rows are runs of v2 (group A), and these four had no run in v2 or v3, so they could not be traced. v4 states them as runs and repeats nothing from v2 or v3, which stay byte-for-byte unchanged. Results go to `data/protocol-v4`.
+
+<!-- trace: parameters -->
 
 | Group | Runs | Case |
 |---|---|---|
@@ -118,3 +128,5 @@ python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3
 ```
 
 **Scope decision (owner).** The historical, untagged numbers in the phase notes `docs/CHANGES_*.md` are exempt from A2. They record what each development phase measured at the time, on code and inputs that have since changed, and are not results of a frozen protocol. They are not tagged and must not be cited as results; a number that is cited as a result must live in a document outside `CHANGES_*` and carry a trace tag.
+
+**Strict tables.** `python scripts/check_traceability.py ... --strict-tables` also fails for every decimal (scientific notation included) in a markdown table row without a trace tag after it, so a result cannot sit untagged in a table. It skips `docs/CHANGES_*.md` and fenced code. A table that holds inputs or settings, not results, is allowed by a comment line right before it, `<!-- trace: parameters -->`; a table of wall times of a run (measured, machine-dependent, not results; the text next to it must say so) by `<!-- trace: timing -->`.

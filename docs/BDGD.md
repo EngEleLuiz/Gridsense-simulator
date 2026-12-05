@@ -69,6 +69,8 @@ the command line.
 
 ## Modelling choices (all written to the build report)
 
+<!-- trace: parameters -->
+
 | choice | why | how to change |
 |---|---|---|
 | Nominal load = peak demand = annual energy / 8760 h / load factor | BDGD has energy, not demand; the study convention is "nominal load = peak" | the load factor comes from the consumer's typical curve (`CRVCRG`) when present, otherwise from `--load-factor`, which has **no default**: it scales every capacity in MW |

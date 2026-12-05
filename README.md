@@ -13,6 +13,8 @@ account, managed service, or paid license is required at any phase.
 
 ## Phases
 
+<!-- trace: parameters -->
+
 | Phase | Status | What it delivers |
 |---|---|---|
 | 1 — Simulation engine | ✅ | `simulator/`: IEEE test networks, synthetic load/renewable profiles, N-1/N-2 contingencies, power flow, telemetry. See [`simulator/README.md`](simulator/README.md). |
@@ -39,6 +41,8 @@ The Phase 6 code ran, but a review against Bollen & Rönnberg (2017),
 Torquato et al. (2018) and Jain et al. (2019/2020) found that several
 reported numbers measured the code, not the network. Each fix is locked
 by a regression test.
+
+<!-- trace: parameters -->
 
 | ID | Problem | Fix |
 |---|---|---|
@@ -264,6 +268,8 @@ python scripts/run_hosting_capacity_study.py --network cigre_lv \
   --methods deterministic stochastic qsts --mc-n-scenarios 60 -v
 ```
 
+<!-- trace: parameters -->
+
 | Option | Meaning |
 |---|---|
 | `--framework` | `ansi_c84_range_a` (0.95–1.05) · `prodist_m8_bt` (0.92–1.05, verify the revision in force) · `en50160_envelope` (0.90–1.10; for overvoltage every 10-min mean must stay ≤ +10 %, the weekly 95 % allowance applies to the lower side only). Default: per network (`cigre_lv` → EN 50160 envelope). |
@@ -336,6 +342,8 @@ make dbt-build   # dbt tests (needs TimescaleDB running)
 
 **Every commit on every branch** (and every PR) runs
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml):
+
+<!-- trace: parameters -->
 
 | Job | Checks |
 |---|---|
