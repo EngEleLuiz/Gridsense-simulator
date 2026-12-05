@@ -150,6 +150,10 @@ def check_validation_citation(c: Citation, results: list[Path], protocol_dir: Pa
         problems.append(f"field {c.field!r} is not a number in the row (got {value!r})")
     elif _differs(value, c.number):
         problems.append(f"text says {c.number} but the row has {c.field} = {value}")
+    if "git_dirty" not in row:
+        problems.append("row has no git_dirty (regenerate the report with the current script)")
+    elif row["git_dirty"] is not False:
+        problems.append(f"row was produced on a dirty tree (git_dirty = {row['git_dirty']!r}): rerun on a clean tree")
     needs_protocol = row.get("protocol_applicable") is not False
     for key in ("git_commit", "device", *(("protocol_id",) if needs_protocol else ())):
         if not row.get(key):
