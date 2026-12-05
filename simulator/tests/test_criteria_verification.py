@@ -24,7 +24,7 @@ from gridsense_sim.hosting_capacity.duration import (  # noqa: E402
     register_criterion,
     unverified,
 )
-from gridsense_sim.hosting_capacity.qsts_duration import _EPS, _verify, lower_side_at_capacity  # noqa: E402
+from gridsense_sim.hosting_capacity.qsts_duration import _EPS, _verify, lower_side_at_capacity
 
 
 def test_every_unverified_criterion_says_what_was_checked() -> None:
