@@ -14,6 +14,11 @@ dependencies = [
 dev = [
     "pytest>=7.0",
     "pyarrow>=14",
+    "pyogrio>=0.7",   # the .gdb tests of the BDGD loader (tests/_bdgd_fixtures.py)
+]
+# Read a BDGD .gdb / .gpkg directly (gridsense-bdgd); CSV/Parquet exports need nothing extra.
+bdgd = [
+    "pyogrio>=0.7",
 ]
 fast = [
     "numba>=0.58",
