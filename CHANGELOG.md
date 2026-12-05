@@ -46,10 +46,13 @@ commit) and pushes it. Agents never create tags or push.
 ### Changed
 - README "Current numbers", stochastic p10 row (`cigre_lv`, PRODIST M8 BT, x0.25, seed 42, n = 40):
   lambda 0.44 to 0.453, 95 % CI 0.28-0.53 to 0.305-0.547, total PV 0.30 to 0.311 MW. The old values
-  were taken from `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]), measured with a
-  bisection tolerance of 0.05; protocol-v4 uses the protocol tolerance 0.01 (finer grid of lambda), and
-  the same seed and code give the new values. The historical docs are not edited. The other three
-  README rows reproduced and are unchanged.
+  were taken from `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
+  the stored protocol-v4 run `L-cigre_lv-prodist-n40` (tolerance 0.01; its marker records commit
+  a8b1731). Probable cause, not stored: a local re-run with `--tolerance 0.05` gave 0.4375
+  [0.28125; 0.53125] (grid 1/32 against 1/128), but the review document does not state its
+  tolerance. The same command at 0063514, 22b70cf and faa0a3b also gave 0.4531 at 0.01; the later
+  commits that touch `stochastic.py` were not re-run one by one. The historical docs are not
+  edited. The other three README rows reproduced and are unchanged.
 
 ### Phase 8.1 (2026-11-15 to 2026-11-21)
 - Fixed inductive power factor for the study PV; source voltage as a study condition on balanced networks.
