@@ -44,6 +44,7 @@ commit) and pushes it. Agents never create tags or push.
 ## [Unreleased]
 
 ### Added
+- Protocol v5 skeleton (A5): `scripts/build_protocol_v5.py` writes `protocol/protocol-v5.skeleton.json` (`--check` compares an in-memory build with the committed file; sorted keys, LF), marked "skeleton / not frozen", with no results and no frozen hash. New groups N (transformer limit 100 to 180 %), O (operating point, load scale 0.10 to 0.50) and P (source voltage 1.05 pu); the PV power factor sweep and source voltages 1.00 to 1.04 pu are referenced from protocol v3 (groups G and H), not repeated. No run was made, `protocol-v5.json` does not exist, and the study option group N needs (`--max-trafo-loading-percent`) is not implemented. A5 stays open until the owner or judge freezes the protocol and the runs exist. Tests in `simulator/tests/test_protocol_v5_skeleton.py`.
 - Reproducibility and traceability metadata (A2, A11, M7): `environment.lock.txt` pins the exact package
   versions of the environment that produced the results (`scripts/freeze_environment.py`, `make env-lock`;
   the closure of `simulator/pyproject.toml` runtime dependencies and extras, no paths, no timestamp).

@@ -112,6 +112,12 @@ make report               # tables and figures from data/protocol-v2 (+ v3 when 
 make protocol-v4          # python scripts/run_protocol.py --protocol protocol/protocol-v4.json
 ```
 
+## Protocol v5 skeleton (draft, not frozen)
+
+`protocol/protocol-v5.skeleton.json` is written by `scripts/build_protocol_v5.py` (`--check` regenerates it in memory and compares; sorted keys, LF). It is a draft for checklist item A5, marked `"status": "skeleton / not frozen"`: it holds no results and no frozen hash, and nothing named `protocol-v5.json` exists. The owner or judge must freeze it (copy to `protocol/protocol-v5.json`, record its SHA-256) before any run. It is derived from protocol v2 (the base runs, group A) and records the SHA-256 of v2, v3 and v4, none of which is read for anything else or modified. It adds three groups, each a one-factor change of a v2 deterministic PRODIST run on the seven-network panel: N (transformer loading limit 100 to 180 % in 20-point steps, 100 being the v2 run), O (operating point, load scale 0.10 to 0.50 in 0.05 steps, 0.25 being the v2 run) and P (source voltage 1.05 pu, the end of the A5 range that v3 group H, 0.98 to 1.04 pu, does not reach). The PV power factor sweep already exists (v3 group G) and is referenced, not repeated. Group N needs a study option that does not exist yet (`--max-trafo-loading-percent`; the limit is fixed at 100 % in the model), listed in the skeleton's `freeze_checklist` and in each N run as `requires_option`.
+
+A5 is only satisfied once these runs exist and the report states whether the ranking of the networks is stable across the four sweeps. The skeleton alone satisfies nothing.
+
 ## Before the long runs
 
 1. Freeze `docs/HYPOTHESES.md` (date, commit, advisor).
