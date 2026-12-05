@@ -9,9 +9,17 @@ pair of numbers, because the frameworks are not interchangeable:
     ANSI C84.1 Range A, steady-state service voltage. Used for the
     transmission test cases (case14/39/57/118).
 ``prodist_m8_bt`` (0.92-1.05 pu)
-    ANEEL PRODIST Modulo 8, "adequada" range for LV 220/127 V
-    (202-231 V on a 220 V base). **Verify against the revision in force
-    before citing** -- tracked in the dissertation reference checklist.
+    ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021),
+    Table 4/5, "adequada" range for LV (202-231 V on a 220 V base; read in
+    the REN 956/2021 text on 2026-12-05, v14 of REN 1.137/2025 not read).
+    **Known deviation, kept for continuity of frozen results:** the upper
+    edge 1.05 = 231/220 is exact, but the lower edge 0.92 is a rounding of
+    the regulation's 202/220 = 0.9182 (117/127 = 0.9213 and 350/380 =
+    0.9211 on the other bases), i.e. 0.0018 pu stricter on the lower side.
+    It decides only the baseline feasibility, never a PV-side capacity.
+    Changing it would change published numbers, so it is a decision for a
+    new protocol version, not a fix. The duration criteria in :mod:`.duration`
+    use the exact edges.
 ``en50160_envelope`` (0.90-1.10 pu)
     EN 50160 +-10%. The standard is weekly and statistical on the
     *lower* side only: 95 % of the 10-min means within Un +-10 % and all
@@ -52,6 +60,10 @@ class NetworkLimits:
     Attributes:
         v_min_pu, v_max_pu: Voltage band applied to buses in scope.
         max_line_loading_percent, max_trafo_loading_percent: Thermal limits.
+            100 % is an engineering assumption: Module 8 defines no loading
+            criterion, so these limits have no regulatory source (they bind
+            several results, which is why protocol v4 sweeps the transformer
+            limit).
         framework: Name of the regulatory framework the band comes from.
         kind: Instantaneous vs statistical (see module docstring).
         voltage_levels_kv: If set, only buses at these nominal voltages
@@ -62,8 +74,8 @@ class NetworkLimits:
 
     v_min_pu: float
     v_max_pu: float
-    max_line_loading_percent: float = 100.0
-    max_trafo_loading_percent: float = 100.0
+    max_line_loading_percent: float = 100.0   # engineering assumption, no Module 8 source
+    max_trafo_loading_percent: float = 100.0  # engineering assumption, no Module 8 source
     framework: str = "custom"
     kind: CriterionKind = CriterionKind.INSTANTANEOUS
     voltage_levels_kv: tuple[float, ...] | None = None
@@ -96,7 +108,9 @@ FRAMEWORKS: dict[str, VoltageFramework] = {
     ),
     "prodist_m8_bt": VoltageFramework(
         "prodist_m8_bt", 0.92, 1.05, CriterionKind.INSTANTANEOUS,
-        "ANEEL PRODIST Modulo 8, faixa adequada BT 220/127 V [VERIFY revision]",
+        "ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021), Tables 4/5, faixa adequada BT "
+        "202-231 V on 220 V = 0.9182-1.05 pu; lower edge kept at 0.92 (known deviation, frozen results); "
+        "v14 (REN 1.137/2025) not read",
     ),
     "en50160_envelope": VoltageFramework(
         "en50160_envelope", 0.90, 1.10, CriterionKind.STATISTICAL,

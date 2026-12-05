@@ -27,6 +27,17 @@ def test_prodist_framework_is_selectable_and_instantaneous() -> None:
     assert lim.kind is CriterionKind.INSTANTANEOUS
 
 
+def test_prodist_framework_documents_its_known_lower_edge_deviation() -> None:
+    """0.92 is kept for frozen results; the regulation edge is 202/220 (Annex 8.A), stated in the reference."""
+    from gridsense_sim.hosting_capacity.limits import FRAMEWORKS
+
+    fw = FRAMEWORKS["prodist_m8_bt"]
+    assert fw.v_max_pu == pytest.approx(231 / 220) and fw.v_min_pu == 0.92 > 202 / 220
+    assert "Annex 8.A" in fw.reference and "known deviation" in fw.reference and "VERIFY" not in fw.reference
+    lim = limits_for("cigre_lv")
+    assert (lim.max_line_loading_percent, lim.max_trafo_loading_percent) == (100.0, 100.0)   # assumption
+
+
 def test_transmission_cases_default_to_ansi_range_a() -> None:
     lim = limits_for("case14")
     assert (lim.v_min_pu, lim.v_max_pu, lim.framework) == (0.95, 1.05, "ansi_c84_range_a")
