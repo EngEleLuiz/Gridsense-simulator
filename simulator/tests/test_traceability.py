@@ -20,7 +20,7 @@ PROTOCOL = b'{"id": "protocol-t"}'
 
 def _results(tmp_path: Path, *, device: str | None = "cpu", commit: str | None = "a" * 40,
              sha: str | None = None, marker_commit: str | None = "same", protocol: str = "protocol-t",
-             lam: float = 1.574, stamp: str = "2026-01-01T00:00:00") -> tuple[Path, Path]:
+             lam: float = 1.574, stamp: str = "2026-01-01T00:00:00", extra: dict | None = None) -> tuple[Path, Path]:
     pdir = tmp_path / "protocol"
     pdir.mkdir(exist_ok=True)
     (pdir / f"{protocol}.json").write_bytes(PROTOCOL)
@@ -29,6 +29,7 @@ def _results(tmp_path: Path, *, device: str | None = "cpu", commit: str | None =
     payload = {"lambda_max": lam, "params": {"run_label": f"{protocol}/D-x"}, "provenance": {"git_commit": commit}}
     if device:
         payload["device"] = device
+    payload.update(extra or {})
     pq.write_table(pa.Table.from_pylist([{"method": "deterministic", "run_timestamp": stamp,
                                           "raw_value": json.dumps(payload)}]), out / "rows.parquet")
     marker = {"protocol_id": protocol, "protocol_sha256": sha or hashlib.sha256(PROTOCOL).hexdigest()}
@@ -123,6 +124,22 @@ def test_missing_docs_path_is_a_usage_error(tmp_path) -> None:
 
 def test_missing_results_directory_is_a_usage_error(tmp_path) -> None:
     assert ct.main(["--results", str(tmp_path / "nope"), "--docs", str(_doc(tmp_path, "x"))]) == 2
+
+
+ERROR = "Baseline (PV = 0) already violates [0.92, 1.05] pu: undervoltage@bus_35 (0.9123 pu)."
+ETAG = "{{trace protocol=protocol-t run=D-x method=deterministic field=error}}"
+
+
+def test_a_number_inside_a_text_field_can_be_cited(tmp_path) -> None:
+    out, pdir = _results(tmp_path, extra={"error": ERROR})
+    assert _run(out, pdir, _doc(tmp_path, f"Bus 35 sits at 0.912 pu {ETAG} with no PV.")) == 0
+
+
+@pytest.mark.parametrize("text", ["Bus 35 sits at 0.915 pu", "Bus 35 sits at 0.88 pu"])
+def test_a_number_not_in_the_text_field_fails(tmp_path, capsys, text) -> None:
+    out, pdir = _results(tmp_path, extra={"error": ERROR})
+    assert _run(out, pdir, _doc(tmp_path, f"{text} {ETAG}.")) == 1
+    assert "no number in error" in capsys.readouterr().err
 
 
 # --- source=validation: the OpenDSS cross-check report ---------------------------------------------------
