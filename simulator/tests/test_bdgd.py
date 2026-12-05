@@ -408,7 +408,7 @@ def test_no_silent_defaults(src, tmp_path) -> None:
     t["SSDBT"].loc[t["SSDBT"]["COD_ID"] == "S3", "TIP_CND"] = "ZZ"
     with pytest.raises(BdgdBuildError, match="conductor"):
         build_lv_network(t, "T1", OPT)
-    net, rep = build_lv_network(t, "T1", BuildOptions(mv_kv=13.8, load_factor=0.5, vk_percent=4.5,
+    _, rep = build_lv_network(t, "T1", BuildOptions(mv_kv=13.8, load_factor=0.5, vk_percent=4.5,
                                                     default_conductor=(1.0, 0.1, 100.0)))
     assert any("default conductor" in a for a in rep.assumptions)
 

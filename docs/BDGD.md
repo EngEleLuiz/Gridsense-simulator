@@ -100,7 +100,7 @@ secondary one is given with `--lv-kv` and checked against `TEN_LIN_SE`.
 ### The balanced-model limitation
 
 LV feeders can serve many single-phase and two-phase consumers (observed in one
-distributor's file, not generalised: about 78 % of its consumer rows were single-phase plus
+distributor's file, not generalised: most of its consumer rows were single-phase plus
 neutral). The network is a
 **balanced positive-sequence equivalent**: the phase letters (A, B, C) and the neutral
 conductor are not represented. Single-, two- and three-phase connections are *counted*
