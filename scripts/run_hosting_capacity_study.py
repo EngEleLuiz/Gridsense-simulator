@@ -241,6 +241,9 @@ def _run_stochastic(
         "power_flows": est.power_flows,
         "binding_constraint_counts": bindings,
         "adoption_model": asdict(est.adoption_model),
+        # one capacity per scenario, in scenario order; a censored scenario (no violation up to the
+        # search ceiling) is null, which the reader maps to +inf
+        "scenario_lambdas": [_finite(x) for x in est.lambdas],
     }
     if include_scenarios:
         out["scenarios"] = [
@@ -295,7 +298,9 @@ def _run_unbalanced_stochastic(net: pp.pandapowerNet, network: str, kw: dict) ->
         "phase_model": r.phase_model, "lambda_unit": r.lambda_unit, "n_scenarios": r.n_scenarios,
         "n_censored": r.n_censored,
         "hc_mw_ci_low": _finite(r.hc_mw_ci_low), "hc_mw_ci_high": _finite(r.hc_mw_ci_high),
-        "critical_lambdas": r.critical_lambdas, "n_adopters": r.n_adopters, "source_vm_pu": r.source_vm_pu, "power_flows": r.power_flows,
+        "critical_lambdas": r.critical_lambdas,
+        "scenario_lambdas": [_finite(x) for x in r.critical_lambdas],   # null = censored, as for the balanced row
+        "n_adopters": r.n_adopters, "source_vm_pu": r.source_vm_pu, "power_flows": r.power_flows,
     })
 
 
