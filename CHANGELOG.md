@@ -1,0 +1,100 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the
+project aims to follow [Semantic Versioning](https://semver.org/). The Python package
+(`simulator/pyproject.toml`) is at `0.1.0`; no release has been tagged yet, so everything
+below is listed by development phase under `Unreleased`. Dates are commit dates. Per-phase
+details live in `docs/CHANGES_*.md`.
+
+Frozen artefacts (`protocol/protocol-v1.json`, `protocol-v2.json`, `protocol-v3.json`,
+`docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
+
+## Release plan
+
+Proposed tag: `v0.1.0`, matching `version = "0.1.0"` in `simulator/pyproject.toml` and
+`version: "0.1.0"` in `CITATION.cff` (proposed, unreleased). Nothing is tagged yet apart from
+`protocol-v1`, which marks a frozen protocol, not a software release.
+
+Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
+- Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
+  licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
+- Checklist item A2 (traceable numbers) is PASS:
+  `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 --docs docs --require-tags`
+  exits 0.
+- A4 (solver validation current) and M7 (release engineering) are PASS.
+- This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
+  the `CITATION.cff` author and release metadata are filled in by the owner.
+
+The owner creates the tag (for example `git tag -a v0.1.0 -m "GridSense 0.1.0"` on the verified
+commit) and pushes it. Agents never create tags or push.
+
+## [Unreleased]
+
+### Added
+- Result rows record the network's default source voltage (`source_vm_pu_default`) and the
+  compute `device`, so every baseline row states the operating condition it ran under.
+- `scripts/check_traceability.py`: checks that numbers cited in documentation map to a result
+  row carrying commit, protocol SHA-256 and device.
+
+### Phase 8.1 (2026-11-15 to 2026-11-21)
+- Fixed inductive power factor for the study PV; source voltage as a study condition on balanced networks.
+- Verification notes and a strict mode for cited duration criteria.
+- Statistics, tables and figures generated straight from the results (`gridsense_sim.analysis`).
+- Protocol v3, a sensitivity addendum to protocol v2.
+- Cross-check of pandapower against OpenDSS (`docs/VALIDATION.md`).
+- `CITATION.cff`, an environment lock target and wider provenance.
+- Hypotheses document (`docs/HYPOTHESES.md`).
+- AMD GPU (ROCm) support, a device override and an environment check (`scripts/check_environment.py`).
+
+### Phase 8 (2026-11-11)
+- Batched power flow in PyTorch (CPU or GPU), checked against pandapower.
+- Duration-criterion QSTS on the batched solver.
+- Networks and duration criteria as registered data.
+- BDGD converter (`gridsense-bdgd`): low-voltage feeder of one transformer to pandapower; no data shipped.
+- Benchmark script, protocol v2 on the batched solver, and a protocol comparison script.
+
+### Fixed
+- `kerber_vorstadt` is built with a fixed random seed (2026-11-11).
+- Real-data loaders: missing Ausgrid reads, download validation, LCL household selection (2026-11-10).
+- Hosting-capacity correctness review: non-convergence and isolated buses count as violations, three-phase PV
+  split and censored Monte Carlo scenarios, duration windows (2026-11-10).
+- Platform hardening: database URL construction, ports bound to 127.0.0.1, pinned image tags, split
+  runtime and dev requirements, a simulator coverage floor of 80% in CI (2026-11-10).
+
+## Phase 7 (2026-10-08 to 2026-10-12)
+
+### Added
+- 7: Real-data loaders for six sources, checksummed cache, quality control, and real-data QSTS series with a
+  provenance manifest (`--qsts-series`).
+- 7.1: Weekly duration criteria (PRODIST DRP/DRC, EN 50160) with PV attribution; snapshot operating point
+  from the QSTS series; `uk_pv` loader.
+- 7.2: Study design (E1-E4); weekday-aligned year transfer of load; block-average resolution experiment.
+- 7.3: Single network registry and German LV panel; `--network`, `--existing-pv`, SimBench own profiles.
+- 7.4: Three-phase hosting capacity on single-phase customers; `--phase-model`, `--source-vm-pu`;
+  five generated Grafana dashboards.
+- 7.5: Frozen protocol v1 (49 runs) and a resumable executor (`scripts/run_protocol.py`); `--run-label`.
+
+## Phase 6 (2026-09-20 to 2026-10-07)
+
+### Added
+- Hosting-capacity methodologies: deterministic, stochastic (Monte Carlo) and QSTS.
+- TimescaleDB loader, dbt staging and gold mart, `GET /api/v1/hosting-capacity/compare`, and a Hosting Capacity dashboard.
+
+### Fixed
+- 6.1: methodology review and bug fixes (baseline, conditions, errors, scope, search, time series, quantiles
+  modules); unenergized buses reported as violations; stochastic results comparable only with a finite CI;
+  runner records unexpected method errors and validates arguments up front.
+
+### Security
+- Hardening pass from a repository security review; literal password removed from `docker-compose.yml`.
+
+## Phase 1 to 5 (2026-09-07 to 2026-09-20)
+
+### Added
+- 1: GridSense Simulator.
+- 2: Kafka streaming and Bronze Parquet ingestion layer.
+- 3: TimescaleDB and dbt transform layer (staging, silver, gold) with schema and business-rule tests.
+- 4: FastAPI read layer and Grafana dashboards.
+- 5: CIGRE LV network support.

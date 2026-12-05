@@ -74,6 +74,7 @@ from gridsense_sim.hosting_capacity import (
     find_hosting_capacity_deterministic,
     find_hosting_capacity_qsts,
 )
+from gridsense_sim.hosting_capacity.allocation import MIN_PV_POWER_FACTOR
 from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA, load_criterion_file
 from gridsense_sim.hosting_capacity.qsts import DEFAULT_STEPS_PER_DAY, DEFAULT_TOTAL_STEPS
 from gridsense_sim.hosting_capacity.qsts_duration import find_hosting_capacity_duration, result_to_dict
@@ -141,6 +142,9 @@ def _reject_unsupported_three_phase(kw: dict) -> None:
                          "(--critical-point-from-series needs a balanced network).")
     if kw.get("load_multipliers") is not None:
         raise ValueError("Per-load multipliers are not supported for three-phase networks.")
+    if kw.get("pv_power_factor", 1.0) != 1.0:
+        raise ValueError(f"pv_power_factor={kw['pv_power_factor']} is not supported for three-phase "
+                         "networks (--pv-power-factor needs a balanced network).")
 
 
 def _run_deterministic(net: pp.pandapowerNet, network: str, kw: dict) -> dict:
@@ -245,7 +249,7 @@ def _run_unbalanced_stochastic(net: pp.pandapowerNet, network: str, kw: dict) ->
     model = kw.pop("adoption_model", None)
     if model is not None:
         kw["adoption_fraction"] = tuple(model.adoption_fraction)
-    for k in ("pv_scale", "load_multipliers"):
+    for k in ("pv_scale", "load_multipliers", "pv_power_factor"):
         kw.pop(k, None)
     r = estimate_hosting_capacity_unbalanced_stochastic(net, network, **kw)
     # An infinite quantile (censored scenarios) becomes lambda_max = None and
@@ -344,6 +348,23 @@ def _run_qsts(net: pp.pandapowerNet, network: str, kw: dict) -> dict:
     }
 
 
+def _network_default_source_vm_pu(
+    context_info: dict | None, factory: Callable[[], pp.pandapowerNet],
+) -> float | None:
+    """The feeder's own source voltage (pu), before any ``--source-vm-pu`` override.
+
+    Read from the network (``ext_grid.vm_pu``), never hardcoded: SimBench LV grids ship 1.025.
+    ``None`` when the network has no external grid or the factory fails (the method run then
+    records the failure itself).
+    """
+    recorded = (context_info or {}).get("source_vm_pu_network_default")
+    try:
+        values = list(recorded) if recorded else factory().ext_grid["vm_pu"].tolist()
+    except Exception:  # noqa: BLE001 -- provenance must never block a run
+        return None
+    return float(values[0]) if values else None
+
+
 def build_records(
     network_name: str,
     methods: list[str],
@@ -368,6 +389,7 @@ def build_records(
     """
     factory = network_factory or SUPPORTED_NETWORKS[network_name]
     provenance = collect_provenance().to_dict()
+    source_default = _network_default_source_vm_pu(context_info, factory)
     runners: dict[str, tuple[dict, Callable[[pp.pandapowerNet], dict]]] = {
         "deterministic": (
             {**deterministic_kwargs, **(snapshot_info or {}), **(context_info or {})},
@@ -393,6 +415,9 @@ def build_records(
     for method in methods:
         params, run = runners[method]
         payload = _envelope(method, network_name, _jsonable(params), provenance)
+        payload["source_vm_pu_default"] = source_default
+        # A2: every row names the device, failed ones too: the one requested for the torch QSTS, else "cpu".
+        payload["device"] = (params.get("device") if params.get("backend") == "torch" else None) or "cpu"
         try:
             payload.update(run(factory()))
         except HostingCapacityError as exc:
@@ -412,6 +437,11 @@ def build_records(
             )
             logger.exception("%s failed; recorded as status='error'", method)
         else:
+            # the device the solver actually resolved (e.g. "auto" -> "cuda:0") replaces the requested one
+            payload["device"] = (payload.get("backend_info") or {}).get("device") or payload["device"]
+            if (context_info or {}).get("source_vm_pu") is not None:
+                # same top-level field the three-phase rows carry, so dashboards read one place
+                payload.setdefault("source_vm_pu", context_info["source_vm_pu"])
             logger.info(
                 "%s: lambda_max=%s total_pv_mw=%s binding=%s",
                 method, payload.get("lambda_max"), payload.get("total_pv_mw"),
@@ -549,8 +579,15 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    help="Networks with single-phase customers (IEEE European LV): 'unbalanced' keeps each "
                         "customer on its phase; 'balanced_equivalent' splits load and PV evenly (same solver).")
     p.add_argument("--source-vm-pu", type=float, default=None,
-                   help="Override the source voltage of three-phase networks (IEEE European LV is "
-                        "specified at 1.05 pu).")
+                   help="Override the voltage of the external grid (the upstream source), in pu. "
+                        "Three-phase networks: the IEEE European LV feeder is specified at 1.05 pu. "
+                        "Balanced networks: every external grid is set to this value, which stands for "
+                        "the fixed tap / upstream voltage the feeder is operated at (sensitivity to the "
+                        "fixed-tap delimitation). Recorded with the result.")
+    p.add_argument("--pv-power-factor", type=float, default=1.0,
+                   help="Fixed inductive power factor of the study PV (Q = -P tan(acos(pf)), inverter "
+                        f"rated S = P / pf). 1.0 = unity (default); allowed range [{MIN_PV_POWER_FACTOR}, 1]. "
+                        "Balanced networks only. Recorded in conditions.pv_power_factor.")
     p.add_argument("--existing-pv", default="remove", choices=EXISTING_PV_POLICIES,
                    help="PV already installed in the network (SimBench grids): 'remove' = capacity "
                         "on an empty network (default, comparable across networks); 'keep' = "
@@ -578,6 +615,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                    choices=["zero_tolerance", *sorted(DURATION_CRITERIA)],
                    help="zero_tolerance: classic QSTS (first violating step). A duration criterion "
                         "(PRODIST DRP/DRC, EN 50160 weekly) evaluates week by week with PV attribution.")
+    p.add_argument("--require-verified-criterion", action="store_true",
+                   help="Refuse a duration --qsts-criterion that is still marked to_verify (its numbers "
+                        "have not been read in the primary source yet). For runs whose results are cited.")
     p.add_argument("--qsts-windows", type=int, nargs="+", default=None,
                    help="Duration criteria only: compliance windows (weeks) to evaluate; default all.")
     p.add_argument("--qsts-skip-night-baseline", action="store_true",
@@ -613,6 +653,10 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
     checks = [
         (args.load_scale is None or args.load_scale > 0, "--load-scale must be > 0"),
         (args.tolerance > 0, "--tolerance must be > 0"),
+        (args.source_vm_pu is None or 0.9 <= args.source_vm_pu <= 1.1,
+         "--source-vm-pu must be in [0.9, 1.1]"),
+        (MIN_PV_POWER_FACTOR <= args.pv_power_factor <= 1.0,
+         f"--pv-power-factor must be in [{MIN_PV_POWER_FACTOR}, 1]"),
         (0 < args.mc_alpha < 1, "--mc-alpha must be in (0, 1)"),
         (args.mc_n_scenarios >= 1, "--mc-n-scenarios must be >= 1"),
         (0 < args.mc_adoption_min <= args.mc_adoption_max <= 1,
@@ -641,6 +685,10 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         (args.qsts_backend == "pandapower" or args.qsts_criterion != "zero_tolerance",
          "--qsts-backend torch needs a duration --qsts-criterion (prodist_m8_zero_tolerance for tau = 0)"),
         (args.torch_memory_mb >= 16, "--torch-memory-mb must be >= 16"),
+        (not args.require_verified_criterion or args.qsts_criterion == "zero_tolerance"
+         or not DURATION_CRITERIA[args.qsts_criterion].to_verify,
+         f"--require-verified-criterion: '{args.qsts_criterion}' is still marked to_verify "
+         "(see its 'verification' note in duration.py or in the criterion file)"),
         (args.qsts_series is None or args.qsts_peak_load is None,
          "--qsts-peak-load does not apply to --qsts-series (the series is already normalised; "
          "use 'gridsense-data build-series --peak-load')"),
@@ -670,6 +718,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     _warn_underpowered(args)
     common = {"framework": args.framework, "tolerance": args.tolerance}
+    if args.pv_power_factor != 1.0:  # unity is every estimator's default: old rows keep their params
+        common["pv_power_factor"] = args.pv_power_factor
     qsts_kwargs: dict[str, Any] = {
         **common,
         "total_steps": args.qsts_total_steps,
@@ -746,7 +796,7 @@ def main(argv: list[str] | None = None) -> None:
                     cp.step, real.local_index[cp.step], cp.load_mult, cp.pv_mult)
     if three_phase:
         try:  # fail before any power flow, not per method after the network is built
-            _reject_unsupported_three_phase(det_scales)
+            _reject_unsupported_three_phase({**common, **det_scales})
         except ValueError as exc:
             raise SystemExit(str(exc)) from None
     if real is not None and "qsts" in args.methods:
@@ -766,7 +816,20 @@ def main(argv: list[str] | None = None) -> None:
         }
         logger.info("QSTS on real series %s (%s, manifest %s)", args.qsts_series,
                     real.series.source, real.manifest_sha256[:12])
-    network_factory = lambda: make_network(args.network, args.existing_pv)  # noqa: E731
+    source_info: dict[str, Any] = {}
+    if args.source_vm_pu is not None and not three_phase:
+        # Balanced networks: the override is applied to the network itself, so the three
+        # methods and both QSTS backends see the same source (three-phase estimators take
+        # it as an argument instead).
+        defaults = make_network(args.network, args.existing_pv).ext_grid["vm_pu"].tolist()
+        source_info = {"source_vm_pu": args.source_vm_pu, "source_vm_pu_network_default": defaults}
+
+    def network_factory() -> pp.pandapowerNet:
+        net = make_network(args.network, args.existing_pv)
+        if source_info:
+            net.ext_grid["vm_pu"] = args.source_vm_pu
+        return net
+
     records = build_records(
         network_name=args.network,
         network_factory=network_factory,
@@ -790,7 +853,7 @@ def main(argv: list[str] | None = None) -> None:
         qsts_series=qsts_series,
         qsts_series_info=qsts_series_info,
         snapshot_info=snapshot_info,
-        context_info={"existing_pv": args.existing_pv, "run_label": args.run_label,
+        context_info={**source_info, "existing_pv": args.existing_pv, "run_label": args.run_label,
                       "network_kind": NETWORKS[args.network].kind,
                       "network_country": NETWORKS[args.network].country,
                       "network_source": NETWORKS[args.network].source},
