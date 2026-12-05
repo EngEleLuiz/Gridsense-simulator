@@ -123,3 +123,59 @@ def test_missing_docs_path_is_a_usage_error(tmp_path) -> None:
 
 def test_missing_results_directory_is_a_usage_error(tmp_path) -> None:
     assert ct.main(["--results", str(tmp_path / "nope"), "--docs", str(_doc(tmp_path, "x"))]) == 2
+
+
+# --- source=validation: the OpenDSS cross-check report ---------------------------------------------------
+
+VTAG = "{{trace source=validation file=opendss-t.json network=net_a criterion=prodist_m8_bt field=%s}}"
+
+
+def _validation(tmp_path: Path, **row_overrides) -> tuple[Path, Path]:
+    pdir = tmp_path / "protocol"
+    pdir.mkdir(exist_ok=True)
+    (pdir / "protocol-t.json").write_bytes(PROTOCOL)
+    out = tmp_path / "validation"
+    out.mkdir(exist_ok=True)
+    row = {"network": "net_a", "criterion": "prodist_m8_bt", "status": "ok", "lambda_opendss": 1.16406,
+           "max_abs_dv_pu": 2.04e-08, "max_abs_dloading_percent": 5.3e-05, "git_commit": "a" * 40,
+           "device": "cpu", "protocol_id": "protocol-t", "protocol_sha256": hashlib.sha256(PROTOCOL).hexdigest()}
+    other = {**row, "network": "net_b", "max_abs_dv_pu": 9.9e-05}
+    (out / "opendss-t.json").write_text(json.dumps({"rows": [{**row, **row_overrides}, other]}), encoding="utf-8")
+    return out, pdir
+
+
+def test_validation_value_is_compared_at_its_printed_precision(tmp_path, capsys) -> None:
+    out, pdir = _validation(tmp_path)
+    ok = _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}, loading 5.3e-05 {VTAG % 'max_abs_dloading_percent'}, "
+                        f"lambda 1.1641 {VTAG % 'lambda_opendss'}.")
+    assert _run(out, pdir, ok) == 0
+    assert "3 cited number(s), 0 problem(s)." in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("text, expected", [
+    (f"dV 2.1e-08 {VTAG % 'max_abs_dv_pu'}", "text says 2.1e-08 but the row has max_abs_dv_pu"),   # off in the last digit
+    (f"dV 2.0e-07 {VTAG % 'max_abs_dv_pu'}", "text says 2.0e-07"),                                 # wrong exponent
+    (f"dV 2.0 {VTAG % 'max_abs_dv_pu'}", "text says 2.0 but"),
+    (f"x 1.0 {VTAG % 'no_such_field'}", "is not a number"),
+    ("x 1.0 {{trace source=validation file=opendss-t.json network=net_z criterion=prodist_m8_bt field=lambda_opendss}}",
+     "0 rows for network 'net_z'"),
+    ("x 1.0 {{trace source=validation file=missing.json network=net_a criterion=prodist_m8_bt field=lambda_opendss}}",
+     "not found in the result directories"),
+    ("x 1.0 {{trace source=validation file=opendss-t.json network=net_a field=lambda_opendss}}", "needs file="),
+])
+def test_untraceable_validation_number_fails(tmp_path, capsys, text, expected) -> None:
+    out, pdir = _validation(tmp_path)
+    assert _run(out, pdir, _doc(tmp_path, text + ".")) == 1
+    assert expected in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("override, expected", [
+    ({"git_commit": None}, "row has no git_commit"),
+    ({"device": None}, "row has no device"),
+    ({"protocol_sha256": None}, "row has no protocol_sha256"),
+    ({"protocol_sha256": "f" * 64}, "no longer matches the hash the report recorded"),   # protocol edited after the run
+])
+def test_validation_row_without_provenance_fails(tmp_path, capsys, override, expected) -> None:
+    out, pdir = _validation(tmp_path, **override)
+    assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 1
+    assert expected in capsys.readouterr().err

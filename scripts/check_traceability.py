@@ -18,6 +18,16 @@ name, the part of ``params.run_label`` after the protocol id, and method) and ch
 3. that SHA-256 equals the hash of ``protocol/<protocol_id>.json`` as it is now, so a
    protocol edited after the run is caught.
 
+A second kind of tag cites the OpenDSS cross-check report written by
+``scripts/validate_against_opendss.py`` (``data/validation/opendss-<date>.json``)::
+
+    ... 2.0e-08 {{trace source=validation file=opendss-2026-12-05.json network=cigre_lv criterion=prodist_m8_bt field=max_abs_dv_pu}}
+
+The row is found by ``network`` and ``criterion`` in ``file`` (looked up in the result
+directories); the cited value must match the row's ``field`` at the printed precision
+(also for scientific notation), and the row must record ``git_commit``, ``device``,
+``protocol_id`` and a ``protocol_sha256`` equal to the hash of that protocol file now.
+
 Exit code 1 when any tag fails (or, with ``--require-tags``, when there is none), 2 on
 bad arguments::
 
@@ -32,12 +42,13 @@ import json
 import re
 import sys
 from dataclasses import dataclass
+from decimal import Decimal
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
 # <number><short unit text>{{trace key=value ...}}
-TAG = re.compile(r"(?P<num>[-+]?\d+(?:\.\d+)?)(?P<unit>[^\d\n{]{0,16}?)\{\{trace (?P<attrs>[^}\n]*)\}\}")
+TAG = re.compile(r"(?P<num>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?P<unit>[^\d\n{]{0,16}?)\{\{trace (?P<attrs>[^}\n]*)\}\}")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -50,6 +61,10 @@ class Citation:
     run: str
     method: str
     field: str
+    source: str = ""
+    file_name: str = ""
+    network: str = ""
+    criterion: str = ""
 
 
 def parse_citations(path: Path) -> list[Citation]:
@@ -59,7 +74,8 @@ def parse_citations(path: Path) -> list[Citation]:
             attrs = dict(kv.split("=", 1) for kv in m["attrs"].split() if "=" in kv)
             out.append(Citation(str(path), n, m["num"], attrs.get("protocol", ""),
                                 attrs.get("run", ""), attrs.get("method", ""),
-                                attrs.get("field", "")))
+                                attrs.get("field", ""), attrs.get("source", ""), attrs.get("file", ""),
+                                attrs.get("network", ""), attrs.get("criterion", "")))
     return out
 
 
@@ -92,6 +108,44 @@ def _dig(payload: dict, dotted: str):
     return cur
 
 
+def _differs(value: float, number: str) -> bool:
+    """True when ``value`` does not round to ``number`` at the precision the text prints."""
+    return abs(Decimal(repr(float(value))) - Decimal(number)) > Decimal(5).scaleb(Decimal(number).as_tuple().exponent - 1)
+
+
+def check_validation_citation(c: Citation, results: list[Path], protocol_dir: Path) -> list[str]:
+    """Problems with one ``source=validation`` citation (empty list when it traces)."""
+    if not (c.file_name and c.network and c.criterion and c.field):
+        return ["validation tag needs file=, network=, criterion= and field="]
+    path = next((d / c.file_name for d in results if (d / c.file_name).is_file()), None)
+    if path is None:
+        return [f"validation report {c.file_name!r} not found in the result directories"]
+    rows = [r for r in json.loads(path.read_text(encoding="utf-8")).get("rows", [])
+            if r.get("network") == c.network and r.get("criterion") == c.criterion]
+    if len(rows) != 1:
+        return [f"{len(rows)} rows for network {c.network!r}, criterion {c.criterion!r} in {c.file_name}"]
+    row = rows[0]
+    problems: list[str] = []
+    value = row.get(c.field)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        problems.append(f"field {c.field!r} is not a number in the row (got {value!r})")
+    elif _differs(value, c.number):
+        problems.append(f"text says {c.number} but the row has {c.field} = {value}")
+    for key in ("git_commit", "device", "protocol_id"):
+        if not row.get(key):
+            problems.append(f"row has no {key}")
+    sha = row.get("protocol_sha256")
+    if not isinstance(sha, str) or not SHA256.match(sha):
+        problems.append("row has no protocol_sha256")
+    elif row.get("protocol_id"):
+        pfile = protocol_dir / f"{row['protocol_id']}.json"
+        if not pfile.is_file():
+            problems.append(f"protocol file {pfile} not found to verify the hash")
+        elif hashlib.sha256(pfile.read_bytes()).hexdigest() != sha:
+            problems.append(f"protocol {pfile.name} no longer matches the hash the report recorded")
+    return problems
+
+
 def check_citation(c: Citation, rows: dict[tuple[str, str, str], dict], protocol_dir: Path) -> list[str]:
     """Problems with one citation (empty list when it traces)."""
     if not (c.protocol and c.run and c.method and c.field):
@@ -104,8 +158,7 @@ def check_citation(c: Citation, rows: dict[tuple[str, str, str], dict], protocol
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         problems.append(f"field {c.field!r} is not a number in the row (got {value!r})")
     else:
-        decimals = len(c.number.split(".")[1]) if "." in c.number else 0
-        if abs(float(value) - float(c.number)) > 0.5 * 10 ** -decimals + 1e-12:
+        if _differs(value, c.number):
             problems.append(f"text says {c.number} but the row has {c.field} = {value}")
     commit = _dig(payload, "provenance.git_commit")
     if not commit:
@@ -159,9 +212,13 @@ def main(argv: list[str] | None = None) -> int:
     rows = load_rows(args.results)
     failures = 0
     for c in citations:
-        for problem in check_citation(c, rows, args.protocol_dir):
+        if c.source == "validation":
+            where, found = f"validation/{c.file_name}/{c.network}/{c.criterion}/{c.field}",                 check_validation_citation(c, args.results, args.protocol_dir)
+        else:
+            where, found = f"{c.protocol}/{c.run}/{c.method}/{c.field}", check_citation(c, rows, args.protocol_dir)
+        for problem in found:
             failures += 1
-            print(f"{c.file}:{c.line}: {c.number} [{c.protocol}/{c.run}/{c.method}/{c.field}]: {problem}", file=sys.stderr)
+            print(f"{c.file}:{c.line}: {c.number} [{where}]: {problem}", file=sys.stderr)
     print(f"{len(citations)} cited number(s), {failures} problem(s).")
     return 1 if failures else 0
 
