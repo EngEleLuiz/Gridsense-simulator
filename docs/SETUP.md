@@ -5,6 +5,8 @@ Windows 11 commands are given for PowerShell; Linux and macOS equivalents follow
 each step where they differ. Nothing here needs administrator rights except the
 installers in step 1 and the GPU driver.
 
+<!-- trace: parameters -->
+
 | Step | What | Needed for |
 |---|---|---|
 | 1 | Git, Python 3.12, (Docker) | everything (Docker only for the data platform) |

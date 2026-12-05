@@ -1,0 +1,115 @@
+{
+ "id": "protocol-v4",
+ "description": "Addendum to protocol-v2: the four README 'Current numbers' cases that no run of protocol-v2 or protocol-v3 covers (x1.0 deterministic EN 50160 and PRODIST M8 BT, stochastic p10 with 40 scenarios, 60-day synthetic QSTS). Nothing in the base protocols is repeated or modified.",
+ "output_dir": "data/protocol-v4",
+ "base_protocol": {
+  "id": "protocol-v2",
+  "sha256": "69847fe8ee12de8e7a1893e152ca30f3b576c7cb20da398168573da0fbf51303",
+  "output_dir": "data/protocol-v2"
+ },
+ "fixed_parameters": {
+  "tolerance": 0.01,
+  "critical_point_rule": "min_load_high_pv",
+  "critical_point_pv_fraction": 0.9,
+  "stochastic_alpha": 0.1,
+  "stochastic_scenarios": 40,
+  "adoption_fraction": [
+   0.3,
+   1.0
+  ],
+  "existing_pv": "remove",
+  "literature_load_scale": 0.25,
+  "simbench_year_window": [
+   "2016-01-04",
+   357
+  ],
+  "london_radius_km": 30,
+  "normalize": "source_peak",
+  "network": "cigre_lv",
+  "seed": 42,
+  "qsts_days": 60,
+  "qsts_steps_per_day": 288,
+  "qsts_peak_load": 1.0
+ },
+ "runs": [
+  {
+   "group": "K_readme_deterministic",
+   "name": "K-cigre_lv-en50160_envelope-x1.0",
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--load-scale",
+    "1.0",
+    "--framework",
+    "en50160_envelope"
+   ],
+   "estimate_min": 1,
+   "backend": "pandapower",
+   "readme_case": "deterministic, EN 50160 envelope, x1.0"
+  },
+  {
+   "group": "K_readme_deterministic",
+   "name": "K-cigre_lv-prodist_m8_bt-x1.0",
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--load-scale",
+    "1.0",
+    "--framework",
+    "prodist_m8_bt"
+   ],
+   "estimate_min": 1,
+   "backend": "pandapower",
+   "readme_case": "deterministic, PRODIST M8 BT, x1.0",
+   "note": "expected to be baseline_infeasible (bus 35 below the lower limit with no PV)"
+  },
+  {
+   "group": "L_readme_stochastic",
+   "name": "L-cigre_lv-prodist-n40",
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "stochastic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.25",
+    "--mc-n-scenarios",
+    "40",
+    "--seed",
+    "42"
+   ],
+   "estimate_min": 2,
+   "backend": "pandapower",
+   "readme_case": "stochastic p10, PRODIST M8 BT, x0.25, n = 40, seed 42"
+  },
+  {
+   "group": "M_readme_qsts",
+   "name": "M-cigre_lv-en50160-60d-peak1.0",
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "qsts",
+    "--framework",
+    "en50160_envelope",
+    "--qsts-total-steps",
+    "17280",
+    "--qsts-steps-per-day",
+    "288",
+    "--qsts-peak-load",
+    "1.0",
+    "--seed",
+    "42"
+   ],
+   "estimate_min": 35,
+   "backend": "pandapower",
+   "readme_case": "QSTS, 60 days at 5 min, EN 50160 envelope, profile peak 1.0, zero-tolerance criterion"
+  }
+ ]
+}

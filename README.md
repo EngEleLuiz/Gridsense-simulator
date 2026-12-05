@@ -13,6 +13,8 @@ account, managed service, or paid license is required at any phase.
 
 ## Phases
 
+<!-- trace: parameters -->
+
 | Phase | Status | What it delivers |
 |---|---|---|
 | 1 — Simulation engine | ✅ | `simulator/`: IEEE test networks, synthetic load/renewable profiles, N-1/N-2 contingencies, power flow, telemetry. See [`simulator/README.md`](simulator/README.md). |
@@ -40,6 +42,8 @@ Torquato et al. (2018) and Jain et al. (2019/2020) found that several
 reported numbers measured the code, not the network. Each fix is locked
 by a regression test.
 
+<!-- trace: parameters -->
+
 | ID | Problem | Fix |
 |---|---|---|
 | C1 | Deterministic search ran at nominal load, not at the critical point (max PV, min load) | `load_scale` (default 0.25), recorded with every result |
@@ -57,12 +61,32 @@ by a regression test.
 
 | Method | Criterion | Load | λ (PV / nominal load) | Total PV | Binding |
 |---|---|---|---|---|---|
-| Deterministic | EN 50160 envelope | ×1.0 | 2.289 | 1.572 MW | trafo 0 (old published number, reproduced) |
-| Deterministic | EN 50160 envelope | x0.25 | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 MW | trafo 0 |
-| Deterministic | PRODIST M8 BT | x0.25 | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 MW | overvoltage, bus 16 |
-| Deterministic | PRODIST M8 BT | ×1.0 | — | — | `baseline_infeasible` (bus 35 at 0.912 pu with no PV) |
-| Stochastic p10 | PRODIST M8 BT | ×0.25 | ≈ 0.44 (95 % CI ≈ 0.28–0.53, n = 40) | ≈ 0.30 MW | depends on the adoption model |
-| QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 | 2.108 | 1.448 MW | trafo 0 (day 47, 11:40); zero-tolerance criterion |
+| Deterministic | EN 50160 envelope | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=params.load_scale}} | 2.289 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=lambda_max}} | 1.572 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=total_pv_mw}} MW | trafo 0 (old published number, reproduced) |
+| Deterministic | EN 50160 envelope | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=params.load_scale}} | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=total_pv_mw}} MW | trafo 0 |
+| Deterministic | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=params.load_scale}} | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=total_pv_mw}} MW | overvoltage, bus 16 |
+| Deterministic | PRODIST M8 BT | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=params.load_scale}} | n/a | n/a | `baseline_infeasible` (bus 35 at 0.912 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=error}} pu with no PV) |
+| Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (95 % CI 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
+| QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=params.peak_load_mult}} | 2.108 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=lambda_max}} | 1.448 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=total_pv_mw}} MW | trafo 0 (day 47, 11:40); zero-tolerance criterion |
+
+Rows without a trace tag in an earlier version of this table now trace to
+`protocol-v4` (`docs/EXPERIMENT_PROTOCOL.md`), run at one commit with the
+seed fixed. **Correction to the stochastic row** (reported, not silent): it
+used to read about 0.44 (95 % CI 0.28 to 0.53) and about 0.30 MW, copied from
+`docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); it now reads
+0.453 (95 % CI 0.305 to 0.547) and 0.311 MW, the values of
+`protocol-v4` run `L-cigre_lv-prodist-n40` (default tolerance 0.01; its run
+marker records commit `a8b1731`, not the commit that holds this README).
+**Probable cause, not stored:** the review document does not state the
+bisection tolerance, but a local re-run (same seed 42, 40 scenarios and
+adoption model, `--tolerance 0.05`) gave 0.4375 [0.28125; 0.53125], and 0.05
+makes the search grid 1/32 in lambda against 1/128 at 0.01; each review value
+is the finer one rounded down to the grid. That re-run is not part of any
+protocol, so the explanation is not traced. Also reported from a local
+session, not stored: the same command at commits `0063514`, `22b70cf` and
+`faa0a3b` gave 0.4531 at tolerance 0.01; the intermediate commits that touch
+`stochastic.py` (`e1a8c57`, `a6d6279`, `9887ade`, `648c8d4`) were not re-run
+one by one. The three other rows of this paragraph reproduced the published
+numbers and are unchanged.
 
 Two findings are already methodological results: the operating point
 and the regulatory criterion dominate the answer (≈ 2× between the old
@@ -116,21 +140,7 @@ SimBench is CET/CEST. Every series records the SHA-256 of each raw file, the
 full quality report and the transformations in a manifest whose hash is
 stored with each QSTS result.
 
-**First real-data QSTS numbers** (`cigre_lv`, 299 Ausgrid homes + INMET
-A806, 28 days at 15 min, zero tolerance, horizontal PV model — preliminary):
-
-| Window | Criterion | λ | Total PV | Binding |
-|---|---|---|---|---|
-| Jan (summer) | EN 50160 envelope | 1.961 | 1.347 MW | trafo 0 |
-| Jan (summer) | PRODIST M8 BT | — | — | `baseline_infeasible` (evening peak, bus 35 at 0.918 pu) |
-| Jun (winter) | EN 50160 envelope | 3.158 | 2.168 MW | trafo 0 |
-| Jun (winter) | PRODIST M8 BT | 2.302 | 1.581 MW | overvoltage, bus 16 |
-| Jan, *sensitivity: peak load ×0.9* | PRODIST M8 BT | 1.383 | 0.949 MW | overvoltage, bus 16 |
-
-The real load peaks at 18 h, which closes finding C9. That made the first PRODIST QSTS number possible.
-On `cigre_lv` the PRODIST baseline only holds for load ≤ ×0.919, so a hot-week
-evening peak makes zero-tolerance QSTS undefined. That is the case for the
-duration / PV-attributable criterion (C7), which is still open.
+**Real-data QSTS results.** A first QSTS run on `cigre_lv` with 299 Ausgrid homes and INMET A806 (28 days at 15 min, summer and winter windows, two criteria) is recorded in the historical phase note [`docs/CHANGES_phase7-real-datasets.md`](docs/CHANGES_phase7-real-datasets.md). It comes from a real-data run that is not part of the frozen protocols, so its numbers are preliminary, are not traced to a result row and are not quoted here.
 
 ## Architecture
 
@@ -244,6 +254,8 @@ python scripts/run_hosting_capacity_study.py --network cigre_lv \
   --methods deterministic stochastic qsts --mc-n-scenarios 60 -v
 ```
 
+<!-- trace: parameters -->
+
 | Option | Meaning |
 |---|---|
 | `--framework` | `ansi_c84_range_a` (0.95–1.05) · `prodist_m8_bt` (0.92–1.05, verify the revision in force) · `en50160_envelope` (0.90–1.10; for overvoltage every 10-min mean must stay ≤ +10 %, the weekly 95 % allowance applies to the lower side only). Default: per network (`cigre_lv` → EN 50160 envelope). |
@@ -316,6 +328,8 @@ make dbt-build   # dbt tests (needs TimescaleDB running)
 
 **Every commit on every branch** (and every PR) runs
 [`.github/workflows/tests.yml`](.github/workflows/tests.yml):
+
+<!-- trace: parameters -->
 
 | Job | Checks |
 |---|---|

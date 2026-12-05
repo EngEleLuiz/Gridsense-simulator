@@ -9,7 +9,7 @@ below is listed by development phase under `Unreleased`. Dates are commit dates.
 details live in `docs/CHANGES_*.md`.
 
 Frozen artefacts (`protocol/protocol-v1.json`, `protocol-v2.json`, `protocol-v3.json`,
-`docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
+`protocol-v4.json`, `docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
 
 ## Release plan
 
@@ -21,7 +21,7 @@ Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
 - Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
   licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
 - Checklist item A2 (traceable numbers) is PASS:
-  `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 --docs docs --require-tags`
+  `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 data/validation --docs docs --require-tags`
   exits 0.
 - A4 (solver validation current) and M7 (release engineering) are PASS.
 - This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
@@ -37,6 +37,25 @@ commit) and pushes it. Agents never create tags or push.
   compute `device`, so every baseline row states the operating condition it ran under.
 - `scripts/check_traceability.py`: checks that numbers cited in documentation map to a result
   row carrying commit, protocol SHA-256 and device.
+- `protocol/protocol-v4.json` (built by `scripts/build_readme_protocol.py`): the four README cases
+  that no run of v2 or v3 covered (x1.0 deterministic EN 50160 and PRODIST M8 BT, stochastic p10 with
+  40 scenarios, 60-day synthetic QSTS). v2 and v3 are unchanged; results go to `data/protocol-v4`.
+- `check_traceability.py` accepts a number inside a text field (the voltage in the error of a
+  `baseline_infeasible` row).
+
+### Changed
+- README: the "First real-data QSTS numbers" table (10 untraced numbers from a real-data run outside the
+  frozen protocols) is replaced by a sentence pointing to `docs/CHANGES_phase7-real-datasets.md`, which
+  keeps the numbers as historical, untraced records. The Ausgrid input file is not available locally.
+- README "Current numbers", stochastic p10 row (`cigre_lv`, PRODIST M8 BT, x0.25, seed 42, n = 40):
+  lambda 0.44 to 0.453, 95 % CI 0.28-0.53 to 0.305-0.547, total PV 0.30 to 0.311 MW. The old values
+  were taken from `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
+  the stored protocol-v4 run `L-cigre_lv-prodist-n40` (tolerance 0.01; its marker records commit
+  a8b1731). Probable cause, not stored: a local re-run with `--tolerance 0.05` gave 0.4375
+  [0.28125; 0.53125] (grid 1/32 against 1/128), but the review document does not state its
+  tolerance. Also reported from a local session, not stored: the same command at 0063514, 22b70cf
+  and faa0a3b gave 0.4531 at 0.01; the later commits that touch `stochastic.py` were not re-run one
+  by one. The historical docs are not edited. The other three README rows reproduced and are unchanged.
 
 ### Phase 8.1 (2026-11-15 to 2026-11-21)
 - Fixed inductive power factor for the study PV; source voltage as a study condition on balanced networks.
