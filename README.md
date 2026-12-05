@@ -140,21 +140,7 @@ SimBench is CET/CEST. Every series records the SHA-256 of each raw file, the
 full quality report and the transformations in a manifest whose hash is
 stored with each QSTS result.
 
-**First real-data QSTS numbers** (`cigre_lv`, 299 Ausgrid homes + INMET
-A806, 28 days at 15 min, zero tolerance, horizontal PV model — preliminary):
-
-| Window | Criterion | λ | Total PV | Binding |
-|---|---|---|---|---|
-| Jan (summer) | EN 50160 envelope | 1.961 | 1.347 MW | trafo 0 |
-| Jan (summer) | PRODIST M8 BT | — | — | `baseline_infeasible` (evening peak, bus 35 at 0.918 pu) |
-| Jun (winter) | EN 50160 envelope | 3.158 | 2.168 MW | trafo 0 |
-| Jun (winter) | PRODIST M8 BT | 2.302 | 1.581 MW | overvoltage, bus 16 |
-| Jan, *sensitivity: peak load ×0.9* | PRODIST M8 BT | 1.383 | 0.949 MW | overvoltage, bus 16 |
-
-The real load peaks at 18 h, which closes finding C9. That made the first PRODIST QSTS number possible.
-On `cigre_lv` the PRODIST baseline only holds for load ≤ ×0.919, so a hot-week
-evening peak makes zero-tolerance QSTS undefined. That is the case for the
-duration / PV-attributable criterion (C7), which is still open.
+**Real-data QSTS results.** A first QSTS run on `cigre_lv` with 299 Ausgrid homes and INMET A806 (28 days at 15 min, summer and winter windows, two criteria) is recorded in the historical phase note [`docs/CHANGES_phase7-real-datasets.md`](docs/CHANGES_phase7-real-datasets.md). It comes from a real-data run that is not part of the frozen protocols, so its numbers are preliminary, are not traced to a result row and are not quoted here.
 
 ## Architecture
 
