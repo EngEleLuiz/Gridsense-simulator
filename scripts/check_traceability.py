@@ -18,6 +18,9 @@ name, the part of ``params.run_label`` after the protocol id, and method) and ch
 3. that SHA-256 equals the hash of ``protocol/<protocol_id>.json`` as it is now, so a
    protocol edited after the run is caught.
 
+A text field (for example ``error`` of a ``baseline_infeasible`` row, "... undervoltage@bus_35
+(0.9123 pu) ...") can be cited too: the number must round to one of the decimals in the text.
+
 A second kind of tag cites the OpenDSS cross-check report written by
 ``scripts/validate_against_opendss.py`` (``data/validation/opendss-<date>.json``)::
 
@@ -49,6 +52,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # <number><short unit text>{{trace key=value ...}}
 TAG = re.compile(r"(?P<num>[-+]?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?)(?P<unit>[^\d\n{]{0,16}?)\{\{trace (?P<attrs>[^}\n]*)\}\}")
+NUMBER = re.compile(r"\d+\.\d+")                  # decimals inside a text field
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 
 
@@ -155,7 +159,10 @@ def check_citation(c: Citation, rows: dict[tuple[str, str, str], dict], protocol
         return [f"no result row for protocol {c.protocol!r}, run {c.run!r}, method {c.method!r}"]
     problems: list[str] = []
     value = _dig(payload, c.field)
-    if isinstance(value, bool) or not isinstance(value, (int, float)):
+    if isinstance(value, str):           # e.g. the error of a baseline_infeasible row: cite a number inside it
+        if not any(not _differs(float(n), c.number) for n in NUMBER.findall(value)):
+            problems.append(f"text says {c.number} but no number in {c.field} = {value!r} matches it")
+    elif isinstance(value, bool) or not isinstance(value, (int, float)):
         problems.append(f"field {c.field!r} is not a number in the row (got {value!r})")
     else:
         if _differs(value, c.number):
