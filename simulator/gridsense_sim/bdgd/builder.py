@@ -25,11 +25,15 @@ Modelling choices (all recorded in :class:`BuildReport`)
   (``R``, ``XHL`` in percent); otherwise the resistive part is derived from
   the copper losses and the short-circuit voltage must be given.
 * **Line capacitance** is neglected (LV overhead lines).
+* **Nominal system.** ``lv_kv`` selects 380/220 V or 220/127 V and must agree with the
+  transformer's ``TEN_LIN_SE``; the quality report names the PRODIST Module 8 criterion
+  per base (see :mod:`.voltage`).
+* **Determinism.** Rows are sorted before use; row order of the export does not matter.
 
 Privacy
 -------
-Buses are renumbered, coordinates are never read and BDGD identifiers are
-dropped unless ``keep_ids`` is set. The converted file should still be
+Buses are renumbered, coordinates are never kept (a geodatabase geometry is read only
+to flag null or empty rows) and BDGD identifiers are dropped unless ``keep_ids`` is set. The converted file should still be
 treated as local data: check the licence of your BDGD release before
 publishing anything derived from it.
 """
