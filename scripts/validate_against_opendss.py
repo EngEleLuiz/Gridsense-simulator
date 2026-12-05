@@ -44,13 +44,21 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "simulator"))
 
-from gridsense_sim.hosting_capacity import HostingCapacityError  # noqa: E402
-from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic  # noqa: E402
-from gridsense_sim.hosting_capacity.allocation import apply_allocation, proportional_to_load  # noqa: E402
-from gridsense_sim.hosting_capacity.conditions import DEFAULT_CRITICAL_LOAD_SCALE, apply_load_scale  # noqa: E402
-from gridsense_sim.networks import make_network  # noqa: E402
-from gridsense_sim.provenance import collect_provenance  # noqa: E402
-from gridsense_sim.validation.opendss import (  # noqa: E402
+from gridsense_sim.hosting_capacity import (
+    HostingCapacityError,
+    find_hosting_capacity_deterministic,
+)
+from gridsense_sim.hosting_capacity.allocation import (
+    apply_allocation,
+    proportional_to_load,
+)
+from gridsense_sim.hosting_capacity.conditions import (
+    DEFAULT_CRITICAL_LOAD_SCALE,
+    apply_load_scale,
+)
+from gridsense_sim.networks import make_network
+from gridsense_sim.provenance import collect_provenance
+from gridsense_sim.validation.opendss import (
     INSTALL_HINT,
     UnsupportedForOpenDss,
     compare_power_flow,
@@ -114,17 +122,17 @@ def check(network: str, framework: str, load_scale: float, tolerance: float, max
 def render(report: dict) -> str:
     acc = report["acceptance"]
     lines = ["# pandapower vs OpenDSS", "",
-             f"Commit {str(report['provenance']['git_commit'])[:10]}, OpenDSS engine via opendssdirect.py "
-             f"{report['opendssdirect']}. Acceptance: |dV| <= {acc['max_dv_pu']:g} pu, |d loading| <= "
-             f"{acc['max_dloading_percent']:g} percentage point, |d lambda| <= {acc['tolerance']:g}.", "",
-             "| network | criterion | lambda pandapower | lambda OpenDSS | max abs dV (pu) | max abs d loading (pp) "
-             "| binding | result |", "|---|---|---|---|---|---|---|---|"]
+             (f"Commit {str(report['provenance']['git_commit'])[:10]}, OpenDSS engine via opendssdirect.py "
+              f"{report['opendssdirect']}. Acceptance: |dV| <= {acc['max_dv_pu']:g} pu, |d loading| <= "
+              f"{acc['max_dloading_percent']:g} percentage point, |d lambda| <= {acc['tolerance']:g}."), "",
+             ("| network | criterion | lambda pandapower | lambda OpenDSS | max abs dV (pu) | max abs d loading (pp) "
+              "| binding | result |"), "|---|---|---|---|---|---|---|---|"]
     for r in report["rows"]:
         if r["status"] in ("unsupported", "unavailable"):
             lines.append(f"| {r['network']} | {r['framework']} | - | - | - | - | - | {r['status']}: {r['reason']} |")
             continue
         a, b = r["pandapower"], r["opendss"]
-        fmt = lambda v, spec: "-" if v is None else format(v, spec)  # noqa: E731
+        fmt = lambda v, spec: "-" if v is None else format(v, spec)
         lines.append(
             f"| {r['network']} | {r['framework']} | {fmt(a['lambda_max'], '.4f') if a['lambda_max'] is not None else a['status']} "
             f"| {fmt(b['lambda_max'], '.4f') if b['lambda_max'] is not None else b['status']} "
@@ -138,7 +146,8 @@ def render(report: dict) -> str:
 
 def flat_rows(report: dict, protocol_id: str, protocol_sha256: str, device: str = "cpu") -> list[dict]:
     """One row per network and criterion, each carrying its own provenance (A2 traceability)."""
-    common = {"git_commit": report["provenance"]["git_commit"], "device": device,
+    common = {"git_commit": report["provenance"]["git_commit"], "git_dirty": report["provenance"]["git_dirty"],
+              "device": device,
               "protocol_id": protocol_id, "protocol_sha256": protocol_sha256}
     out = []
     for r in report["rows"]:

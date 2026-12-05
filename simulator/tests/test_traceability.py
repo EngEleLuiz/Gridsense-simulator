@@ -301,6 +301,23 @@ def test_strict_tables_ignores_version_numbers(tmp_path) -> None:
     assert _strict(tmp_path, "| tool | version |\n|---|---|\n| pandapower | 3.5.6 |\n| release | v0.1.0 |\n") == 0
 
 
+def test_a_citation_to_a_row_from_a_dirty_tree_fails(tmp_path, capsys) -> None:
+    out, pdir = _validation(tmp_path, git_dirty=True)
+    assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 1
+    assert "dirty tree" in capsys.readouterr().err
+
+
+def test_a_validation_row_without_git_dirty_fails(tmp_path, capsys) -> None:
+    out, pdir = _validation(tmp_path)
+    report = out / "opendss-t.json"
+    data = json.loads(report.read_text(encoding="utf-8"))
+    for row in data["rows"]:
+        del row["git_dirty"]
+    report.write_text(json.dumps(data), encoding="utf-8")
+    assert _run(out, pdir, _doc(tmp_path, f"dV 2.0e-08 {VTAG % 'max_abs_dv_pu'}.")) == 1
+    assert "row has no git_dirty" in capsys.readouterr().err
+
+
 def test_strict_tables_flags_a_decimal_glued_to_its_unit(tmp_path, capsys) -> None:
     text = "| a | b |\n|---|---|\n| 2.168MW | 5.8us / flow |\n| x0.25 | 3.5 |\n"
     assert _strict(tmp_path, text) == 1
