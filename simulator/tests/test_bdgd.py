@@ -8,6 +8,7 @@ from pathlib import Path
 
 import numpy as np
 import pandapower as pp
+import pandas as pd
 import pytest
 
 import _bdgd_fixtures as fx
@@ -48,6 +49,23 @@ def test_gdb_fixture_has_spatial_and_plain_layers_and_builds(gdb) -> None:
     assert kinds["UCBT_tab"] is None and kinds["RAMLIG"] is None            # plain tables, as in V11
     net, _ = build_lv_network(read_tables(gdb), "T1", OPT)
     assert len(net.load) == 5 and len(net.line) == 5
+
+
+def test_reader_keeps_nulls_as_empty_strings_not_the_text_none(gdb, src) -> None:
+    t = read_tables(gdb)
+    for layer in ("SSDBT", "UCBT_tab", "UNTRMT"):
+        assert not t[layer].isin(["None", "nan", "NaN", "<NA>"]).any().any(), layer
+    assert t["UCBT_tab"]["TIP_CC"].tolist().count("") == 4               # blank in the CSV fixture too
+    pd.testing.assert_frame_equal(t["UCBT_tab"], read_tables(src)["UCBT_tab"])
+
+
+def test_reader_keeps_nulls_of_a_parquet_export_empty(tmp_path) -> None:
+    pytest.importorskip("pyarrow")
+    d = fx.write(tmp_path / "pq", fmt="parquet")
+    df = pd.read_parquet(d / "SSDBT.parquet")
+    df.loc[df["COD_ID"] == "S2", "PAC_1"] = None
+    df.to_parquet(d / "SSDBT.parquet", index=False)
+    assert read_tables(d)["SSDBT"].set_index("COD_ID").loc["S2", "PAC_1"] == ""
 
 
 def test_reader_reports_missing_layers_and_columns(tmp_path) -> None:

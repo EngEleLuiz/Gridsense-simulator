@@ -60,6 +60,8 @@ def read_layer(source: Path, layer: str) -> pd.DataFrame | None:
         df = pyogrio.read_dataframe(source, layer=layers[layer.lower()], read_geometry=False)
     df = df.drop(columns=[c for c in df.columns if c.lower() in ("geometry", "shape", "geom")], errors="ignore")
     df.columns = [str(c).strip().upper() for c in df.columns]
+    # A null must stay empty: astype(str) alone turns it into the node called 'None' / 'nan'.
+    df = df.astype(object).where(df.notna(), "")
     return df.astype(str).apply(lambda col: col.str.strip())
 
 
