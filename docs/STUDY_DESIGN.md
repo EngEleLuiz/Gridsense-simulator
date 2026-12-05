@@ -39,6 +39,8 @@ Bank holidays are not aligned; that is a declared residual.
 
 ## Experiments
 
+<!-- trace: parameters -->
+
 | ID | Question | Factor varied | Held fixed |
 |---|---|---|---|
 | E1 | How much do method and criterion change the capacity? | Method × criterion (see below) | One series: 2013 load + one PV year |
@@ -72,6 +74,8 @@ The gaps therefore separate two effects: the cost of choosing the critical point
 - Power flows (cost).
 
 ## Threats to validity (declared)
+
+<!-- trace: parameters -->
 
 | Threat | Mitigation in the design |
 |---|---|
