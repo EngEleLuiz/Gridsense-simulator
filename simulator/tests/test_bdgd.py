@@ -3,19 +3,23 @@
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
 import numpy as np
 import pandapower as pp
+import pandas as pd
 import pytest
 
 import _bdgd_fixtures as fx
 from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_transformers, read_tables, save_network
-from gridsense_sim.bdgd.builder import BdgdBuildError
+from gridsense_sim.bdgd.builder import BALANCED_LIMITATION, BdgdBuildError
 from gridsense_sim.bdgd.cli import main as bdgd_main
-from gridsense_sim.bdgd.reader import BdgdReadError, inspect, to_number
+from gridsense_sim.bdgd.reader import GEOMETRY_MISSING, BdgdReadError, _wkb_is_empty, inspect, to_number
+from gridsense_sim.bdgd.voltage import LEVELS, level_for_line_line_kv
 from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic
+from gridsense_sim.hosting_capacity.duration import criterion_from_dict, get_criterion
 from gridsense_sim.networks import NETWORKS, register_network_file, unregister_network
 
 OPT = BuildOptions(mv_kv=13.8, lv_kv=0.38, load_factor=0.5, vk_percent=4.5)
@@ -26,11 +30,107 @@ def src(tmp_path) -> Path:
     return fx.write(tmp_path / "bdgd")
 
 
+@pytest.fixture()
+def gdb(tmp_path) -> Path:
+    """The same export as an OpenFileGDB with geometry (needs pyogrio, like the .gdb reader itself)."""
+    pytest.importorskip("pyogrio")
+    return fx.write(tmp_path / "geo", fmt="gdb")
+
+
+CRITERIA = Path(__file__).resolve().parents[2] / "protocol" / "criteria"
+
+
+def _band_volts(spec_or_criterion, base_kv: float) -> tuple[float, ...]:
+    """(adequate lo, adequate hi, critical lo, critical hi) in volts for a base voltage in kV."""
+    c = spec_or_criterion
+    return tuple(round(v * base_kv * 1000.0, 6) for v in
+                 (c.adequate_lo_pu, c.adequate_hi_pu, c.critical_lo_pu, c.critical_hi_pu))
+
+
+def test_each_criteria_file_pins_its_prodist_revision_and_edges() -> None:
+    files = {"prodist_m8_127v.json": ("prodist_m8_drp_drc_127v", 0.127, (117, 133, 110, 135), "Table 4"),
+             "prodist_m8_380v.json": ("prodist_m8_drp_drc_380v", 0.380, (350, 399, 331, 403), "Table 5")}
+    assert {p.name for p in CRITERIA.glob("*.json")} == set(files)
+    for name, (crit_name, base_kv, volts, table) in files.items():
+        spec = json.loads((CRITERIA / name).read_text(encoding="utf-8"))
+        crit = criterion_from_dict(spec)                                # not registered: no global state
+        assert crit.name == crit_name and _band_volts(crit, base_kv) == pytest.approx(volts)
+        assert not crit.to_verify                                       # read in the REN 956/2021 text
+        text = spec["reference"] + " " + spec["verification"]
+        assert "REN 956/2021" in text and table in spec["reference"] and "v14" in spec["verification"]
+        assert "NOT read" in spec["verification"]                       # v14 is inferred, never claimed
+        assert (crit.upper_precarious_max, crit.upper_critical_max) == (0.03, 0.005)
+
+
 def test_reader_handles_separators_decimal_commas_and_string_ids(src) -> None:
     t = read_tables(src)
     assert t["UCBT_tab"]["COD_ID"].tolist()[0] == "U1"
     assert to_number(t["SEGCON"]["R1"]).tolist() == [0.60, 1.20]          # "0,60" and "1.20"
     assert to_number(t["UCBT_tab"]["ENE_01"]).iloc[0] == 900.0
+
+
+def test_gdb_fixture_has_spatial_and_plain_layers_and_builds(gdb) -> None:
+    import pyogrio
+
+    kinds = {name: kind for name, kind in pyogrio.list_layers(gdb)}
+    assert kinds["SSDBT"] == "MultiLineString" and kinds["UNTRMT"] == "Point"
+    assert kinds["UCBT_tab"] is None and kinds["RAMLIG"] is None            # plain tables, as in V11
+    net, _ = build_lv_network(read_tables(gdb), "T1", OPT)
+    assert len(net.load) == 5 and len(net.line) == 5
+
+
+def test_reader_keeps_nulls_as_empty_strings_not_the_text_none(gdb, src) -> None:
+    t = read_tables(gdb)
+    for layer in ("SSDBT", "UCBT_tab", "UNTRMT"):
+        assert not t[layer].isin(["None", "nan", "NaN", "<NA>"]).any().any(), layer
+    assert t["UCBT_tab"]["TIP_CC"].tolist().count("") == 4               # blank in the CSV fixture too
+    pd.testing.assert_frame_equal(t["UCBT_tab"], read_tables(src)["UCBT_tab"])
+
+
+def test_reader_keeps_nulls_of_a_parquet_export_empty(tmp_path) -> None:
+    pytest.importorskip("pyarrow")
+    d = fx.write(tmp_path / "pq", fmt="parquet")
+    df = pd.read_parquet(d / "SSDBT.parquet")
+    df.loc[df["COD_ID"] == "S2", "PAC_1"] = None
+    df.to_parquet(d / "SSDBT.parquet", index=False)
+    assert read_tables(d)["SSDBT"].set_index("COD_ID").loc["S2", "PAC_1"] == ""
+
+
+def _wkb_line(*xy: float, byte_order: str = "<") -> bytes:
+    import struct
+    return struct.pack(byte_order + "BII", 1 if byte_order == "<" else 0, 2, len(xy) // 2) + b"".join(
+        struct.pack(byte_order + "d", v) for v in xy)
+
+
+def test_empty_wkb_detection() -> None:
+    import struct
+    nan = float("nan")
+    assert _wkb_is_empty(None) and _wkb_is_empty(b"")
+    assert _wkb_is_empty(struct.pack("<BIdd", 1, 1, nan, nan))                   # POINT EMPTY
+    assert not _wkb_is_empty(struct.pack("<BIdd", 1, 1, -52.0, -28.1))
+    assert _wkb_is_empty(struct.pack("<BII", 1, 5, 0))                          # MULTILINESTRING EMPTY
+    assert _wkb_is_empty(struct.pack("<BII", 1, 2, 0))                          # LINESTRING EMPTY
+    assert not _wkb_is_empty(_wkb_line(0.0, 0.0, 1.0, 1.0))
+    assert not _wkb_is_empty(_wkb_line(0.0, 0.0, 1.0, 1.0, byte_order=">"))       # big endian
+
+
+def test_missing_geometry_is_flagged_without_keeping_coordinates(gdb, src) -> None:
+    t = read_tables(gdb)
+    flags = t["SSDBT"].set_index("COD_ID")[GEOMETRY_MISSING]
+    assert flags.to_dict() == {c: ("1" if c == "S4" else "0") for c in flags.index}
+    assert set(t["UNTRMT"][GEOMETRY_MISSING]) == {"0"}
+    assert GEOMETRY_MISSING not in t["UCBT_tab"] and GEOMETRY_MISSING not in t["RAMLIG"]   # plain tables
+    assert GEOMETRY_MISSING not in read_tables(src)["SSDBT"]                     # CSV: not checkable
+    for df in t.values():                                                        # no coordinates anywhere
+        assert not any(c.lower() in ("geometry", "shape", "geom") for c in df.columns)
+        assert not df.apply(lambda col: col.str.contains("-52.0", regex=False)).any().any()
+
+
+def test_missing_geometry_pages_over_a_large_layer(gdb, monkeypatch) -> None:
+    from gridsense_sim.bdgd import reader
+    monkeypatch.setattr(reader, "_GEOMETRY_PAGE", 2)                            # 8 segments -> 4 pages
+    flags = read_tables(gdb)["SSDBT"].set_index("COD_ID")[GEOMETRY_MISSING]
+    assert flags["S4"] == "1" and (flags.drop("S4") == "0").all()
 
 
 def test_reader_reports_missing_layers_and_columns(tmp_path) -> None:
@@ -87,6 +187,206 @@ def test_build_topology_loads_and_report(src) -> None:
     assert 0.9 < rep.nominal_state["vm_min_pu"] <= 1.0
 
 
+def _issues(report) -> dict:
+    return {i.code: i for i in report.quality.issues}
+
+
+def test_quality_report_of_a_clean_feeder_has_no_defect(src) -> None:
+    net, rep = build_lv_network(read_tables(src), "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5,
+                                                                   vk_percent=4.5))
+    assert len(net.load) == 2
+    issues = _issues(rep)
+    assert set(issues) == {"GEOMETRY_NOT_CHECKED", "PHASE_SHARE", "BALANCED_EQUIVALENT", "VOLTAGE_LEVEL"}
+    assert not rep.quality.has_errors and rep.quality.stats["consumers_unmatched"] == 0
+    assert json.loads(json.dumps(rep.to_dict()))["quality"]["dataset"] == "bdgd_lv_feeder"   # JSON-safe
+
+
+def test_quality_reports_disconnected_islands(src) -> None:
+    _, rep = build_lv_network(read_tables(src), "T1", OPT)
+    assert _issues(rep)["ISLAND_NODES"].count == 2                    # X1 - X2 on one segment
+    assert "1 branch" in _issues(rep)["ISLAND_NODES"].detail
+
+
+def test_quality_reports_self_loops(src) -> None:
+    _, rep = build_lv_network(read_tables(src), "T1", OPT)
+    assert _issues(rep)["SELF_LOOP"].count == 1
+
+
+def test_quality_reports_zero_length_segments(src) -> None:
+    t = read_tables(src)
+    seg = t["SSDBT"]
+    seg.loc[seg["COD_ID"] == "S2", "COMP"] = "0"                        # zero
+    seg.loc[seg["COD_ID"] == "S3", "COMP"] = ""                         # blank
+    net, rep = build_lv_network(t, "T1", OPT)
+    assert _issues(rep)["ZERO_LENGTH_SEGMENT"].count == 2 and rep.counts["zero_length_branches"] == 2
+    assert net.line["length_km"].min() == pytest.approx(1e-4)
+    assert "ZERO_LENGTH_SEGMENT" not in _issues(build_lv_network(read_tables(src), "T1", OPT)[1])
+
+
+def test_quality_reports_unmatched_consumers(src) -> None:
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(rep)["UNMATCHED_CONSUMER"]
+    assert issue.count == 2 and issue.severity == "warning"            # U6 off the network, U7 on the island
+    assert "1 of them on disconnected segments" in issue.detail
+    assert rep.quality.stats["consumers_unmatched"] == 2 and len(net.load) == 5
+
+
+def test_quality_reports_missing_geometry_from_a_gdb(gdb) -> None:
+    _, rep = build_lv_network(read_tables(gdb), "T1", OPT)
+    assert _issues(rep)["MISSING_GEOMETRY"].count == 1 and "GEOMETRY_NOT_CHECKED" not in _issues(rep)
+    assert rep.quality.stats["geometry_checked"] is True
+
+
+def test_quality_missing_geometry_counts_the_transformer_point_too(tmp_path) -> None:
+    pytest.importorskip("pyogrio")
+    g = fx.write(tmp_path / "geo2", fmt="gdb", missing_geometry=("S4", "S2", "T1"))
+    _, rep = build_lv_network(read_tables(g), "T1", OPT)
+    assert _issues(rep)["MISSING_GEOMETRY"].count == 3
+    g = fx.write(tmp_path / "geo3", fmt="gdb", missing_geometry=())
+    _, rep = build_lv_network(read_tables(g), "T1", OPT)
+    assert "MISSING_GEOMETRY" not in _issues(rep) and rep.quality.stats["geometry_checked"] is True
+
+
+def test_null_nodes_are_dropped_and_do_not_bridge_an_island(src) -> None:
+    t = read_tables(src)
+    extra = t["SSDBT"].iloc[[0, 0]].copy()                              # two segments that meet at a null node
+    extra["COD_ID"] = ["N1", "N2"]
+    extra["PAC_1"], extra["PAC_2"] = ["L4", ""], ["", "X1"]            # L4 - null, null - X1 (X1 - X2 is the island)
+    t["SSDBT"] = pd.concat([t["SSDBT"], extra], ignore_index=True)
+    net, rep = build_lv_network(t, "T1", OPT)
+    assert _issues(rep)["NULL_NODE"].count == 2
+    assert _issues(rep)["ISLAND_NODES"].count == 2 and len(net.load) == 5     # X2 consumer still unreached
+    assert len(net.line) == 5
+
+
+def test_quality_error_when_the_service_drop_layer_is_absent(src) -> None:
+    t = read_tables(src)
+    del t["RAMLIG"]
+    net, rep = build_lv_network(t, "T1", BuildOptions(mv_kv=13.8, load_factor=0.5, vk_percent=4.5,
+                                                     max_dropped_load_share=0.9))
+    assert rep.quality.has_errors and _issues(rep)["SERVICE_DROP_LAYER_MISSING"].severity == "error"
+    assert len(net.load) == 4                                           # U5 hung on a service drop
+
+
+def test_quality_flags_equipment_impedance_but_keeps_the_published_number(src, tmp_path) -> None:
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(rep)["TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT"]
+    assert "unit unverified" in issue.detail and "1.47 %" in issue.detail   # copper losses (1400-300)/75000
+    assert net.trafo["vkr_percent"].iloc[0] == pytest.approx(1.5)           # unchanged
+    _, rep = build_lv_network(read_tables(fx.write(tmp_path / "noeq", with_equipment=False)), "T1", OPT)
+    assert "TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT" not in _issues(rep)
+
+
+def test_quality_states_the_balanced_equivalent_limitation(src) -> None:
+    _, rep = build_lv_network(read_tables(src), "T1", OPT)
+    assert rep.quality.stats["phase_loads"] == {"1": 3, "2": 1, "3": 1}
+    text = _issues(rep)["BALANCED_EQUIVALENT"].detail
+    assert text == BALANCED_LIMITATION
+    assert "neutral" in text and "phase letters" in text and "over-estimates hosting capacity" in text
+    assert _issues(rep)["PHASE_SHARE"].count == 4                         # single- plus two-phase loads
+
+
+def test_build_is_deterministic_and_independent_of_row_order(src) -> None:
+    def build(tables):
+        net, rep = build_lv_network(tables, "T1", OPT)
+        return pp.to_json(net), json.dumps(rep.to_dict(), sort_keys=True)
+
+    first = build(read_tables(src))
+    assert build(read_tables(src)) == first                                  # same input, same output
+    shuffled = {name: df.sample(frac=1.0, random_state=7).reset_index(drop=True)
+                for name, df in read_tables(src).items()}
+    assert any(not shuffled[n].equals(df) for n, df in read_tables(src).items())
+    assert build(shuffled) == first                                          # row order does not matter
+
+
+def _lv_volts(net) -> set[float]:
+    return set(net.bus.loc[net.bus["vn_kv"] < 1.0, "vn_kv"]) | set(net.trafo["vn_lv_kv"])
+
+
+def test_voltage_level_380_220(src) -> None:
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)            # TEN_LIN_SE 0.38, FAS_CON_S ABCN
+    assert _lv_volts(net) == {0.38}
+    st = rep.quality.stats
+    assert st["voltage_level"] == "380/220" and st["nominal_line_line_v"] == 380 and st["nominal_phase_neutral_v"] == 220
+    assert st["annex_table"] == "Annex 8.A, Table 5" and st["default_base"] == "line_line"
+    assert "380/220 V system" in _issues(rep)["VOLTAGE_LEVEL"].detail
+    # default: the line-line column (350-399 / 331-403 V), exact on the 380 V bus: vm_pu = V_LL / vn_kv
+    ll = criterion_from_dict(json.loads((CRITERIA / "prodist_m8_380v.json").read_text(encoding="utf-8")))
+    assert level_for_line_line_kv(0.38).criterion() == st["criterion_line_line"] == ll.name
+    bus_v = float(net.bus.loc[net.bus["vn_kv"] < 1.0, "vn_kv"].iloc[0]) * 1000.0       # 380 V
+    assert bus_v == 380.0 and _band_volts(ll, bus_v / 1000.0) == pytest.approx((350, 399, 331, 403))
+    # the phase-neutral column is an explicit option and an approximation on this pu scale
+    pn = get_criterion(st["criterion_phase_neutral"])
+    assert level_for_line_line_kv(0.38).criterion("phase_neutral") == pn.name == "prodist_m8_drp_drc"
+    assert _band_volts(pn, 0.220) == pytest.approx((202, 231, 191, 233))                # exact on a 220 V base ...
+    lo_v = pn.adequate_lo_pu * bus_v / math.sqrt(3.0)                                  # ... but on vm_pu of the 380 V
+    assert lo_v == pytest.approx(201.4, abs=0.05) and abs(lo_v - 202.0) > 0.5          # bus it reads 201.4 V, not 202 V
+    assert st["phase_neutral_pu_error_percent"] == pytest.approx(0.28, abs=0.005)
+    assert "approximate" in _issues(rep)["VOLTAGE_LEVEL"].detail
+    assert "CONSUMER_VOLTAGE_CODE_MISMATCH" not in _issues(rep)          # 10 (220 V) and 15 (380 V) only
+
+
+def test_voltage_level_220_127(src) -> None:
+    opt = BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5)
+    net, rep = build_lv_network(read_tables(src), "T3", opt)            # TEN_LIN_SE 0.22, FAS_CON_S ABCN
+    assert _lv_volts(net) == {0.22} and len(net.load) == 2
+    st = rep.quality.stats
+    assert st["voltage_level"] == "220/127" and st["nominal_line_line_v"] == 220 and st["nominal_phase_neutral_v"] == 127
+    assert st["annex_table"] == "Annex 8.A, Table 4" and st["default_base"] == "line_line"
+    assert "220/127 V system" in _issues(rep)["VOLTAGE_LEVEL"].detail
+    # default: the line-line column (202-231 / 191-233 V), the built-in criterion, exact on the 220 V bus
+    ll = get_criterion(st["criterion_line_line"])
+    assert level_for_line_line_kv(0.22).criterion() == st["criterion_line_line"] == "prodist_m8_drp_drc"
+    bus_v = float(net.bus.loc[net.bus["vn_kv"] < 1.0, "vn_kv"].iloc[0]) * 1000.0       # 220 V
+    assert bus_v == 220.0 and _band_volts(ll, bus_v / 1000.0) == pytest.approx((202, 231, 191, 233))
+    # phase-neutral column (117-133 / 110-135 V on 127 V): explicit option, 0.013 % off on this pu scale
+    pn = criterion_from_dict(json.loads((CRITERIA / "prodist_m8_127v.json").read_text(encoding="utf-8")))
+    assert level_for_line_line_kv(0.22).criterion("phase_neutral") == st["criterion_phase_neutral"] == pn.name
+    assert _band_volts(pn, 0.127) == pytest.approx((117, 133, 110, 135))
+    assert pn.adequate_lo_pu * bus_v / math.sqrt(3.0) == pytest.approx(117.0, abs=0.05)
+    assert st["phase_neutral_pu_error_percent"] == pytest.approx(0.0134, abs=0.0005)
+    assert "CONSUMER_VOLTAGE_CODE_MISMATCH" not in _issues(rep)          # 6 (127 V) and 10 (220 V) only
+    assert "unverified" in LEVELS[1].consumer_codes_status
+
+
+def test_consumer_voltage_codes_outside_the_level_are_reported(src) -> None:
+    t = read_tables(src)
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U5", "TEN_FORN"] = "6"      # code 6 (127 V, unverified) on a 380/220 V feeder
+    _, rep = build_lv_network(t, "T1", OPT)
+    issue = _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"]
+    assert issue.count == 1 and "380/220" in issue.detail
+    t = read_tables(src)
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U10", "TEN_FORN"] = "15"    # code 15 (seen in one file as 380 V) on a 220/127 V feeder
+    _, rep = build_lv_network(t, "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
+    assert _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"].count == 1 and "unverified" in _issues(rep)[
+        "CONSUMER_VOLTAGE_CODE_MISMATCH"].detail
+
+
+def test_lv_kv_must_agree_with_the_transformer_secondary(src) -> None:
+    with pytest.raises(BdgdBuildError, match=r"pass lv_kv=0\.22"):
+        build_lv_network(read_tables(src), "T3", OPT)                    # 0.38 asked, 0.22 in the data
+    with pytest.raises(BdgdBuildError, match=r"pass lv_kv=0\.38"):
+        build_lv_network(read_tables(src), "T1", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
+
+
+def test_unsupported_level_and_single_phase_transformer_are_reported_not_guessed(src) -> None:
+    t = read_tables(src)
+    t["UNTRMT"].loc[t["UNTRMT"]["COD_ID"] == "T2", "TEN_LIN_SE"] = "0.44"      # 440/220 V: no table selected
+    _, rep = build_lv_network(t, "T2", BuildOptions(mv_kv=13.8, lv_kv=0.44, load_factor=0.5, vk_percent=4.5))
+    assert "VOLTAGE_LEVEL_UNSUPPORTED" in _issues(rep) and rep.quality.stats["voltage_level"] is None
+    t = read_tables(src)
+    t["UNTRMT"].loc[t["UNTRMT"]["COD_ID"] == "T3", "FAS_CON_S"] = "AN"         # single-phase secondary
+    _, rep = build_lv_network(t, "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
+    assert "SECONDARY_VOLTAGE_NOT_CHECKED" in _issues(rep) and rep.quality.stats["voltage_level"] == "220/127"
+
+
+def test_secondary_voltage_absent_from_an_older_export_falls_back_to_lv_kv(src) -> None:
+    t = read_tables(src)
+    t["UNTRMT"] = t["UNTRMT"].drop(columns=["TEN_LIN_SE", "FAS_CON_S"])
+    _, rep = build_lv_network(t, "T1", OPT)
+    assert "SECONDARY_VOLTAGE_NOT_IN_DATA" in _issues(rep) and rep.quality.stats["voltage_level"] == "380/220"
+
+
 def test_transformer_impedance_sources(src, tmp_path) -> None:
     net, rep = build_lv_network(read_tables(src), "T1", OPT)
     assert net.trafo["vkr_percent"].iloc[0] == pytest.approx(1.5)
@@ -108,7 +408,7 @@ def test_no_silent_defaults(src, tmp_path) -> None:
     t["SSDBT"].loc[t["SSDBT"]["COD_ID"] == "S3", "TIP_CND"] = "ZZ"
     with pytest.raises(BdgdBuildError, match="conductor"):
         build_lv_network(t, "T1", OPT)
-    net, rep = build_lv_network(t, "T1", BuildOptions(mv_kv=13.8, load_factor=0.5, vk_percent=4.5,
+    _, rep = build_lv_network(t, "T1", BuildOptions(mv_kv=13.8, load_factor=0.5, vk_percent=4.5,
                                                     default_conductor=(1.0, 0.1, 100.0)))
     assert any("default conductor" in a for a in rep.assumptions)
 
@@ -126,6 +426,8 @@ def test_save_register_and_run_a_study(src, tmp_path) -> None:
     meta = json.loads(save_network(net, rep, out, source_label="synthetic test export").read_text(encoding="utf-8"))
     assert meta["default_framework"] == "prodist_m8_bt" and meta["voltage_levels_kv"] == [0.38]
     assert "synthetic test export" in meta["citation"] and meta["build_report"]["counts"]["loads"] == 5
+    assert meta["build_report"]["quality"]["dataset"] == "bdgd_lv_feeder"
+    assert any(i["code"] == "UNMATCHED_CONSUMER" for i in meta["build_report"]["quality"]["issues"])
     try:
         info = register_network_file("br_feeder_test", out)
         assert info.source.startswith("file:") and info.country == "Brazil"

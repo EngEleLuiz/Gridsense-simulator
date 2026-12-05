@@ -1,4 +1,4 @@
-"""Read BDGD layers into pandas DataFrames (attributes only, never geometry).
+"""Read BDGD layers into pandas DataFrames (attributes only, never coordinates).
 
 Accepted inputs:
 
@@ -6,7 +6,11 @@ Accepted inputs:
   (export them from the geodatabase with QGIS or ogr2ogr); CSV separators
   ``;`` and ``,`` and decimal commas are handled;
 * a geodatabase / GeoPackage (``.gdb``, ``.gpkg``) when ``pyogrio`` is
-  installed -- geometry is not read.
+  installed -- coordinates are not kept. For a spatial layer the geometry is
+  read in pages only to decide, per row, whether it is null or empty; the
+  answer is the extra column :data:`GEOMETRY_MISSING` (``"1"`` or ``"0"``)
+  and the coordinates are discarded. Plain tables and CSV/Parquet exports
+  have no such column, so "missing geometry" is not checkable there.
 
 Identifiers are read as strings: BDGD codes are not numbers, and reading them
 as numbers silently drops leading zeros.
@@ -14,15 +18,56 @@ as numbers silently drops leading zeros.
 
 from __future__ import annotations
 
+import math
+import struct
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 from .schema import BdgdSchema
 
+GEOMETRY_MISSING = "_GEOMETRY_MISSING"     # "1" when the row's geometry is null or empty, else "0"
+_GEOMETRY_PAGE = 100_000                    # rows of geometry held in memory at once
+
 
 class BdgdReadError(ValueError):
     """A required layer or column is missing."""
+
+
+def _wkb_is_empty(wkb: bytes | None) -> bool:
+    """True for a null geometry, an empty collection/line/polygon or a point with NaN coordinates."""
+    if wkb is None or len(wkb) < 9:
+        return True
+    order = "<" if wkb[0] == 1 else ">"
+    gtype = struct.unpack(order + "I", wkb[1:5])[0]
+    offset = 9 if gtype & 0x20000000 else 5                  # EWKB: a 4-byte SRID follows the type
+    if (gtype & 0x0FFFFFFF) % 1000 == 1:                     # point
+        if len(wkb) < offset + 16:
+            return True
+        x, y = struct.unpack(order + "dd", wkb[offset:offset + 16])
+        return math.isnan(x) and math.isnan(y)
+    return struct.unpack(order + "I", wkb[offset:offset + 4])[0] == 0
+
+
+def _missing_geometry(source: Path, layer: str) -> np.ndarray | None:
+    """Per row (file order): geometry null or empty. ``None`` for a layer without geometry."""
+    from pyogrio import read_info
+    from pyogrio.raw import read
+
+    total = int(read_info(source, layer=layer)["features"])
+    flags: list[bool] = []
+    skip = 0
+    while total < 0 or skip < total:
+        meta, _, geometry, _ = read(source, layer=layer, columns=[], read_geometry=True,
+                                    skip_features=skip, max_features=_GEOMETRY_PAGE)
+        if meta.get("geometry_type") is None or geometry is None:
+            return None
+        flags.extend(_wkb_is_empty(g) for g in geometry)
+        if len(geometry) < _GEOMETRY_PAGE:
+            break
+        skip += _GEOMETRY_PAGE
+    return np.asarray(flags, dtype=bool)
 
 
 def _read_csv(path: Path) -> pd.DataFrame:
@@ -42,6 +87,7 @@ def _find(directory: Path, layer: str) -> Path | None:
 
 def read_layer(source: Path, layer: str) -> pd.DataFrame | None:
     """One layer as strings, or ``None`` when the source does not have it."""
+    missing_geometry = None
     if source.is_dir() and source.suffix.lower() != ".gdb":
         path = _find(source, layer)
         if path is None:
@@ -58,9 +104,17 @@ def read_layer(source: Path, layer: str) -> pd.DataFrame | None:
         if layer.lower() not in layers:
             return None
         df = pyogrio.read_dataframe(source, layer=layers[layer.lower()], read_geometry=False)
+        missing_geometry = _missing_geometry(source, layers[layer.lower()])
     df = df.drop(columns=[c for c in df.columns if c.lower() in ("geometry", "shape", "geom")], errors="ignore")
     df.columns = [str(c).strip().upper() for c in df.columns]
-    return df.astype(str).apply(lambda col: col.str.strip())
+    # A null must stay empty: astype(str) alone turns it into the node called 'None' / 'nan'.
+    df = df.astype(object).where(df.notna(), "")
+    df = df.astype(str).apply(lambda col: col.str.strip())
+    if missing_geometry is not None:
+        if len(missing_geometry) != len(df):
+            raise BdgdReadError(f"Layer {layer}: {len(df)} rows but {len(missing_geometry)} geometries.")
+        df[GEOMETRY_MISSING] = np.where(missing_geometry, "1", "0")
+    return df
 
 
 def read_tables(source: str | Path, schema: BdgdSchema | None = None) -> dict[str, pd.DataFrame]:
@@ -116,4 +170,4 @@ def to_number(series: pd.Series) -> pd.Series:
     return pd.to_numeric(text, errors="coerce")
 
 
-__all__ = ["BdgdReadError", "inspect", "read_layer", "read_tables", "to_number"]
+__all__ = ["GEOMETRY_MISSING", "BdgdReadError", "inspect", "read_layer", "read_tables", "to_number"]

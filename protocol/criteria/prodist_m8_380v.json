@@ -1,0 +1,17 @@
+{
+  "name": "prodist_m8_drp_drc_380v",
+  "adequate_lo_pu": 0.9210526315789473,
+  "adequate_hi_pu": 1.05,
+  "critical_lo_pu": 0.8710526315789474,
+  "critical_hi_pu": 1.0605263157894738,
+  "upper_precarious_max": 0.03,
+  "upper_critical_max": 0.005,
+  "lower_precarious_max": 0.03,
+  "lower_critical_max": 0.005,
+  "thermal_max": 0.0,
+  "reading_minutes": 10,
+  "window_days": 7,
+  "reference": "ANEEL PRODIST Module 8, Annex 8.A (Annex VIII of REN 956/2021), Table 5, 380/220 V system, line-line column on a 380 V base: adequate 350-399 V, precarious 331-350 V and 399-403 V, critical outside; DRP <= 3 %, DRC <= 0.5 %. Revision pinned: the REN 956/2021 text. The phase-neutral column of the same table (202-231 V on a 220 V base) is the built-in prodist_m8_drp_drc",
+  "to_verify": false,
+  "verification": "Confirmed-primary for REN 956/2021 Module 8 (v13 PDF read via the Internet Archive snapshot of the ANEEL file, 2025-09-24; read on 2026-12-05): Annex 8.A tables 4 and 5, items 26.2/26.5/26.6/28/87; v14 (REN 1.137/2025) PDF NOT read, inferred unchanged for Annex 8.A and items 18-28/79-88 from the amending act text (its Art. 5 rewrites items 171, 172, 173(e), 180, 180-A, 181, 214, 216, 219, 220, 220-A, 225, 226 and 227 and the Annex 8.B tables, none of 18-28, 79-88 or Annex 8.A). Inequality signs read in the text: adequate inclusive at both ends, precarious outer edge inclusive, critical strict. Which table column is line-line and which phase-neutral is inferred from the nominal designation (the tables do not label them). Sources: https://www2.aneel.gov.br/cedoc/aren2021956_prodist_modulo_8_v13.pdf (archive snapshot 2025-09-24) and https://www2.aneel.gov.br/cedoc/ren20251137.pdf (archive snapshot 2025-11-29). The 2012 text (Module 8 revision 4) had other edges (116-133 V and 348-396 V), so this file encodes only the 2021 table"
+}

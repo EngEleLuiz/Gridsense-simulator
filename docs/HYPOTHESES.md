@@ -1,16 +1,37 @@
 # Hypotheses and decision rules
 
-**Status: draft, not frozen.** Fill in "Frozen on" and commit this file *before*
-running protocol v2 and v3 on a clean tree. After that date, a change to a rule
-is a new, dated entry at the end of the file, never an edit.
+**Status: frozen (post hoc for protocols v2 and v3; see "Freeze date" below).**
+Hypotheses H1 to H5 and the sensitivity rules of protocol v3 are frozen from the
+date below. A change to a rule is a new, dated entry in the deviation log at the
+end of the file, never an edit of the rule. The draft section for the Brazilian
+case (H-BR) at the very end is **not** frozen.
+
+## Freeze date
 
 | | |
 |---|---|
-| Frozen on | *(not yet)* |
-| Frozen at commit | *(not yet)* |
-| Agreed with the advisor | *(not yet)* |
+| Frozen on | 2026-12-05 |
+| Frozen at commit | a684eb9 (recorded by the following commit, see DEV-12 of the deviation log) |
+| Parent of the freeze commit | 1ed84b2 |
+| Agreed with the advisor | not recorded; this freeze is by the author alone |
 
-The rules below are proposals. They are written so that
+This freeze is **post hoc** for everything protocol v2 and protocol v3 produce.
+The runs of both protocols had already been executed and their results had
+already been seen by the author before 2026-12-05, so the rules H1 to H5 and the
+sensitivity rules were not written blind. The draft of 2026-11-15 said they
+would be frozen before v2 and v3 ran on a clean tree; that did not happen
+(DEV-04). What the freeze does give: from 2026-12-05 the rules are fixed in the
+git history, the way each one is checked is stated, and any later change is
+logged with its reason. It does not turn the v2 and v3 results into
+confirmatory tests. Only a hypothesis written after the freeze date and before
+the runs that test it is confirmatory; today that can only be the H-BR section,
+once it is frozen in its own dated entry.
+
+No result files are committed in this repository at the freeze (`data/` is not
+tracked), so "committed before the first results commit" holds only in the sense
+that no results commit exists. It says nothing about what the author had seen.
+
+The rules below were proposals when written. They are stated so that
 `scripts/analyze_protocol.py` can check them without a judgement call; the
 "Hypothesis checks" table of its report is the evidence for each one.
 
@@ -24,10 +45,30 @@ A rule written after looking at the answer is not a test. For the record:
   real payloads: three networks of group A, one stochastic run and ten weeks
   (2016-05-02 + 70 days) of the SimBench rural and semi-urban grids under the
   three duration criteria. Its numbers were visible to whoever wrote this file.
+* At the freeze date (2026-12-05) the results of protocols v2 and v3 had been
+  seen. Protocol v4 (the README cases) was written after v2 and v3 and is not
+  mapped to any hypothesis.
 
 Hypotheses H1, H3 and H4 are therefore *not* blind for those two SimBench
-grids over those ten weeks. They are blind for the annual window, for the
-urban grid, and for all of protocol v3.
+grids over those ten weeks, and, as stated in "Freeze date", not blind for
+protocols v2 and v3 as a whole. Nothing in this file is blind with respect to
+them.
+
+## Hypothesis to protocol run group
+
+Run groups are those of `protocol/protocol-v2.json`, `protocol-v3.json` and
+`protocol-v4.json`; the run names are in the Response of each hypothesis.
+
+| Hypothesis | Protocol | Run groups |
+|---|---|---|
+| H1 duration allowance | v2 | D (`-drp-drc` against `-tau0`) |
+| H2 operating point | v2 | A (`prodist_m8_bt`) and D (`-tau0`, deterministic row) |
+| H3 load-proportional allocation | v2, v3 | D (`-tau0`, stochastic and deterministic rows); J (adoption range) |
+| H4 coarse data | v2, v3 | E (hourly) against D; I (resolution curve, London) |
+| H5 binding constraint | v2 | A (`prodist_m8_bt` and `en50160_envelope`) |
+| Sensitivity G, H, I, J | v3 | G, H, I, J as listed in the sensitivities table |
+| none | v4 | K, L, M (README cases; no hypothesis) |
+| H-BR1 to H-BR6 (draft) | not yet written | a future BDGD protocol, see the draft section |
 
 ## Measurement resolution
 
@@ -118,8 +159,11 @@ general statement if k ≥ n − 1; otherwise the networks are named.
 
 ## Sensitivities (protocol v3): what would change a conclusion
 
-These are not hypotheses. Each states, before the runs, what result would force
-a conclusion of the main case to be qualified.
+These are not hypotheses. Each states what result would force a conclusion of
+the main case to be qualified (written before the freeze date but after the
+results of v2 and v3 were seen, see "Freeze date").
+
+<!-- trace: parameters -->
 
 | Group | Factor | The conclusion is qualified if |
 |---|---|---|
@@ -137,3 +181,74 @@ a conclusion of the main case to be qualified.
 * No significance language for comparisons across three or seven networks. The
   report prints the smallest p-value the sample size can attain next to every
   Wilcoxon p-value for that reason.
+
+## Deviation log
+
+Every change that touches what the frozen protocols or the rules above rest on,
+in date order. Entries before 2026-12-05 are reconstructed from the git history
+and the phase notes `docs/CHANGES_phase8.md` and `docs/CHANGES_phase8.1-rigor.md` (the "rigor note" below); none is invented. "Effect" names the frozen files
+(`protocol/protocol-v1.json` to `protocol-v4.json`, this file's rules). New rows
+go at the end of the table; an old row is never edited.
+
+| Id | Date | What changed | Why | Effect on frozen protocol files |
+|---|---|---|---|---|
+| DEV-01 | 2026-11-11 | Protocol v2 derived from v1: identical runs, but the duration-QSTS runs use the batched torch solver (commit 536719e; `docs/CHANGES_phase8.md`) | the annual duration runs are too slow on pandapower (the phase note reports over an hour for one annual reference) | new file `protocol-v2.json`, which records the SHA-256 of v1; v1 untouched |
+| DEV-02 | 2026-11-11 | `kerber_vorstadt` is built with a fixed seed (commit cc1b92f; `docs/CHANGES_phase8.md`) | the factory drew the service-cable types from the global random state, so two builds were different networks | no protocol file edited. The stochastic run C on this network was computed on a draw that cannot be reproduced; its re-run is listed as not done in the rigor note, and this log does not claim it was done |
+| DEV-03 | 2026-11-15 | Protocol v3 added as a sensitivity addendum of v2 (commit 1066303), with the options it needs (`--pv-power-factor`, `--source-vm-pu`; commits 648c8d4, 1b9604b), defaulting to the previous behaviour (the rigor note) | repeating the base runs under a new id would produce two sets of "the same" numbers | new file `protocol-v3.json` that points at v2; v1 and v2 untouched |
+| DEV-04 | 2026-11-15 | This file committed as a draft (commit f0dd9ac) while its own rule, to be frozen before v2 and v3 run on a clean tree, was not met | the reduced battery and the first v2 and v3 runs came first (see "What had already been seen") | none edited; the consequence is the post hoc status stated under "Freeze date" |
+| DEV-05 | 2026-12-04 | Result rows record the network's default source voltage and the compute device, also in failed rows (commits 41b7095, 2410000; `CHANGELOG.md`) | every baseline row must state the operating condition and device it ran under (traceability, checklist A2) | none edited; the result schema gained fields |
+| DEV-06 | 2026-12-04 | Protocol v4 added (commit a8b1731; `CHANGELOG.md`, `docs/EXPERIMENT_PROTOCOL.md`) | four README cases had no run in v2 or v3 and could not be traced | new file `protocol-v4.json` that records the SHA-256 of v2; v1 to v3 untouched |
+| DEV-07 | 2026-12-05 | The README stochastic p10 row was replaced by the stored v4 run `L-cigre_lv-prodist-n40` (commits 630771c, 64aac97; `CHANGELOG.md`) | the earlier values came from a review note, not from a stored run; the cause of the difference is recorded there as probable, not stored | none; historical notes are not edited |
+| DEV-08 | 2026-12-05 | The PRODIST Module 8 criteria are cleared for use (`to_verify` false) with the evidence read in REN 956/2021, Module 8 v13; v14 (the 2025 amending resolution) was not read (commits 8b7e9dd, 4c208dd, fc20c8c; `CHANGELOG.md`) | checklist A3: a criterion in a headline result needs a source; the EN 50160 criteria stay `to_verify` | no `protocol-v*.json` edited. Criterion files and definitions gained reference text and the cleared flag; no band edge or allowance of an existing criterion was edited in those commits |
+| DEV-09 | 2026-12-05 | A 380 V line-line criterion file added and the BDGD default base set to line-line (commits 13394f9, eac2f67) | bands per nominal voltage for Brazilian feeders (checklist A9) | none; no frozen protocol uses the 127 V or 380 V criterion files |
+| DEV-10 | 2026-12-05 | Departure kept as it is: the adequate-band lower edge of `prodist_m8_bt` is a rounding of the regulation's ratio of 202 V to 220 V, so it is slightly stricter on the lower side (commit 13c2a7d; first noted in the rigor note) | changing it changes published numbers; the phase note calls that a decision, not a fix | none; recorded so a later change is a new row, not a silent edit |
+| DEV-11 | 2026-12-05 | EN 50160 rows moved from the headline tables to a provisional section of the README and `docs/VALIDATION.md` (commits 104615a, 1ed84b2) | the EN 50160 criteria are still `to_verify` (secondary source, standard not read) | none; numbers and trace tags unchanged. H5 reads the EN 50160 envelope, so its result is provisional until that flag is cleared |
+| DEV-12 | 2026-12-05 | Freeze of this file; the next commit fills the freeze commit sha in the table under "Freeze date" | a commit cannot contain its own sha | none; no rule is changed by filling the sha |
+| DEV-13 | 2026-12-05 | Clarification of DEV-08 and H-BR1, added as a new row because a frozen row is never edited. For `prodist_m8_drp_drc_380v` (and the 127 V file) which table column is line-line and which is phase-neutral is inferred from the nominal designation; the Module 8 tables do not label the columns (see the `verification` text of `protocol/criteria/prodist_m8_380v.json`). The cleared flag (DEV-08) covers the numeric bands read in Annex 8.A, not that column assignment. H-BR1 depends on the inference. DEV-08 was briefly edited in e20ca78 and restored to its text at a684eb9 by the commit that adds this row | checklist A1 and A3: a cleared flag must not be read as more than the evidence | none; no flag, criterion file or protocol changed, and the H-BR1 caveat is kept |
+
+## DRAFT: H-BR, the Brazilian BDGD case (not frozen)
+
+**Status: DRAFT. Not frozen. No hypothesis in this section is confirmatory yet.**
+It may be edited freely until a dated "Frozen on" entry is added below it, in a
+commit made before any run of the Brazilian protocol. No Brazilian result has
+been produced for this draft, and none is quoted here. The statements are
+written so that each can be wrong.
+
+*Protocol.* The runs belong to a new protocol file, not yet written, built the
+way v3 and v4 are (it records the SHA-256 of its base). It cannot be an edit of
+v1 to v4. The feeders are the ones chosen by the deterministic selection rule of
+checklist item A8b; the rule is fixed before the first run and a feeder is not
+added or dropped after seeing a capacity. A feeder whose quality report shows a
+condition that makes the network unreliable (an island, a null node or a
+flagged transformer impedance) is excluded by that rule, and the exclusion is
+reported with the feeder name.
+
+*Limits that hold for all of H-BR.* The loader builds a balanced equivalent of
+the feeder (`docs/BDGD.md`), so nothing here says anything about unbalance. BDGD
+has no measured load series, and turning the typical curves into a per-consumer
+series is not implemented. Statements that need a time series (H-BR2) cannot be
+tested until such a series exists and its construction is documented; if it does
+not, they are dropped, not replaced by a weaker claim. Capacities are lower ends
+of a bracket of the same width as in "Measurement resolution", and a difference
+at or below that width is a tie and counts as no support. Three feeders give a
+count, not a significance level.
+
+| Id | Statement (falsifiable) | Metric | Threshold | Protocol run group (planned) |
+|---|---|---|---|---|
+| H-BR1 | On a 380/220 V feeder, reading the Module 8 band on the 220 V phase-neutral base instead of the 380 V line-line base changes the deterministic capacity | difference of the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`, per feeder | supported if the difference exceeds the resolution in every 380/220 V feeder; reported with its sign | deterministic runs, both criteria, per feeder (group to be named in the Brazilian protocol). Depends on an inference that is not confirmed: the assignment of the Table 5 columns to line-line and phase-neutral is inferred from the nominal designation, the tables do not label them (DEV-08). If the assignment were reversed, the 380 V criterion would not be the line-line reading and H-BR1 would not test what it states |
+| H-BR2 | Allowing DRP and DRC within the Module 8 limits raises the QSTS capacity above the zero-tolerance capacity on Brazilian feeders, as H1 states for the SimBench grids | g as defined in H1, per feeder, on the documented series | supported if g exceeds the resolution in every feeder; if in some feeders only, those are named | QSTS runs with `prodist_m8_drp_drc` and `prodist_m8_zero_tolerance`, per feeder |
+| H-BR3 | The binding constraint depends on the transformer rating: the feeder with the smallest transformer is thermally bound and the feeder with the largest is voltage bound | kind of binding constraint of the deterministic run, against transformer rating, per feeder | supported only if both ends of the ordering hold; any other pattern is reported as not supported, with the rating and constraint of every feeder | deterministic runs under the Module 8 framework on the right base, per feeder |
+| H-BR4 | Load-proportional allocation is not conservative on Brazilian feeders either: the stochastic capacity at alpha equal to the H3 value is below the deterministic one at the same operating point | as H3: relative difference of both rows, and the upper end of the 95 % interval of the stochastic one | supported if the stochastic capacity is lower by more than the resolution and the upper end of its interval is below the deterministic capacity, in every feeder | deterministic and stochastic runs at one operating point, per feeder, with the adoption-range check of group J of v3 repeated |
+| H-BR5 | The ranking of the Brazilian feeders by capacity is stable under the sensitivities of checklist A5 | rank of each feeder under the transformer-limit, operating-point, source-voltage and power-factor sweeps | the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption | sweeps added to the Brazilian protocol, one factor per group as in v3 |
+| H-BR6 | Single-phase and two-phase connections change the capacity relative to the balanced equivalent | capacity of an unbalanced build against the balanced equivalent | not testable with the current loader; kept so that it is not added after seeing a result | none until an unbalanced BDGD build exists |
+
+*What would count against the whole section.* If the quality reports force the
+exclusion of so many feeders that fewer than three remain, no H-BR statement is
+tested and the section is withdrawn, not rewritten around the feeders that are
+left. The same holds if the series needed by H-BR2 cannot be built from the
+documented typical curves.
+
+*What is not claimed.* Nothing about distribution networks outside the selected
+feeders, nothing about measured field behaviour (BDGD holds registers and
+typical curves, not measurements), and no validation of the capacities against
+field data.

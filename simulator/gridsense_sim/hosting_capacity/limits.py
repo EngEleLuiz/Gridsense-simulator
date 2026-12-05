@@ -9,9 +9,19 @@ pair of numbers, because the frameworks are not interchangeable:
     ANSI C84.1 Range A, steady-state service voltage. Used for the
     transmission test cases (case14/39/57/118).
 ``prodist_m8_bt`` (0.92-1.05 pu)
-    ANEEL PRODIST Modulo 8, "adequada" range for LV 220/127 V
-    (202-231 V on a 220 V base). **Verify against the revision in force
-    before citing** -- tracked in the dissertation reference checklist.
+    ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021),
+    Table 4/5, "adequada" range for LV (202-231 V on a 220 V base; read in
+    the REN 956/2021 text on 2026-12-05, v14 of REN 1.137/2025 not read).
+    **Known deviation, kept for continuity of frozen results:** the upper
+    edge 1.05 = 231/220 is exact, but the lower edge 0.92 is a rounding of
+    the regulation's 202/220 = 0.9182 (117/127 = 0.9213 and 350/380 =
+    0.9211 on the other bases), i.e. 0.0018 pu stricter on the lower side.
+    At unity power factor PV only raises voltage, so the lower edge decides
+    the baseline feasibility; at pf<1 it is checked at every PV level and
+    could bind.
+    Changing it would change published numbers, so it is a decision for a
+    new protocol version, not a fix. The duration criteria in :mod:`.duration`
+    use the exact edges.
 ``en50160_envelope`` (0.90-1.10 pu)
     EN 50160 +-10%. The standard is weekly and statistical on the
     *lower* side only: 95 % of the 10-min means within Un +-10 % and all
@@ -20,7 +30,9 @@ pair of numbers, because the frameworks are not interchangeable:
     +10 % check is the right test for overvoltage *if* the simulated
     step represents a 10-min mean; it is too strict only for the lower
     side. Flagged :attr:`CriterionKind.STATISTICAL` so every result
-    carries the caveat. The full weekly criterion is
+    carries the caveat. Source status (``to_verify=True``): corroborated, not
+    confirmed, by a vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the
+    1994 edition; the standard itself was NOT read. The full weekly criterion is
     ``en50160_weekly`` in :mod:`.duration` (Phase 7.1, finding C7).
 
 The per-network *default* framework below reproduces the behaviour of
@@ -52,6 +64,10 @@ class NetworkLimits:
     Attributes:
         v_min_pu, v_max_pu: Voltage band applied to buses in scope.
         max_line_loading_percent, max_trafo_loading_percent: Thermal limits.
+            100 % is an engineering assumption: Module 8 defines no loading
+            criterion, so these limits have no regulatory source (they bind
+            several results, which is why protocol v4 sweeps the transformer
+            limit).
         framework: Name of the regulatory framework the band comes from.
         kind: Instantaneous vs statistical (see module docstring).
         voltage_levels_kv: If set, only buses at these nominal voltages
@@ -62,8 +78,8 @@ class NetworkLimits:
 
     v_min_pu: float
     v_max_pu: float
-    max_line_loading_percent: float = 100.0
-    max_trafo_loading_percent: float = 100.0
+    max_line_loading_percent: float = 100.0   # engineering assumption, no Module 8 source
+    max_trafo_loading_percent: float = 100.0  # engineering assumption, no Module 8 source
     framework: str = "custom"
     kind: CriterionKind = CriterionKind.INSTANTANEOUS
     voltage_levels_kv: tuple[float, ...] | None = None
@@ -80,27 +96,55 @@ class NetworkLimits:
 
 @dataclass(frozen=True)
 class VoltageFramework:
-    """A named voltage band from a standard or regulation."""
+    """A named voltage band from a standard or regulation.
+
+    Attributes:
+        reference: Where the band comes from.
+        to_verify: ``True`` until the band has been checked against the
+            text of the regulation or standard (regulation values are data
+            with a source and a verification flag).
+        verification: What was read to clear (or not clear) ``to_verify``.
+    """
 
     name: str
     v_min_pu: float
     v_max_pu: float
     kind: CriterionKind
     reference: str
+    to_verify: bool = True
+    verification: str = ""
 
 
 FRAMEWORKS: dict[str, VoltageFramework] = {
     "ansi_c84_range_a": VoltageFramework(
         "ansi_c84_range_a", 0.95, 1.05, CriterionKind.INSTANTANEOUS,
         "ANSI C84.1, Range A (service voltage)",
+        to_verify=True,
+        verification="ANSI C84.1 not read; edition and table unverified",
     ),
     "prodist_m8_bt": VoltageFramework(
         "prodist_m8_bt", 0.92, 1.05, CriterionKind.INSTANTANEOUS,
-        "ANEEL PRODIST Modulo 8, faixa adequada BT 220/127 V [VERIFY revision]",
+        "ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021), Tables 4/5, faixa adequada BT "
+        "202-231 V on 220 V = 0.9182-1.05 pu; lower edge kept at 0.92 (known deviation, frozen results); "
+        "v14 (REN 1.137/2025) not read",
+        to_verify=False,
+        verification=(
+            "Annex 8.A (Annex VIII of REN 956/2021), Tables 4 and 5, read in the Module 8 v13 PDF "
+            "(Internet Archive snapshot of the ANEEL file, 2025-09-24) on 2026-12-05; v14 "
+            "(REN 1.137/2025) not read, inferred unchanged. Lower edge 0.92 vs 202/220 = 0.9182 "
+            "is a known deviation kept for continuity of frozen results"
+        ),
     ),
     "en50160_envelope": VoltageFramework(
         "en50160_envelope", 0.90, 1.10, CriterionKind.STATISTICAL,
         "EN 50160, +-10% (95% of 10-min means per week)",
+        to_verify=True,
+        verification=(
+            "Corroborated, not confirmed: vendor technical sheet TSE006 rev 2.1 (Oct 1997) describing the "
+            "1994 edition: 95 % of 10-min means per week within Un +/-10 %, Nn/N <= 5 %, counted while "
+            "within Un -15 %; the standard itself (current edition EN 50160:2010+A3:2019), its clause and "
+            "the 100 % limit were NOT read"
+        ),
     ),
 }
 

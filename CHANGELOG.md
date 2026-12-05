@@ -42,6 +42,18 @@ commit) and pushes it. Agents never create tags or push.
   40 scenarios, 60-day synthetic QSTS). v2 and v3 are unchanged; results go to `data/protocol-v4`.
 - `check_traceability.py` accepts a number inside a text field (the voltage in the error of a
   `baseline_infeasible` row).
+- PRODIST Module 8 criteria cleared for use (A3): `prodist_m8_drp_drc`, `prodist_m8_zero_tolerance`,
+  `prodist_m8_drp_drc_127v` and `prodist_m8_drp_drc_380v` are `to_verify: false`, with the evidence in
+  `verification` (REN 956/2021 Module 8 v13 read in the ANEEL file via an Internet Archive snapshot of
+  2025-09-24: Annex 8.A tables 4 and 5, items 26.2, 26.5, 26.6, 28 and 87). Module 8 v14 (REN 1.137/2025)
+  was NOT read and is inferred unchanged; the table column labels are inferred; `en50160_weekly` stays
+  `to_verify` (EN 50160 not read). The inequality convention and the departures of the duration criterion
+  from the text (worst-bus count, every window must comply, baseline relief, no purged intervals) are
+  documented in `duration.py`; one test per criterion checks edges, 30 and 5 allowed of 1008 readings,
+  source fields and the flag.
+- `limits.py`: `prodist_m8_bt` cites Annex 8.A and states the known lower-edge deviation (0.92 against
+  the regulation 202/220 = 0.9182, kept so frozen results stay reproducible); the 100 % line and
+  transformer loading limits are labelled as engineering assumptions with no Module 8 source.
 
 ### Changed
 - README: the "First real-data QSTS numbers" table (10 untraced numbers from a real-data run outside the

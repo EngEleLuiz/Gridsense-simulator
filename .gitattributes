@@ -11,6 +11,10 @@
 *.markdown text eol=lf
 *.txt text eol=lf
 
+# Provenance artefacts: LF everywhere so `sha256sum -c provenance/results-manifest.sha256` works on Windows
+provenance/*.sha256 text eol=lf
+provenance/*.csv text eol=lf
+
 # Shell scripts
 *.sh text eol=lf
 *.bash text eol=lf

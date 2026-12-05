@@ -1,4 +1,4 @@
-# Fill in the author(s) and, once a release is archived, the DOI.
+# No DOI is claimed: add it once a release is archived (for example on Zenodo).
 # version 0.1.0 is PROPOSED and unreleased: no v0.1.0 tag exists yet (see the Release plan in CHANGELOG.md).
 # GitHub shows "Cite this repository" from this file.
 cff-version: 1.2.0
@@ -12,7 +12,8 @@ abstract: >-
   Module 8 and EN 50160), with open datasets, frozen experiment protocols and
   per-result provenance.
 authors:
-  - name: "GridSense Contributors"
+  - family-names: "Rosa"
+    given-names: "Luiz"
 repository-code: "https://github.com/EngEleLuiz/Gridsense-simulator"
 license: MIT
 keywords:

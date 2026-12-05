@@ -25,11 +25,15 @@ Modelling choices (all recorded in :class:`BuildReport`)
   (``R``, ``XHL`` in percent); otherwise the resistive part is derived from
   the copper losses and the short-circuit voltage must be given.
 * **Line capacitance** is neglected (LV overhead lines).
+* **Nominal system.** ``lv_kv`` selects 380/220 V or 220/127 V and must agree with the
+  transformer's ``TEN_LIN_SE``; the quality report names the PRODIST Module 8 criterion
+  per base (see :mod:`.voltage`).
+* **Determinism.** Rows are sorted before use; row order of the export does not matter.
 
 Privacy
 -------
-Buses are renumbered, coordinates are never read and BDGD identifiers are
-dropped unless ``keep_ids`` is set. The converted file should still be
+Buses are renumbered, coordinates are never kept (a geodatabase geometry is read only
+to flag null or empty rows) and BDGD identifiers are dropped unless ``keep_ids`` is set. The converted file should still be
 treated as local data: check the licence of your BDGD release before
 publishing anything derived from it.
 """
@@ -46,10 +50,16 @@ import numpy as np
 import pandapower as pp
 import pandas as pd
 
-from .reader import to_number
+from ..datasets.quality import QualityReport
+from .reader import GEOMETRY_MISSING, to_number
 from .schema import BdgdSchema
+from .voltage import VoltageLevel, level_for_line_line_kv
 
 EXISTING_PV_NAME = "existing_pv_bdgd"
+BALANCED_LIMITATION = (
+    "balanced positive-sequence equivalent: the phase letters (A, B, C) and the neutral conductor are not "
+    "represented; single- and two-phase connections are counted (net.load.phases) but spread over three "
+    "phases, which under-estimates the voltage rise on the loaded phase and over-estimates hosting capacity")
 HOURS_PER_YEAR = 8760.0
 
 
@@ -90,9 +100,17 @@ class BuildReport:
     warnings: list[str] = field(default_factory=list)
     nominal_state: dict = field(default_factory=dict)
     options: dict = field(default_factory=dict)
+    quality: QualityReport = field(default_factory=lambda: QualityReport("bdgd_lv_feeder"))
 
     def to_dict(self) -> dict:
-        return asdict(self)
+        out = asdict(self)
+        out["quality"] = self.quality.to_dict()          # JSON-safe (numpy scalars, NaN)
+        return out
+
+
+def _sorted(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows in a total order (all columns), so the network does not depend on the order of the export."""
+    return df.sort_values(list(df.columns), kind="stable", na_position="last").reset_index(drop=True)
 
 
 def _phase_count(code: str) -> int:
@@ -113,6 +131,7 @@ def _curve_load_factors(tables: dict[str, pd.DataFrame], schema: BdgdSchema) -> 
     curves = tables.get(schema.load_curves)
     if curves is None or schema.id not in curves:
         return {}
+    curves = _sorted(curves)            # the mean of a curve must not depend on the row order
     cols = [c for c in schema.curve_values if c in curves]
     if not cols:
         return {}
@@ -175,7 +194,7 @@ def _transformer_impedance(tables, schema, tid: str, kva: float, row: pd.Series,
     r_pct = x_pct = math.nan
     eq = tables.get(schema.transformer_equipment)
     if eq is not None and schema.equipment_link in eq:
-        match = eq[eq[schema.equipment_link] == tid]
+        match = _sorted(eq[eq[schema.equipment_link] == tid])
         if len(match):
             first = match.iloc[0]
             r_pct, x_pct = num(first, schema.r_percent), num(first, schema.x_percent)
@@ -186,6 +205,14 @@ def _transformer_impedance(tables, schema, tid: str, kva: float, row: pd.Series,
     if np.isfinite(r_pct) and np.isfinite(x_pct) and x_pct > 0:
         vkr, vk = r_pct, math.hypot(r_pct, x_pct)
         report.assumptions.append("transformer impedance from the equipment layer (R, XHL in percent)")
+        loss_note = ""
+        if np.isfinite(pfe_w) and np.isfinite(ptot_w) and ptot_w > pfe_w:
+            loss_note = f"; the copper losses (PER_TOT - PER_FER) give {(ptot_w - pfe_w) / (kva * 1000.0) * 100.0:.2f} %"
+        report.quality.add(
+            "TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT", "warning",
+            f"vkr = R = {r_pct:g} and vk = hypot(R, XHL) = {vk:.2f} (percent, unit unverified) come from the "
+            "equipment layer, whose R and XHL looked like catalogue defaults in the one release inspected "
+            f"(same value for several ratings){loss_note}; compare before trusting voltage-drop results", 1)
     else:
         if np.isfinite(pfe_w) and np.isfinite(ptot_w) and ptot_w > pfe_w:
             vkr = (ptot_w - pfe_w) / (kva * 1000.0) * 100.0
@@ -207,6 +234,50 @@ def _transformer_impedance(tables, schema, tid: str, kva: float, row: pd.Series,
     return vk, vkr, pfe_kw
 
 
+def _check_voltage_level(tr_row: pd.Series, schema: BdgdSchema, options: BuildOptions, tid: str,
+                         report: BuildReport) -> VoltageLevel | None:
+    """Nominal system of the feeder; ``lv_kv`` must agree with the transformer's own secondary voltage."""
+    quality = report.quality
+    kv = float(to_number(pd.Series([tr_row.get(schema.secondary_kv, "")])).iloc[0])
+    phase_code = str(tr_row.get(schema.transformer_phases, "")).upper()
+    secondary_phases = len({ch for ch in phase_code if ch in "ABC"})
+    if not np.isfinite(kv) or kv <= 0:
+        quality.add("SECONDARY_VOLTAGE_NOT_IN_DATA", "info",
+                    f"{schema.secondary_kv} is absent or blank: the nominal system comes from lv_kv "
+                    f"({options.lv_kv:g} kV) alone")
+    elif secondary_phases == 3:
+        if abs(kv - options.lv_kv) > 1e-6:
+            raise BdgdBuildError(
+                f"Transformer {tid}: {schema.secondary_kv} is {kv:g} kV (line-line, three-phase secondary) but "
+                f"lv_kv is {options.lv_kv:g}; pass lv_kv={kv:g} (or --lv-kv {kv:g}).")
+    else:
+        quality.add("SECONDARY_VOLTAGE_NOT_CHECKED", "warning",
+                    f"{schema.secondary_kv} of a transformer whose secondary phase code is "
+                    f"{phase_code or 'missing'} is not read as a line-line voltage and was not compared with lv_kv", 1)
+    level = level_for_line_line_kv(options.lv_kv)
+    if level is None:
+        quality.add("VOLTAGE_LEVEL_UNSUPPORTED", "warning",
+                    f"lv_kv {options.lv_kv:g} is neither 0.38 (380/220 V) nor 0.22 (220/127 V): no PRODIST Module 8 "
+                    "band table is selected for this feeder; choose the criterion by hand", 1)
+        quality.stats["voltage_level"] = None
+        return None
+    quality.add("VOLTAGE_LEVEL", "info",
+                f"{level.name} V system ({level.annex_table}); default base line-line "
+                f"{level.line_line_kv * 1000:g} V -> {level.criterion_line_line} (exact: vm_pu = V_LL / vn_kv); "
+                f"phase-neutral {level.phase_neutral_kv * 1000:g} V -> {level.criterion_phase_neutral} is "
+                f"approximate on the bus pu scale (V_LL / sqrt(3) is "
+                f"{level.phase_neutral_pu_error_percent:.3f} % off the nominal phase-neutral voltage)")
+    quality.stats.update({
+        "voltage_level": level.name, "nominal_line_line_v": level.line_line_kv * 1000.0,
+        "nominal_phase_neutral_v": level.phase_neutral_kv * 1000.0, "annex_table": level.annex_table,
+        "criterion_phase_neutral": level.criterion_phase_neutral, "criterion_line_line": level.criterion_line_line,
+        "default_base": "line_line",
+        "phase_neutral_pu_error_percent": level.phase_neutral_pu_error_percent,
+        "secondary_kv_in_data": kv if np.isfinite(kv) else None,
+    })
+    return level
+
+
 def build_lv_network(
     tables: dict[str, pd.DataFrame],
     transformer_id: str,
@@ -219,7 +290,7 @@ def build_lv_network(
     report = BuildReport(transformer_id=tid if options.keep_ids else hashlib.sha256(tid.encode()).hexdigest()[:12],
                          options={**asdict(options), "schema": "default" if schema == BdgdSchema() else "custom"})
     tr_all = tables[schema.transformers]
-    tr = tr_all[tr_all[schema.id] == tid]
+    tr = _sorted(tr_all[tr_all[schema.id] == tid])
     if tr.empty:
         raise BdgdBuildError(f"Transformer {tid!r} not found in layer {schema.transformers}.")
     if len(tr) > 1:
@@ -228,6 +299,7 @@ def build_lv_network(
     kva = float(to_number(pd.Series([tr_row[schema.rated_kva]])).iloc[0])
     if not np.isfinite(kva) or kva <= 0:
         raise BdgdBuildError(f"Transformer {tid}: invalid rated power {tr_row[schema.rated_kva]!r}.")
+    level = _check_voltage_level(tr_row, schema, options, tid, report)
 
     # --- branches -----------------------------------------------------------
     parts = [tables[schema.lv_segments].assign(_kind="segment")]
@@ -238,16 +310,46 @@ def build_lv_network(
             parts.append(drops.assign(_kind="service_drop"))
         else:
             report.warnings.append("service-drop layer ignored: expected columns missing")
+    quality = report.quality
+    if options.include_service_drops and drops is None:
+        quality.add("SERVICE_DROP_LAYER_MISSING", "error",
+                    f"layer {schema.service_drops} not found: consumers reach the network only through it, so "
+                    "most of them will be unmatched", 1)
     branches = pd.concat(parts, ignore_index=True, sort=False)
-    branches = branches[branches[schema.transformer_link] == tid].copy()
+    branches = _sorted(branches[branches[schema.transformer_link] == tid])
     if branches.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV segment references it ({schema.transformer_link}).")
+    geometry_checked = GEOMETRY_MISSING in tables[schema.lv_segments]
+    if geometry_checked:
+        no_geometry = int(branches.loc[branches["_kind"] == "segment", GEOMETRY_MISSING].eq("1").sum())
+        no_geometry += int(tr_row.get(GEOMETRY_MISSING, "0") == "1")
+        if no_geometry:
+            quality.add("MISSING_GEOMETRY", "warning",
+                        "segment(s) or the transformer point with a null or empty geometry; the electrical model "
+                        "does not use geometry, but map-based checks and lengths cannot be cross-checked", no_geometry)
+    else:
+        quality.add("GEOMETRY_NOT_CHECKED", "info",
+                    "the source carries no geometry (CSV/Parquet export or plain table): missing geometry "
+                    "cannot be reported; read the .gdb/.gpkg to check it")
+    no_node = (branches[schema.node_from] == "") | (branches[schema.node_to] == "")
+    if no_node.any():
+        quality.add("NULL_NODE", "warning",
+                    "branch(es) with a null node (PAC_1 or PAC_2) were dropped; a null is not a shared node",
+                    int(no_node.sum()))
+    branches = branches[~no_node].copy()
     branches["_len_km"] = to_number(branches[schema.length_m]) / 1000.0
     self_loops = branches[schema.node_from] == branches[schema.node_to]
     branches = branches[~self_loops]
     short = ~(branches["_len_km"] > 0)
     branches.loc[short, "_len_km"] = 1e-4
-    cond = tables[schema.conductors].drop_duplicates(schema.id).set_index(schema.id)
+    if self_loops.any():
+        quality.add("SELF_LOOP", "warning", "branch(es) with the same node at both ends were dropped",
+                    int(self_loops.sum()))
+    if short.any():
+        quality.add("ZERO_LENGTH_SEGMENT", "warning",
+                    "branch(es) with a zero, blank or invalid length were given 0.1 m so the impedance is not "
+                    "exactly zero (their real length is unknown)", int(short.sum()))
+    cond = _sorted(tables[schema.conductors]).drop_duplicates(schema.id).set_index(schema.id)
     r = branches[schema.conductor_type].map(to_number(cond[schema.r_ohm_per_km]))
     x = branches[schema.conductor_type].map(to_number(cond[schema.x_ohm_per_km]))
     amp = branches[schema.conductor_type].map(to_number(cond[schema.rated_current_a]))
@@ -259,6 +361,9 @@ def build_lv_network(
                 f"{int(bad.sum())} branch(es) have no usable conductor data (codes {codes}); "
                 "fix the catalogue or pass default_conductor=(r, x, amps).")
         r, x, amp = (s.where(~bad, v) for s, v in zip((r, x, amp), options.default_conductor))
+        quality.add("UNKNOWN_CONDUCTOR", "warning",
+                    "branch(es) whose conductor code is not usable in the catalogue use default_conductor "
+                    f"{options.default_conductor}", int(bad.sum()))
         report.assumptions.append(f"{int(bad.sum())} branch(es) use the default conductor {options.default_conductor}")
 
     # --- connectivity: keep only what is reachable from the transformer ------
@@ -267,6 +372,10 @@ def build_lv_network(
     all_nodes = set(branches[schema.node_from].astype(str)) | set(branches[schema.node_to].astype(str))
     island_nodes = all_nodes - reached
     keep = branches[schema.node_from].astype(str).isin(reached).to_numpy()
+    if (~keep).any():
+        quality.add("ISLAND_NODES", "warning",
+                    f"{len(island_nodes)} node(s) on {int((~keep).sum())} branch(es) are not connected to the "
+                    "transformer secondary and were left out", len(island_nodes))
     branches, r, x, amp = branches[keep], r[keep], x[keep], amp[keep]
     if branches.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV segment is connected to its secondary node {lv_node!r}.")
@@ -294,11 +403,18 @@ def build_lv_network(
 
     # --- loads --------------------------------------------------------------
     con_all = tables[schema.lv_consumers]
-    con = con_all[con_all[schema.transformer_link] == tid].copy()
+    con = _sorted(con_all[con_all[schema.transformer_link] == tid])
     con["_kwh"] = _annual_kwh(con, schema)
     con = con[con["_kwh"] > 0]
     if con.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV consumer with energy.")
+    if level is not None and schema.consumer_voltage_code in con:
+        off = ~con[schema.consumer_voltage_code].isin(level.consumer_codes)
+        if off.any():
+            quality.add("CONSUMER_VOLTAGE_CODE_MISMATCH", "warning",
+                        f"consumer(s) whose {schema.consumer_voltage_code} is not one of {level.consumer_codes} "
+                        f"(phase-neutral, line-line) expected in a {level.name} V system; this convention is "
+                        f"{level.consumer_codes_status}", int(off.sum()))
     curve_lf = _curve_load_factors(tables, schema)
     codes = con[schema.load_curve_type] if schema.load_curve_type in con else pd.Series("", index=con.index)
     lf = codes.map(curve_lf)
@@ -319,6 +435,11 @@ def build_lv_network(
             f"connected to the transformer ({int((~attached).sum())} consumer(s), "
             f"{int(on_island.sum())} of them on disconnected segments). Include the service-drop "
             "layer, check the topology, or raise max_dropped_load_share.")
+    if (~attached).any():
+        quality.add("UNMATCHED_CONSUMER", "warning",
+                    f"consumer(s) whose node is not in the LV network of the transformer ({dropped_share:.1%} of "
+                    f"the peak load; {int(on_island.sum())} of them on disconnected segments) were left out",
+                    int((~attached).sum()))
     con = con[attached]
     tan_phi = math.tan(math.acos(options.power_factor))
     phases = (con[schema.phases].map(_phase_count) if schema.phases in con
@@ -332,7 +453,7 @@ def build_lv_network(
     n_gen = 0
     gen_all = tables.get(schema.lv_generators)
     if gen_all is not None and {schema.transformer_link, schema.node, schema.installed_kw} <= set(gen_all.columns):
-        gen = gen_all[gen_all[schema.transformer_link] == tid]
+        gen = _sorted(gen_all[gen_all[schema.transformer_link] == tid])
         kw = to_number(gen[schema.installed_kw])
         ok = gen[schema.node].map(lambda n: str(n) in bus_of) & (kw > 0)
         for node, p_kw in zip(gen.loc[ok, schema.node], kw[ok]):
@@ -349,7 +470,7 @@ def build_lv_network(
     loops = len(net.line) - (int(lv.sum()) - 1)
     counts = np.bincount(net.load["phases"].to_numpy(dtype=int), minlength=4)
     report.counts = {
-        "lv_buses": int(lv.sum()), "lines": int(len(net.line)), "loads": int(len(net.load)),
+        "lv_buses": int(lv.sum()), "lines": len(net.line), "loads": int(len(net.load)),
         "existing_generators": n_gen, "existing_pv_mw": float(net.sgen["p_mw"].sum()) if len(net.sgen) else 0.0,
         "peak_load_mw": float(net.load["p_mw"].sum()), "transformer_kva": kva,
         "lv_length_km": float(net.line["length_km"].sum()),
@@ -368,6 +489,16 @@ def build_lv_network(
         "balanced (positive-sequence) model; the number of phases per load is kept in net.load.phases",
         "line capacitance neglected",
     ]
+    quality.add("PHASE_SHARE", "info",
+                f"loads by number of phases: 1 -> {int(counts[1])}, 2 -> {int(counts[2])}, 3 -> {int(counts[3])}",
+                int(counts[1] + counts[2]))
+    quality.add("BALANCED_EQUIVALENT", "warning", BALANCED_LIMITATION, len(net.load))
+    quality.stats.update({
+        "transformer_kva": kva, "consumers_with_energy": len(attached),
+        "consumers_unmatched": int((~attached).sum()), "branches_in_network": len(net.line),
+        "geometry_checked": geometry_checked,
+        "phase_loads": {"1": int(counts[1]), "2": int(counts[2]), "3": int(counts[3])},
+    })
     if island_nodes:
         report.warnings.append(f"{len(island_nodes)} node(s) not connected to the transformer were left out")
     if counts[1] + counts[2]:

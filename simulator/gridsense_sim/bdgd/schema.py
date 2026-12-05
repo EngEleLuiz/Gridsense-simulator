@@ -8,11 +8,14 @@ confirm them without a release at hand:
   ``PAC_1``, ``PAC_2``, ``PAC``, ``CTMT``, ``POT_NOM``, ``PER_FER``,
   ``PER_TOT`` and the layer names ``SSDBT``, ``UNTRMT``, ``SEGCON``,
   ``CRVCRG``;
-* **to verify against the data dictionary of your release**: every other
-  default below (``TIP_CND``, ``COMP``, ``FAS_CON``, ``UNI_TR_MT``,
-  ``ENE_01``..``ENE_12``, ``TIP_CC``, ``POT_INST``, ``R1``, ``X1``, ``CNOM``,
-  ``R``, ``XHL``, ``TIP_DIA``, ``POT_01``..``POT_96`` and the layer names
-  ``UCBT_tab``, ``UGBT_tab``, ``RAMLIG``, ``EQTRMT``).
+* every other default below (``TIP_CND``, ``COMP``, ``FAS_CON``,
+  ``UNI_TR_MT``, ``ENE_01``..``ENE_12``, ``TIP_CC``, ``POT_INST``, ``R1``,
+  ``X1``, ``CNOM``, ``R``, ``XHL``, ``TIP_DIA``, ``POT_01``..``POT_96``,
+  ``TEN_LIN_SE``, ``FAS_CON_S``, ``TEN_FORN`` and the layer names
+  ``UCBT_tab``, ``UGBT_tab``, ``RAMLIG``, ``EQTRMT``) exists, with these
+  types, in one published V11 release; **their definitions and units are
+  unverified** (the data dictionary was not read) and must be checked
+  against your release.
 
 Releases differ (older ones call the transformer layer ``UNTRD`` and the
 link column ``UNI_TR_D``), so every name can be overridden with a JSON file
@@ -67,10 +70,13 @@ class BdgdSchema:
     equipment_link: str = "UNI_TR_MT"       # column of EQTRMT pointing to UNTRMT.COD_ID
     r_percent: str = "R"
     x_percent: str = "XHL"
+    secondary_kv: str = "TEN_LIN_SE"           # kV; read as line-line only for a three-phase secondary
+    transformer_phases: str = "FAS_CON_S"      # phase code of the secondary
     # --- consumers / generators ---
     monthly_energy_kwh: list[str] = field(default_factory=_energy_columns)
     load_curve_type: str = "TIP_CC"
     installed_kw: str = "POT_INST"
+    consumer_voltage_code: str = "TEN_FORN"    # domain code, not kV; 10 and 15 seen in one V11 file, 6 (127 V) unverified
     # --- typical load curves ---
     curve_day_type: str = "TIP_DIA"
     curve_values: list[str] = field(default_factory=_curve_columns)

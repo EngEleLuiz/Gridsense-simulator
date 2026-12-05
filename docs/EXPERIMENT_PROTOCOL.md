@@ -115,9 +115,9 @@ make protocol-v4          # python scripts/run_protocol.py --protocol protocol/p
 ## Before the long runs
 
 1. Freeze `docs/HYPOTHESES.md` (date, commit, advisor).
-2. `python scripts/run_protocol.py --protocol protocol/protocol-v2.json --list` names the criteria still marked `to_verify`. Clear them against Annex VIII of REN 956/2021, or run knowingly: every run marker and every result records the flag, and the report lists the affected rows.
+2. `python scripts/run_protocol.py --protocol protocol/protocol-v2.json --list` names the criteria still marked `to_verify`: the PRODIST Module 8 criteria are cleared (read in REN 956/2021, v14 not read), `en50160_weekly` is not (EN 50160 not read). Clear it against the standard, or run knowingly: every run marker and every result records the flag, and the report lists the affected rows.
 3. `make validate-opendss` on the machine that will produce the results.
-4. `make env-lock`, commit, tag; run on the clean tree.
+4. `make env-lock` (writes `environment.lock.txt`), commit, tag; run on the clean tree. After the runs, `make results-summary` rewrites `provenance/` (see "Versioned results summary" below) and the result is committed.
 
 ## Number traceability scope (checklist item A2)
 
@@ -126,6 +126,8 @@ Headline numbers in the documentation that come from `protocol-v2`, `protocol-v3
 ```bash
 python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 data/validation --docs README.md docs/*.md --require-tags
 ```
+
+**Versioned results summary.** `data/` is git-ignored, so the numbers are also summarised in files that are committed: `provenance/results-summary.csv` (one row per protocol, run and method, with the git commit, protocol SHA-256, device, run id and time, the source Parquet file and its SHA-256), `provenance/validation-summary.csv` (the OpenDSS cross-check rows) and `provenance/results-manifest.sha256` (a SHA-256 for every file under `data/protocol-v*/` and `data/validation/`, in `sha256sum` format). `python scripts/build_results_summary.py` writes them, copying every value from the result rows and run markers (nothing is typed or computed by hand), and `python scripts/build_results_summary.py --check` fails when the committed files differ from the local `data/`. The exact package versions of the environment are in `environment.lock.txt` (`scripts/freeze_environment.py`, `make env-lock`).
 
 **Scope decision (owner).** The historical, untagged numbers in the phase notes `docs/CHANGES_*.md` are exempt from A2. They record what each development phase measured at the time, on code and inputs that have since changed, and are not results of a frozen protocol. They are not tagged and must not be cited as results; a number that is cited as a result must live in a document outside `CHANGES_*` and carry a trace tag.
 

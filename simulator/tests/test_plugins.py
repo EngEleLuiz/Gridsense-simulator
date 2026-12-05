@@ -69,7 +69,7 @@ def test_criterion_files(tmp_path) -> None:
     spec = json.loads((ROOT / "protocol" / "criteria" / "prodist_m8_127v.json").read_text(encoding="utf-8"))
     crit = criterion_from_dict(spec)
     assert crit.adequate_lo_pu == pytest.approx(117 / 127) and crit.critical_hi_pu == pytest.approx(135 / 127)
-    assert crit.to_verify
+    assert not crit.to_verify
     try:
         assert load_criterion_file(ROOT / "protocol" / "criteria" / "prodist_m8_127v.json")[0] == crit
         assert load_criterion_file(ROOT / "protocol" / "criteria" / "prodist_m8_127v.json")[0] == crit   # idempotent

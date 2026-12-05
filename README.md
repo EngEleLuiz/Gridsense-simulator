@@ -61,11 +61,16 @@ by a regression test.
 
 | Method | Criterion | Load | λ (PV / nominal load) | Total PV | Binding |
 |---|---|---|---|---|---|
-| Deterministic | EN 50160 envelope | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=params.load_scale}} | 2.289 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=lambda_max}} | 1.572 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=total_pv_mw}} MW | trafo 0 (old published number, reproduced) |
-| Deterministic | EN 50160 envelope | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=params.load_scale}} | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=total_pv_mw}} MW | trafo 0 |
 | Deterministic | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=params.load_scale}} | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=total_pv_mw}} MW | overvoltage, bus 16 |
 | Deterministic | PRODIST M8 BT | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=params.load_scale}} | n/a | n/a | `baseline_infeasible` (bus 35 at 0.912 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=error}} pu with no PV) |
 | Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (95 % CI 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
+
+**Provisional rows (not headline): EN 50160 envelope.** The EN 50160 envelope (`en50160_envelope`, `to_verify=True`) rests on a secondary vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the 1994 edition of EN 50160, and the standard itself was NOT read, so these rows are provisional: corroborated, not confirmed. The numbers and trace tags are unchanged from the earlier table; they must not be cited as headline results until the criterion is verified against the standard (0.90/1.10 pu edges, +/-10 %).
+
+| Method | Criterion | Load | lambda (PV / nominal load) | Total PV | Binding |
+|---|---|---|---|---|---|
+| Deterministic | EN 50160 envelope | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=params.load_scale}} | 2.289 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=lambda_max}} | 1.572 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=total_pv_mw}} MW | trafo 0 (old published number, reproduced) |
+| Deterministic | EN 50160 envelope | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=params.load_scale}} | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=total_pv_mw}} MW | trafo 0 |
 | QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=params.peak_load_mult}} | 2.108 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=lambda_max}} | 1.448 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=total_pv_mw}} MW | trafo 0 (day 47, 11:40); zero-tolerance criterion |
 
 Rows without a trace tag in an earlier version of this table now trace to
@@ -258,7 +263,7 @@ python scripts/run_hosting_capacity_study.py --network cigre_lv \
 
 | Option | Meaning |
 |---|---|
-| `--framework` | `ansi_c84_range_a` (0.95–1.05) · `prodist_m8_bt` (0.92–1.05, verify the revision in force) · `en50160_envelope` (0.90–1.10; for overvoltage every 10-min mean must stay ≤ +10 %, the weekly 95 % allowance applies to the lower side only). Default: per network (`cigre_lv` → EN 50160 envelope). |
+| `--framework` | `ansi_c84_range_a` (0.95-1.05) / `prodist_m8_bt` (0.92-1.05, Annex 8.A of REN 956/2021; the lower edge 0.92 rounds 202/220 = 0.9182) / `en50160_envelope` (0.90-1.10; for overvoltage every 10-min mean must stay <= +10 %, the weekly 95 % allowance applies to the lower side only). Default: per network (`cigre_lv` -> EN 50160 envelope). |
 | `--load-scale` | Load multiplier at the critical operating point for deterministic/stochastic (default 0.25, an assumption until Phase 8). `1.0` reproduces the old nominal-load numbers. |
 | `--mc-n-scenarios`, `--mc-alpha` | Stochastic HC = F⁻¹(α) of λ\*. A finite 95 % CI for p10 needs **n ≥ 36**; use ≥ 60. |
 | `--mc-adoption-min/max`, `--mc-size-dispersion` | Adoption model (assumptions — run a sensitivity analysis before citing). |
@@ -304,6 +309,45 @@ curl http://localhost:8000/api/v1/kpis/daily
 curl "http://localhost:8000/api/v1/hosting-capacity/compare?network=cigre_lv&framework=prodist_m8_bt"
 curl "http://localhost:8000/api/v1/hosting-capacity/compare?comparable_only=false"   # audit failed/legacy rows
 ```
+
+## Reproducibility
+
+- `environment.lock.txt` pins the exact versions of the packages used for the committed results
+  (Python 3.14.10). Install with `python -m pip install -r environment.lock.txt` and then
+  `python -m pip install -e simulator --no-deps`; `make env-lock` rewrites it. PyTorch is NOT pinned:
+  it was not installed in that environment (every committed result row records `torch=None` and
+  `device=cpu`), so protocol runs with `"backend": "torch"` are not covered by the lock. Install torch
+  as in `docs/SETUP.md`; `make env-lock` pins it when it is installed.
+- `provenance/results-summary.csv`, `provenance/validation-summary.csv` and
+  `provenance/results-manifest.sha256` summarise the git-ignored `data/` results: every row carries the
+  git commit, protocol SHA-256 and device, and the manifest holds a SHA-256 for every result file.
+  `python scripts/build_results_summary.py --check` verifies them against a local `data/`.
+- Numbers in the documentation carry trace tags checked by `scripts/check_traceability.py`
+  (see [`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md)). How to contribute, run the gate and
+  keep protocols frozen: [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+### Reproduce one headline table
+
+The headline table is the deterministic panel on CIGRE LV (group A of `protocol-v2`: runs
+`A-cigre_lv-prodist_m8_bt` and `A-cigre_lv-en50160_envelope`, about 13 s each on CPU). From an empty
+temporary directory:
+
+```bash
+git clone https://github.com/EngEleLuiz/Gridsense-simulator gridsense-repro && cd gridsense-repro
+python -m venv .venv && source .venv/bin/activate         # Windows: .venv\Scripts\activate
+python -m pip install -r environment.lock.txt             # the lock and provenance/ are newer than the results commit
+git checkout f37d749a6a8c1537c4a089bb0e44b7b10029db37     # the commit that produced the protocol-v2 rows
+python -m pip install -e simulator --no-deps
+python scripts/run_protocol.py --protocol protocol/protocol-v2.json --only "A-cigre_lv-*"
+git checkout -                                            # back to the branch with provenance/ (data/ is git-ignored and stays)
+```
+
+`scripts/run_protocol.py` and its `--only` flag (a glob over group or run names) exist as written; the
+results go to `data/protocol-v2` (git-ignored). The two `A-cigre_lv-*` rows must match the same runs in
+`provenance/results-summary.csv`: each `lambda_max` and `total_pv_mw` must equal the committed value
+within |delta lambda| <= 0.01 (one bisection step; for `total_pv_mw` that means the change a lambda step of
+0.01 causes). The owner records the outcome as a dated line in `CHANGELOG.md`. The lock lists the Python and package versions of the original
+machine; torch is not pinned, so the runs with `"backend": "torch"` are outside this reproduction.
 
 ## Tests and CI
 
