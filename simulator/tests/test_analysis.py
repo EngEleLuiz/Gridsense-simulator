@@ -580,16 +580,13 @@ def test_rank_tau_threshold_is_read_from_the_hypotheses_file_or_the_argument(tmp
     with pytest.raises(ValueError, match="more than one"):
         analyze_protocol.read_rank_tau_threshold(twice)
     typo = tmp_path / "typo.md"
-    typo.write_text("rank_tau_threshold: 7
-", encoding="utf-8")                    # 0.7 mistyped
+    typo.write_text("rank_tau_threshold: 7\n", encoding="utf-8")                    # 0.7 mistyped
     with pytest.raises(ValueError, match=r"outside \[-1, 1\]"):
         analyze_protocol.read_rank_tau_threshold(typo)
-    typo.write_text("rank_tau_threshold: -1.5
-", encoding="utf-8")
+    typo.write_text("rank_tau_threshold: -1.5\n", encoding="utf-8")
     with pytest.raises(ValueError, match="outside"):
         analyze_protocol.read_rank_tau_threshold(typo)
-    typo.write_text("rank_tau_threshold: 1
-", encoding="utf-8")                    # the bounds themselves are allowed
+    typo.write_text("rank_tau_threshold: 1\n", encoding="utf-8")                    # the bounds themselves are allowed
     assert analyze_protocol.read_rank_tau_threshold(typo) == 1.0
 
     base_dir, sens_dir, protocol, sens_protocol = study
