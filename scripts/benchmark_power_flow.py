@@ -25,7 +25,12 @@ the CPU number of the same method. The comparison is per power flow; the
 effect on a whole study is measured with ``--end-to-end``.
 
 Results go to ``data/benchmarks/`` (JSON, git-ignored) and to the terminal as
-a Markdown table.
+a Markdown table. A second, flat report ``data/validation/benchmark-<UTC date>.json``
+has one row per network (and per end-to-end backend) with the git commit, the device
+that actually ran, the accuracy (largest voltage difference) and the capacities, so
+documentation can cite them with ``{{trace source=validation ...}}`` tags checked by
+``scripts/check_traceability.py``. The timings are in the rows too but are measured,
+machine-dependent figures, not results (``timing_is_result`` is false).
 """
 
 from __future__ import annotations
@@ -42,10 +47,19 @@ from pathlib import Path
 
 import numpy as np
 import pandapower as pp
-
 from gridsense_sim.accel import UnsupportedNetworkError, build_model
-from gridsense_sim.accel.solver import BatchedSolver, device_info, torch, torch_available
-from gridsense_sim.hosting_capacity import limits_for, proportional_to_load, voltage_scope_buses
+from gridsense_sim.accel.solver import (
+    BatchedSolver,
+    device_info,
+    resolve_device,
+    torch,
+    torch_available,
+)
+from gridsense_sim.hosting_capacity import (
+    limits_for,
+    proportional_to_load,
+    voltage_scope_buses,
+)
 from gridsense_sim.hosting_capacity.allocation import apply_allocation
 from gridsense_sim.networks import NETWORKS, make_network
 from gridsense_sim.provenance import collect_provenance
@@ -94,7 +108,7 @@ def bench_network(key: str, args, devices: list[str]) -> dict:
     net = make_network(key)
     scope = voltage_scope_buses(net, limits_for(key))
     alloc = proportional_to_load(net)
-    row: dict = {"network": key, "buses": int(len(net.bus)), "loads": int(len(net.load))}
+    row: dict = {"network": key, "buses": len(net.bus), "loads": len(net.load)}
     pp_time, pp_vm, (load, pv, lam) = time_pandapower(key, alloc, scope, args.pandapower_points, args.seed)
     row["pandapower_ms_per_pf"] = pp_time * 1e3
     try:
@@ -114,15 +128,19 @@ def bench_network(key: str, args, devices: list[str]) -> dict:
             for batch in args.batch_sizes:
                 per_pf = time_batched(solver, batch, args.repeats, args.seed + 1)
                 row["batched"].append({
-                    "device": device, "dtype": dtype, "batch": batch, "us_per_pf": per_pf * 1e6,
+                    "device": solver.device, "dtype": dtype, "batch": batch, "us_per_pf": per_pf * 1e6,
                     "speedup_vs_pandapower": pp_time / per_pf, "max_abs_dv_pu": dv})
     return row
 
 
 def end_to_end(key: str, args, devices: list[str]) -> dict:
     """One PRODIST week (1008 ten-minute readings, synthetic profile) with both backends."""
-    from gridsense_sim.hosting_capacity.qsts_batched import find_hosting_capacity_duration_batched
-    from gridsense_sim.hosting_capacity.qsts_duration import find_hosting_capacity_duration
+    from gridsense_sim.hosting_capacity.qsts_batched import (
+        find_hosting_capacity_duration_batched,
+    )
+    from gridsense_sim.hosting_capacity.qsts_duration import (
+        find_hosting_capacity_duration,
+    )
     from gridsense_sim.hosting_capacity.timeseries import build_synthetic_series
 
     ts = build_synthetic_series(1008, 144, seed=args.seed, peak_load_mult=1.0)
@@ -134,10 +152,53 @@ def end_to_end(key: str, args, devices: list[str]) -> dict:
     for device in devices:
         t0 = time.perf_counter()
         r = find_hosting_capacity_duration_batched(make_network(key), key, ts, device=device)
-        out["runs"].append({"backend": f"torch/{device}", "seconds": time.perf_counter() - t0,
+        out["runs"].append({"backend": f"torch/{resolve_device(device)}", "seconds": time.perf_counter() - t0,
                             "lambda_max": r.lambda_max, "power_flows": r.power_flows,
                             "abs_diff_lambda": abs(r.lambda_max - ref.lambda_max)})
     return out
+
+
+def flat_rows(report: dict, batch: int) -> list[dict]:
+    """One row per (network, study) for ``source=validation`` trace tags.
+
+    ``criterion`` names the study (``per_power_flow_<device>_<dtype>_batch<N>``, or
+    ``end_to_end_prodist_week_<backend>``). The device is the one that ran, not the one
+    requested. These benchmarks belong to no frozen protocol, so ``protocol_applicable``
+    is false and the checker does not ask for a protocol hash.
+    """
+    common = {"git_commit": report["provenance"]["git_commit"], "protocol_applicable": False,
+              "protocol_id": None, "protocol_sha256": None, "timing_is_result": False}
+    rows: list[dict] = []
+    for r in report["per_power_flow"]:
+        if "unsupported" in r:
+            continue
+        for b in r["batched"]:
+            if b["batch"] != batch:
+                continue
+            crit = f"per_power_flow_{b['device']}_{b['dtype']}_batch{batch}"
+            rows.append({**common, "network": r["network"], "criterion": crit,
+                         "device": b["device"], "dtype": b["dtype"], "batch": batch, "buses": r["buses"],
+                         "max_abs_dv_pu": b["max_abs_dv_pu"], "pandapower_ms_per_pf": r["pandapower_ms_per_pf"],
+                         "batched_us_per_pf": b["us_per_pf"], "speedup_vs_pandapower": b["speedup_vs_pandapower"]})
+    for e in report["end_to_end"]:
+        for r in e["runs"]:
+            backend, _, dev = r["backend"].partition("/")
+            rows.append({**common, "network": e["network"], "criterion": f"end_to_end_prodist_week_{backend}",
+                         "device": dev or "cpu", "readings": e["readings"], "lambda_max": r["lambda_max"],
+                         "power_flows": r["power_flows"], "seconds": r["seconds"],
+                         **({"abs_diff_lambda": r["abs_diff_lambda"]} if "abs_diff_lambda" in r else {})})
+    return rows
+
+
+def write_validation_report(report: dict, batch: int, directory: Path) -> Path:
+    """``<directory>/benchmark-<UTC date>.json`` (flat rows, see :func:`flat_rows`)."""
+    directory.mkdir(parents=True, exist_ok=True)
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    path = directory / f"benchmark-{day}.json"
+    flat = {"created_utc": report["created_utc"], "settings": report["settings"],
+            "provenance": report["provenance"], "rows": flat_rows(report, batch)}
+    path.write_bytes((json.dumps(flat, indent=2) + "\n").encode("utf-8"))      # LF on every platform
+    return path
 
 
 def markdown(rows: list[dict], batch: int) -> str:
@@ -170,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--end-to-end", nargs="*", default=None, metavar="NETWORK",
                    help="Also time one PRODIST week per given network with both backends (slow: minutes).")
     p.add_argument("--output-dir", default="data/benchmarks")
+    p.add_argument("--validation-dir", default="data/validation",
+                   help="Where the flat, citable report benchmark-<UTC date>.json is written.")
     args = p.parse_args(argv)
     if not torch_available():
         p.error('PyTorch is not installed: pip install -e "simulator[gpu]"')
@@ -182,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
         "numba": importlib.util.find_spec("numba") is not None,
         "devices": {d: device_info(d) for d in devices},
         "provenance": collect_provenance().to_dict(),
-        "settings": {k: v for k, v in vars(args).items() if k != "output_dir"},
+        "settings": {k: v for k, v in vars(args).items() if k not in ("output_dir", "validation_dir")},
         "per_power_flow": [], "end_to_end": [],
     }
     for key in args.networks:
@@ -196,6 +259,7 @@ def main(argv: list[str] | None = None) -> int:
     path = out / f"power_flow_{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.json"
     path.write_text(json.dumps(report, indent=2), encoding="utf-8")
     table_batch = 1008 if 1008 in args.batch_sizes else max(args.batch_sizes)
+    flat_path = write_validation_report(report, table_batch, Path(args.validation_dir))
     print(f"\nnumba installed: {report['numba']}; devices: {report['devices']}\n")
     print(f"Per power flow, batch = {table_batch}\n")
     print(markdown(report["per_power_flow"], table_batch))
@@ -205,7 +269,7 @@ def main(argv: list[str] | None = None) -> int:
             extra = f", |d lambda| = {r['abs_diff_lambda']:.4f}" if "abs_diff_lambda" in r else ""
             print(f"  {r['backend']:14s} {r['seconds']:8.1f} s  lambda = {r['lambda_max']:.4f}  "
                   f"({r['power_flows']} power flows{extra})")
-    print(f"\nwrote {path}")
+    print(f"\nwrote {path} and {flat_path}")
     return 0
 
 
