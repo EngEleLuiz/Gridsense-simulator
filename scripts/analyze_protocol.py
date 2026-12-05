@@ -552,7 +552,11 @@ def read_rank_tau_threshold(path: Path) -> float | None:
     found = {float(m) for m in _TAU_RULE.findall(path.read_text(encoding="utf-8"))}
     if len(found) > 1:
         raise ValueError(f"{path} states more than one rank_tau_threshold ({sorted(found)}); keep one.")
-    return found.pop() if found else None
+    value = found.pop() if found else None
+    if value is not None and not -1.0 <= value <= 1.0:
+        raise ValueError(f"{path} states rank_tau_threshold {value:g}, outside [-1, 1] (Kendall tau-b range); "
+                         "fix the line.")
+    return value
 
 
 def _level_key(r: dict) -> tuple[str, str, str, str]:
