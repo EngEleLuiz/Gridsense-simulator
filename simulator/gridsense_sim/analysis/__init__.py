@@ -14,10 +14,14 @@ Nothing here runs a power flow.
 
 from .results import ResultRecord, load_results
 from .stats import (
+    BOOTSTRAP_METHOD,
     Effect,
     PairedSummary,
     WeeklySummary,
     block_bootstrap_quantile,
+    bootstrap_quantile_ci,
+    convergence_curve,
+    default_sizes,
     paired_summary,
     relative_effect,
     resolution_bias,
@@ -25,6 +29,7 @@ from .stats import (
 )
 
 __all__ = [
-    "Effect", "PairedSummary", "ResultRecord", "WeeklySummary", "block_bootstrap_quantile",
-    "load_results", "paired_summary", "relative_effect", "resolution_bias", "weekly_summary",
+    "BOOTSTRAP_METHOD", "Effect", "PairedSummary", "ResultRecord", "WeeklySummary", "block_bootstrap_quantile",
+    "bootstrap_quantile_ci", "convergence_curve", "default_sizes", "load_results", "paired_summary",
+    "relative_effect", "resolution_bias", "weekly_summary",
 ]

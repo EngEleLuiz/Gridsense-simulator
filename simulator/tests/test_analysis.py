@@ -14,7 +14,11 @@ sys.path.insert(0, str(ROOT / "scripts"))
 
 import analyze_protocol  # noqa: E402
 from gridsense_sim.analysis import (  # noqa: E402
+    BOOTSTRAP_METHOD,
     block_bootstrap_quantile,
+    bootstrap_quantile_ci,
+    convergence_curve,
+    default_sizes,
     load_results,
     paired_summary,
     relative_effect,
@@ -282,3 +286,160 @@ def test_cli_rejects_missing_inputs(tmp_path) -> None:
     (tmp_path / "d").mkdir()
     with pytest.raises(SystemExit):
         analyze_protocol.main([str(tmp_path / "d"), "--protocol", str(tmp_path / "missing.json")])
+
+
+# ------------------------------------------------------------------ statistical reporting (A6)
+def test_bootstrap_interval_covers_the_true_quantile_at_about_the_stated_level() -> None:
+    rng = np.random.default_rng(2024)
+    true_median, true_p10 = 0.0, -1.2815515655446004                                # N(0, 1)
+    hit_median = hit_p10 = 0
+    reps = 200
+    for i in range(reps):
+        x = rng.normal(size=100)
+        m = bootstrap_quantile_ci(x, 0.5, n_boot=300, seed=i)
+        p = bootstrap_quantile_ci(x, 0.1, n_boot=300, seed=i)
+        hit_median += m["low"] <= true_median <= m["high"]
+        hit_p10 += p["low"] <= true_p10 <= p["high"]
+    assert 0.88 <= hit_median / reps <= 0.995                                        # nominal 0.95
+    assert 0.82 <= hit_p10 / reps <= 0.995                                           # tail quantile: a little low
+
+
+def test_bootstrap_interval_is_reproducible_and_states_how_it_was_made() -> None:
+    x = np.random.default_rng(1).normal(size=50)
+    a, b = bootstrap_quantile_ci(x, 0.1, n_boot=500, seed=9), bootstrap_quantile_ci(x, 0.1, n_boot=500, seed=9)
+    assert a == b and a != bootstrap_quantile_ci(x, 0.1, n_boot=500, seed=10)
+    assert a["n"] == 50 and a["n_boot"] == 500 and a["seed"] == 9 and a["method"] == BOOTSTRAP_METHOD
+    assert a["low"] <= a["point"] <= a["high"] and a["width"] == pytest.approx(a["high"] - a["low"])
+    with_inf = np.append(x, [np.inf] * 20)                                           # censored scenarios stay +inf
+    assert np.isfinite(bootstrap_quantile_ci(with_inf, 0.1, n_boot=200)["low"])
+    with pytest.raises(ValueError, match="at least 8"):
+        bootstrap_quantile_ci(x[:7], 0.1)
+    with pytest.raises(ValueError, match="NaN"):
+        bootstrap_quantile_ci(np.append(x, np.nan), 0.1)
+    with pytest.raises(ValueError):
+        bootstrap_quantile_ci(x, 1.0)
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 3, 4, 5])
+def test_convergence_width_shrinks_as_scenarios_are_added(seed) -> None:
+    x = np.random.default_rng(100 + seed).normal(size=400)
+    # a factor-4 grid: the width falls like 1 / sqrt(n) in expectation, and adjacent small sizes can tie by chance
+    sizes = [20, 80, 400]
+    curve = convergence_curve(x, 0.1, sizes=sizes, n_boot=300, seed=seed, n_repeats=20)
+    assert [c["n"] for c in curve] == sizes
+    widths = [c["width"] for c in curve]
+    assert all(a > b for a, b in zip(widths, widths[1:]))                            # monotone
+    assert widths[0] / widths[-1] > 2.0                                              # about sqrt(20), not a ripple
+    assert curve[-1]["n_repeats"] == 1 and curve[0]["n_repeats"] == 20 and curve[0]["n_total"] == 400
+    assert curve == convergence_curve(x, 0.1, sizes=sizes, n_boot=300, seed=seed, n_repeats=20)
+    assert default_sizes(400) == [8, 10, 15, 20, 30, 40, 60, 80, 100, 150, 200, 300, 400]
+    with pytest.raises(ValueError, match="sizes"):
+        convergence_curve(x, sizes=[20, 500])
+
+
+def test_floor_flags_at_the_boundaries() -> None:
+    f = analyze_protocol.floor_flags
+    assert f(29, False) == ["SMALL_N", "BELOW_100"] and f(30, False) == ["BELOW_100"]
+    assert f(99, False) == ["BELOW_100"] and f(100, False) == []
+    assert f(499, False) == [] and f(499, True) == ["HEADLINE_BELOW_500"] and f(500, True) == []
+    assert f(40, True) == ["BELOW_100", "HEADLINE_BELOW_500"] and f(None, True) == ["N_UNKNOWN"]
+
+
+def test_headline_runs_follow_the_readme_table_and_skip_provisional_rows() -> None:
+    text = ("intro\n**Current numbers** (x):\n| a | 1 {{trace protocol=protocol-v2 run=A-x method=deterministic "
+            "field=lambda_max}} |\n| b | 2 {{trace protocol=protocol-v4 run=L-x method=stochastic field=lambda_max}} |\n\n"
+            "**Provisional rows (not headline): EN.**\n| c | 3 {{trace protocol=protocol-v4 run=K-x method=det "
+            "field=lambda_max}} |\n")
+    assert analyze_protocol.headline_runs(text) == {("protocol-v2", "A-x"), ("protocol-v4", "L-x")}
+    assert analyze_protocol.headline_runs("no table here") == set()
+
+
+def test_check_n_failures_list_every_group_that_cannot_support_a_conclusion() -> None:
+    units = [
+        {"group": "L", "run": "L1", "headline": True, "kind": "scenarios", "n": 40, "n_unit": "scenarios"},
+        {"group": "S", "run": "S1", "headline": False, "kind": "scenarios", "n": 12, "n_unit": "scenarios"},
+        {"group": "OK", "run": "O1", "headline": False, "kind": "scenarios", "n": 100, "n_unit": "scenarios"},
+        {"group": "D", "run": "D1", "headline": True, "kind": "deterministic", "n": 1, "n_unit": "solve"},
+    ]
+    for u in units:
+        u["flags"] = [] if u["kind"] == "deterministic" else analyze_protocol.floor_flags(u["n"], u["headline"])
+    groups = analyze_protocol.group_floors(units)
+    fails = analyze_protocol.check_n_failures(groups, [])
+    assert [x.split(":")[0] for x in fails] == ["FAIL L", "FAIL S"]                  # OK and the deterministic one pass
+    assert "headline group, n = 40" in fails[0] and "< 500" in fails[0]
+    by = {g["group"]: g for g in groups}
+    assert by["S"]["caveat"].startswith("CAVEAT n = 12 scenarios (< 30)") and by["L"]["caveat"] is None
+    assert by["D"]["flags"] == [] and "exempt" in by["D"]["note"]
+    # the guard itself: a group below 30 whose caveat was dropped is a failure even if nothing else is
+    by["S"]["caveat"] = None
+    assert any("without a caveat string" in x for x in analyze_protocol.check_n_failures([by["S"]], []))
+    assert analyze_protocol.check_n_failures([], [{"id": "H9", "n": 5, "n_unit": "networks", "caveat": None}])
+
+
+def _stochastic_dir(tmp_path: Path, n: int, name: str) -> tuple[Path, Path, Path]:
+    rng = np.random.default_rng(5)
+    lambdas = [float(v) for v in np.round(rng.uniform(0.3, 1.2, size=n), 4)]
+    directory = tmp_path / name
+    _write(directory, [_row("p/L-x", "stochastic", "netX",
+                            {"lambda_max": 0.45, "alpha": 0.1, "n_scenarios": n, "scenario_lambdas": lambdas,
+                             "hc_lambda_ci_low": 0.3, "hc_lambda_ci_high": 0.6, "params": {"seed": 42},
+                             "conditions": {"framework": "prodist_m8_bt"}})])
+    protocol = tmp_path / f"{name}.json"
+    protocol.write_text(json.dumps({"id": "p", "runs": [{"group": "L_stoch", "name": "L-x"}]}), encoding="utf-8")
+    readme = tmp_path / f"{name}.md"
+    readme.write_text("**Current numbers**\n| 0.45 {{trace protocol=p run=L-x method=stochastic field=lambda_max}} |\n",
+                      encoding="utf-8")
+    return directory, protocol, readme
+
+
+def test_check_n_cli_boundaries_and_report_content(tmp_path, capsys) -> None:
+    for n, expected in ((500, 0), (499, 1)):
+        directory, protocol, readme = _stochastic_dir(tmp_path, n, f"s{n}")
+        out = tmp_path / f"out{n}"
+        args = [str(directory), "--protocol", str(protocol), "--readme", str(readme),
+                "--out", str(out), "--n-boot", "200"]
+        assert analyze_protocol.main(args) == 0                                      # without the flag, never fails
+        capsys.readouterr()
+        assert analyze_protocol.main([*args, "--check-n"]) == expected
+        text = capsys.readouterr().out
+        if expected == 0:
+            assert "check-n: OK" in text
+        else:
+            assert "FAIL L_stoch" in text and "headline group, n = 499" in text and "n = 499 scenarios < 100" not in text
+        sr = json.loads((out / "analysis.json").read_text(encoding="utf-8"))["statistical_reporting"]
+        (unit,) = sr["units"]
+        assert unit["n"] == n and unit["run_seed"] == 42 and unit["headline"] is True
+        boot = unit["bootstrap"]                                                     # row states method, resamples, seed
+        assert boot["method"] == BOOTSTRAP_METHOD and boot["n_boot"] == 200 and boot["seed"] == 0
+        assert unit["stored_interval"]["method"].startswith("distribution-free")
+        assert (out / "convergence.csv").read_text(encoding="utf-8").splitlines()[0].startswith("run,method,")
+        assert sr["convergence"][-1]["n"] == n and sr["convergence"][-1]["n_total"] == n
+        md = (out / "tables.md").read_text(encoding="utf-8")
+        assert "Statistical reporting" in md and "200 resamples, seed 0" in md and "Convergence" in md
+
+
+def test_small_groups_carry_the_caveat_and_fail_the_check(study, tmp_path, capsys) -> None:
+    base_dir, sens_dir, protocol, sens_protocol = study
+    a, _ = analyze_protocol.analyze(base_dir, protocol, 0.01, 0, sens_dir, sens_protocol, n_boot=200)
+    sr = a["statistical_reporting"]
+    units = {(u["run"], u["statistic"]): u for u in sr["units"]}
+    sto = units[("D-netA-tau0", "p10 of scenario capacities")]
+    assert sto["n"] == 60 and sto["flags"] == ["BELOW_100"] and sto["bootstrap"] is None
+    assert "not stored" in sto["bootstrap_unavailable"] and sto["stored_interval"] is not None
+    wk = units[("D-netA-drp-drc", "p10 of weekly capacities")]
+    assert wk["n"] == 10 and wk["n_unit"] == "weeks" and wk["bootstrap"]["n_boot"] == 2000   # the weekly table's own
+    assert wk["flags"] == ["SMALL_N", "BELOW_100"] and wk["caveat"].startswith("CAVEAT n = 10 weeks")
+    assert units[("D-netB-drp-drc", "p10 of weekly capacities")]["bootstrap"] is None      # 4 weeks
+    assert units[("A-netA-prodist_m8_bt", "capacity")]["kind"] == "deterministic"
+    h = {x["id"]: x for x in sr["hypotheses"]}
+    assert h["H1"]["n"] == 2 and h["H1"]["caveat"].startswith("CAVEAT n = 2 networks")
+    groups = {g["group"]: g for g in sr["groups"]}
+    assert groups["A_deterministic_panel"]["flags"] == [] and groups["D_simbench_annual"]["n"] == 4
+    assert all(g["caveat"] for g in sr["groups"] if "SMALL_N" in g["flags"])
+    assert sr["check_n_failures"] and all(x.startswith("FAIL ") for x in sr["check_n_failures"])
+    assert "CAVEAT n = 2 networks" in analyze_protocol.render_markdown(a)             # next to the hypothesis table
+    pfile = tmp_path / "p.json"
+    pfile.write_text(json.dumps(protocol), encoding="utf-8")
+    code = analyze_protocol.main([str(base_dir), "--protocol", str(pfile), "--out", str(tmp_path / "r"),
+                                  "--check-n"])
+    assert code == 1 and "check-n: FAIL" in capsys.readouterr().out
