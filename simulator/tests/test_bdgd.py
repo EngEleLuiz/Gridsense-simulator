@@ -26,11 +26,28 @@ def src(tmp_path) -> Path:
     return fx.write(tmp_path / "bdgd")
 
 
+@pytest.fixture()
+def gdb(tmp_path) -> Path:
+    """The same export as an OpenFileGDB with geometry (needs pyogrio, like the .gdb reader itself)."""
+    pytest.importorskip("pyogrio")
+    return fx.write(tmp_path / "geo", fmt="gdb")
+
+
 def test_reader_handles_separators_decimal_commas_and_string_ids(src) -> None:
     t = read_tables(src)
     assert t["UCBT_tab"]["COD_ID"].tolist()[0] == "U1"
     assert to_number(t["SEGCON"]["R1"]).tolist() == [0.60, 1.20]          # "0,60" and "1.20"
     assert to_number(t["UCBT_tab"]["ENE_01"]).iloc[0] == 900.0
+
+
+def test_gdb_fixture_has_spatial_and_plain_layers_and_builds(gdb) -> None:
+    import pyogrio
+
+    kinds = {name: kind for name, kind in pyogrio.list_layers(gdb)}
+    assert kinds["SSDBT"] == "MultiLineString" and kinds["UNTRMT"] == "Point"
+    assert kinds["UCBT_tab"] is None and kinds["RAMLIG"] is None            # plain tables, as in V11
+    net, _ = build_lv_network(read_tables(gdb), "T1", OPT)
+    assert len(net.load) == 5 and len(net.line) == 5
 
 
 def test_reader_reports_missing_layers_and_columns(tmp_path) -> None:
