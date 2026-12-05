@@ -140,12 +140,14 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--results", nargs="+", required=True, type=Path,
                    help="Result directories (Bronze parquet plus _runs/ markers).")
     p.add_argument("--docs", nargs="+", type=Path, default=None,
-                   help="Markdown files to scan (default: README.md and docs/*.md).")
+                   help="Markdown files or directories (scanned recursively for *.md) "
+                        "(default: README.md and docs/*.md).")
     p.add_argument("--protocol-dir", type=Path, default=ROOT / "protocol")
     p.add_argument("--require-tags", action="store_true", help="Fail when no cited number carries a trace tag.")
     args = p.parse_args(argv)
 
     docs = args.docs or [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
+    docs = [f for d in docs for f in (sorted(d.rglob("*.md")) if d.is_dir() else [d])]
     missing = [str(d) for d in docs if not d.is_file()] + [str(r) for r in args.results if not r.is_dir()]
     if missing:
         print(f"Not found: {', '.join(missing)}. Pass existing paths.", file=sys.stderr)

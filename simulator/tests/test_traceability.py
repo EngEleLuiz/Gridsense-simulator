@@ -103,5 +103,23 @@ def test_require_tags_fails_without_any_tag(tmp_path) -> None:
     assert _run(out, pdir, doc, "--require-tags") == 1
 
 
+def test_docs_directory_is_expanded_to_its_markdown_files(tmp_path, capsys) -> None:
+    out, pdir = _results(tmp_path)
+    docs = tmp_path / "docs"
+    (docs / "sub").mkdir(parents=True)
+    (docs / "a.md").write_text(f"Capacity is 1.57 {TAG}.", encoding="utf-8")
+    (docs / "sub" / "b.md").write_text(f"Stale 1.60 {TAG}.", encoding="utf-8")
+    (docs / "ignored.txt").write_text(f"Stale 9.99 {TAG}.", encoding="utf-8")
+    assert ct.main(["--results", str(out), "--docs", str(docs), "--protocol-dir", str(pdir)]) == 1
+    captured = capsys.readouterr()
+    assert "b.md" in captured.err and "ignored.txt" not in captured.err
+    assert "2 cited number(s), 1 problem(s)." in captured.out
+
+
+def test_missing_docs_path_is_a_usage_error(tmp_path) -> None:
+    out, pdir = _results(tmp_path)
+    assert ct.main(["--results", str(out), "--docs", str(tmp_path / "nope"), "--protocol-dir", str(pdir)]) == 2
+
+
 def test_missing_results_directory_is_a_usage_error(tmp_path) -> None:
     assert ct.main(["--results", str(tmp_path / "nope"), "--docs", str(_doc(tmp_path, "x"))]) == 2
