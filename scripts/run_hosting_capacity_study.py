@@ -144,8 +144,8 @@ def _trafo_limit_override(percent: float | None):
             if name.startswith("gridsense_sim.hosting_capacity") and getattr(module, "limits_for", None) is old:
                 module.limits_for = new
 
-    rebind(original, overridden)
     try:
+        rebind(original, overridden)      # inside the try: a partial patch is always restored
         yield
     finally:
         rebind(overridden, original)
@@ -699,7 +699,8 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
     checks = [
         (args.load_scale is None or args.load_scale > 0, "--load-scale must be > 0"),
         (args.tolerance > 0, "--tolerance must be > 0"),
-        (args.max_trafo_loading_percent > 0, "--max-trafo-loading-percent must be > 0"),
+        (math.isfinite(args.max_trafo_loading_percent) and args.max_trafo_loading_percent > 0,
+         "--max-trafo-loading-percent must be a finite number > 0"),
         (args.source_vm_pu is None or 0.9 <= args.source_vm_pu <= 1.1,
          "--source-vm-pu must be in [0.9, 1.1]"),
         (MIN_PV_POWER_FACTOR <= args.pv_power_factor <= 1.0,

@@ -61,7 +61,7 @@ def test_override_reaches_the_stochastic_method_and_is_restored_afterwards() -> 
 
 
 def test_option_validation() -> None:
-    for bad in ("0", "-5"):
+    for bad in ("0", "-5", "inf", "nan"):
         with pytest.raises(SystemExit):
             study.parse_args(["--network", "cigre_lv", "--max-trafo-loading-percent", bad])
     assert study.parse_args(["--network", "cigre_lv", "--max-trafo-loading-percent", "140"]
@@ -76,3 +76,51 @@ def test_protocol_runner_forwards_the_option_and_the_skeleton_runs_parse() -> No
         cmd = run_protocol.command(r, {"id": "protocol-v5", "output_dir": "data/protocol-v5"}, "python")
         assert cmd[cmd.index("--max-trafo-loading-percent") + 1] == str(r["factor"]["value"])
         study.parse_args([*r["args"], "--output-dir", "x", "--run-label", f"protocol-v5/{r['name']}"])
+
+
+QSTS = {"framework": "en50160_envelope", "total_steps": 24, "steps_per_day": 24, "tolerance": 0.1,
+        "profile_seed": 1, "criterion": "zero_tolerance"}
+
+
+def test_override_reaches_the_zero_tolerance_qsts_path() -> None:
+    kw = dict(methods=["qsts"], qsts_kwargs=QSTS)
+    base, relaxed = _row(None, **kw), _row(140.0, **kw)
+    assert base["binding_constraint"].startswith("trafo_loading")      # a tiny day on cigre_lv is trafo-bound
+    assert relaxed["lambda_max"] > base["lambda_max"] * 1.1
+    assert relaxed["params"]["max_trafo_loading_percent"] == 140.0
+
+
+def test_override_reaches_the_three_phase_path() -> None:
+    """The IEEE European LV feeder is voltage-bound at 100 % (its transformer is oversized), so a tight limit shows it."""
+    kw = dict(network_name="ieee_european_lv_offpeak",
+              deterministic_kwargs={"framework": "en50160_envelope", "tolerance": 0.1})
+    base, tight = _row(None, **kw), _row(10.0, **kw)
+    assert base["binding_constraint"].startswith("overvoltage")
+    assert tight["binding_constraint"].startswith("trafo_loading") and tight["lambda_max"] < base["lambda_max"]
+    assert tight["params"]["max_trafo_loading_percent"] == 10.0
+
+
+def test_duration_and_batched_qsts_modules_read_the_overridden_limit() -> None:
+    """Duration QSTS runs take ~30 s even on one week, so the binding is checked instead of a run: both classes
+    call ``limits_for`` from their module namespace, which the override replaces and restores."""
+    import gridsense_sim.hosting_capacity.qsts_duration as duration
+
+    with study._trafo_limit_override(140.0):
+        assert duration.limits_for("cigre_lv", None).max_trafo_loading_percent == 140.0
+        assert duration.limits_for("cigre_lv").framework == limits_for("cigre_lv").framework
+    assert duration.limits_for("cigre_lv", None).max_trafo_loading_percent == 100.0
+
+
+def test_a_failing_patch_is_restored(monkeypatch: pytest.MonkeyPatch) -> None:
+    import gridsense_sim.hosting_capacity.deterministic as det
+
+    class Boom:
+        def __getattr__(self, name):                                    # reading a module attribute fails midway
+            raise RuntimeError("boom")
+
+    original = det.limits_for
+    monkeypatch.setitem(sys.modules, "gridsense_sim.hosting_capacity.zz_boom", Boom())
+    with pytest.raises(RuntimeError, match="boom"):
+        with study._trafo_limit_override(140.0):
+            pass
+    assert det.limits_for is original
