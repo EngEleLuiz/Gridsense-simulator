@@ -156,7 +156,7 @@ def _validation(tmp_path: Path, **row_overrides) -> tuple[Path, Path]:
     out = tmp_path / "validation"
     out.mkdir(exist_ok=True)
     row = {"network": "net_a", "criterion": "prodist_m8_bt", "status": "ok", "lambda_opendss": 1.16406,
-           "max_abs_dv_pu": 2.04e-08, "max_abs_dloading_percent": 5.3e-05, "git_commit": "a" * 40,
+           "max_abs_dv_pu": 2.04e-08, "max_abs_dloading_percent": 5.3e-05, "git_commit": "a" * 40, "git_dirty": False,
            "device": "cpu", "protocol_id": "protocol-t", "protocol_sha256": hashlib.sha256(PROTOCOL).hexdigest()}
     other = {**row, "network": "net_b", "max_abs_dv_pu": 9.9e-05}
     (out / "opendss-t.json").write_text(json.dumps({"rows": [{**row, **row_overrides}, other]}), encoding="utf-8")
@@ -299,3 +299,18 @@ def test_strict_tables_skips_code_fences_and_changes_notes(tmp_path) -> None:
 
 def test_strict_tables_ignores_version_numbers(tmp_path) -> None:
     assert _strict(tmp_path, "| tool | version |\n|---|---|\n| pandapower | 3.5.6 |\n| release | v0.1.0 |\n") == 0
+
+
+def test_strict_tables_flags_a_decimal_glued_to_its_unit(tmp_path, capsys) -> None:
+    text = "| a | b |\n|---|---|\n| 2.168MW | 5.8us / flow |\n| x0.25 | 3.5 |\n"
+    assert _strict(tmp_path, text) == 1
+    err = capsys.readouterr().err
+    for number in ("2.168 [table]", "5.8 [table]", "0.25 [table]", "3.5 [table]"):
+        assert number in err
+
+
+def test_strict_tables_does_not_flag_names_versions_and_file_names(tmp_path) -> None:
+    """False positives kept low: a number inside an identifier is not a result."""
+    text = ("| name | note |\n|---|---|\n| v2.1a | bus_1.5 and A1e5 |\n"
+            "| file2.1.txt | pandapower 3.5.6, release v0.1.0, ip 10.0.0.1 |\n")
+    assert _strict(tmp_path, text) == 0
