@@ -103,6 +103,11 @@ class BuildReport:
         return out
 
 
+def _sorted(df: pd.DataFrame) -> pd.DataFrame:
+    """Rows in a total order (all columns), so the network does not depend on the order of the export."""
+    return df.sort_values(list(df.columns), kind="stable", na_position="last").reset_index(drop=True)
+
+
 def _phase_count(code: str) -> int:
     """Number of phase conductors in a BDGD phase code such as ``ABCN`` or ``AN``."""
     n = len({ch for ch in str(code).upper() if ch in "ABC"})
@@ -121,6 +126,7 @@ def _curve_load_factors(tables: dict[str, pd.DataFrame], schema: BdgdSchema) -> 
     curves = tables.get(schema.load_curves)
     if curves is None or schema.id not in curves:
         return {}
+    curves = _sorted(curves)            # the mean of a curve must not depend on the row order
     cols = [c for c in schema.curve_values if c in curves]
     if not cols:
         return {}
@@ -183,7 +189,7 @@ def _transformer_impedance(tables, schema, tid: str, kva: float, row: pd.Series,
     r_pct = x_pct = math.nan
     eq = tables.get(schema.transformer_equipment)
     if eq is not None and schema.equipment_link in eq:
-        match = eq[eq[schema.equipment_link] == tid]
+        match = _sorted(eq[eq[schema.equipment_link] == tid])
         if len(match):
             first = match.iloc[0]
             r_pct, x_pct = num(first, schema.r_percent), num(first, schema.x_percent)
@@ -235,7 +241,7 @@ def build_lv_network(
     report = BuildReport(transformer_id=tid if options.keep_ids else hashlib.sha256(tid.encode()).hexdigest()[:12],
                          options={**asdict(options), "schema": "default" if schema == BdgdSchema() else "custom"})
     tr_all = tables[schema.transformers]
-    tr = tr_all[tr_all[schema.id] == tid]
+    tr = _sorted(tr_all[tr_all[schema.id] == tid])
     if tr.empty:
         raise BdgdBuildError(f"Transformer {tid!r} not found in layer {schema.transformers}.")
     if len(tr) > 1:
@@ -260,7 +266,7 @@ def build_lv_network(
                     f"layer {schema.service_drops} not found: consumers reach the network only through it, so "
                     "most of them will be unmatched", 1)
     branches = pd.concat(parts, ignore_index=True, sort=False)
-    branches = branches[branches[schema.transformer_link] == tid].copy()
+    branches = _sorted(branches[branches[schema.transformer_link] == tid])
     if branches.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV segment references it ({schema.transformer_link}).")
     geometry_checked = GEOMETRY_MISSING in tables[schema.lv_segments]
@@ -293,7 +299,7 @@ def build_lv_network(
         quality.add("ZERO_LENGTH_SEGMENT", "warning",
                     "branch(es) with a zero, blank or invalid length were given 0.1 m so the impedance is not "
                     "exactly zero (their real length is unknown)", int(short.sum()))
-    cond = tables[schema.conductors].drop_duplicates(schema.id).set_index(schema.id)
+    cond = _sorted(tables[schema.conductors]).drop_duplicates(schema.id).set_index(schema.id)
     r = branches[schema.conductor_type].map(to_number(cond[schema.r_ohm_per_km]))
     x = branches[schema.conductor_type].map(to_number(cond[schema.x_ohm_per_km]))
     amp = branches[schema.conductor_type].map(to_number(cond[schema.rated_current_a]))
@@ -347,7 +353,7 @@ def build_lv_network(
 
     # --- loads --------------------------------------------------------------
     con_all = tables[schema.lv_consumers]
-    con = con_all[con_all[schema.transformer_link] == tid].copy()
+    con = _sorted(con_all[con_all[schema.transformer_link] == tid])
     con["_kwh"] = _annual_kwh(con, schema)
     con = con[con["_kwh"] > 0]
     if con.empty:
@@ -390,7 +396,7 @@ def build_lv_network(
     n_gen = 0
     gen_all = tables.get(schema.lv_generators)
     if gen_all is not None and {schema.transformer_link, schema.node, schema.installed_kw} <= set(gen_all.columns):
-        gen = gen_all[gen_all[schema.transformer_link] == tid]
+        gen = _sorted(gen_all[gen_all[schema.transformer_link] == tid])
         kw = to_number(gen[schema.installed_kw])
         ok = gen[schema.node].map(lambda n: str(n) in bus_of) & (kw > 0)
         for node, p_kw in zip(gen.loc[ok, schema.node], kw[ok]):

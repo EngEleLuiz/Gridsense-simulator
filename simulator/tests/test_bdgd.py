@@ -258,6 +258,19 @@ def test_quality_states_the_balanced_equivalent_limitation(src) -> None:
     assert _issues(rep)["PHASE_SHARE"].count == 4                         # single- plus two-phase loads
 
 
+def test_build_is_deterministic_and_independent_of_row_order(src) -> None:
+    def build(tables):
+        net, rep = build_lv_network(tables, "T1", OPT)
+        return pp.to_json(net), json.dumps(rep.to_dict(), sort_keys=True)
+
+    first = build(read_tables(src))
+    assert build(read_tables(src)) == first                                  # same input, same output
+    shuffled = {name: df.sample(frac=1.0, random_state=7).reset_index(drop=True)
+                for name, df in read_tables(src).items()}
+    assert any(not shuffled[n].equals(df) for n, df in read_tables(src).items())
+    assert build(shuffled) == first                                          # row order does not matter
+
+
 def test_transformer_impedance_sources(src, tmp_path) -> None:
     net, rep = build_lv_network(read_tables(src), "T1", OPT)
     assert net.trafo["vkr_percent"].iloc[0] == pytest.approx(1.5)
