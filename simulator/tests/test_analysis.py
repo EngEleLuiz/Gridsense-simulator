@@ -18,7 +18,9 @@ from gridsense_sim.analysis import (  # noqa: E402
     block_bootstrap_quantile,
     bootstrap_quantile_ci,
     convergence_curve,
+    competition_ranks,
     default_sizes,
+    kendall_tau_b,
     load_results,
     paired_summary,
     relative_effect,
@@ -503,3 +505,102 @@ def test_convergence_rows_label_the_interval_method_of_each_source() -> None:
         bounded=True, resolved=True, total_pv_mw=1.0, binding=None, tolerance=0.01, alpha=0.1,
         extra={"scenario_lambdas": [float(v) for v in np.linspace(0.3, 1.2, 30)]})}
     assert {r["interval_method"] for r in analyze_protocol.convergence_rows(sto, 1, 200)} == {BOOTSTRAP_METHOD}
+
+
+# ------------------------------------------------------------------ ranking stability (A5)
+def _level(group: str, value, caps: dict[str, tuple[float | None, float | None]], factor: str = "pv_power_factor",
+           method: str = "deterministic") -> list[dict]:
+    """Sensitivity rows of one level: network -> (capacity at the level, capacity at the base level)."""
+    return [{"group": group, "run": f"{group}-{net}-{value}", "network": net, "method": method,
+             "factor": factor, "value": value, "base_value": 1.0, "lambda": lam, "lambda_baseline": base}
+            for net, (lam, base) in caps.items()]
+
+
+def test_kendall_tau_b_identical_swapped_and_tied_rankings() -> None:
+    base = {"a": 4.0, "b": 3.0, "c": 2.0, "d": 1.0, "e": 0.5}
+    same = kendall_tau_b(base, {k: v * 1.1 for k, v in base.items()})
+    assert same["tau"] == pytest.approx(1.0) and same["n"] == 5 and "tau-b" in same["variant"]
+    swapped = kendall_tau_b(base, {**base, "b": 2.0 - 0.1, "c": 3.0})                # b and c exchange places
+    assert swapped["tau"] == pytest.approx((9 - 1) / 10)                             # 9 concordant, 1 discordant
+    reverse = kendall_tau_b(base, {"a": 1, "b": 2, "c": 3, "d": 4, "e": 5})
+    assert reverse["tau"] == pytest.approx(-1.0)
+    tied = kendall_tau_b({"a": 1.0, "b": 2.0, "c": 3.0, "d": 4.0}, {"a": 1.0, "b": 2.0, "c": 2.0, "d": 4.0})
+    assert tied["tau"] == pytest.approx(5 / np.sqrt(6 * 5)) and tied["tied_pairs_b"] == 1 and tied["tied_pairs_a"] == 0
+    assert kendall_tau_b({"a": 1.0}, {"a": 2.0})["tau"] is None                      # n = 1: undefined
+    assert kendall_tau_b({"a": 1.0, "b": 1.0}, {"a": 1.0, "b": 2.0})["tau"] is None  # constant ranking
+    assert kendall_tau_b({"a": 1.0, "b": 2.0, "z": 3.0}, {"a": 1.0, "b": 2.0})["networks"] == ["a", "b"]
+    assert competition_ranks({"a": 3.0, "b": 3.0, "c": 1.0}) == {"a": 1, "b": 1, "c": 3}
+
+
+def test_ranking_stability_reports_tau_changed_ranks_ties_and_missing_networks() -> None:
+    base = {"a": 4.0, "b": 3.0, "c": 2.0, "d": 1.0}
+    rows = (_level("G", 0.95, {k: (v * 1.2, v) for k, v in base.items()})               # same order
+            + _level("G", 0.92, {"a": (4.0, 4.0), "b": (1.9, 3.0), "c": (2.5, 2.0), "d": (1.0, 1.0)})   # b, c swap
+            + _level("G", 0.90, {"a": (4.0, 4.0), "b": (3.0, 3.0), "c": (3.0, 2.0), "d": (None, 1.0)}))  # tie, missing d
+    rs = analyze_protocol.ranking_stability(rows, threshold=0.9, source="--rank-tau-threshold")
+    lv = {r["value"]: r for r in rs["levels"]}
+    assert lv[0.95]["tau"] == pytest.approx(1.0) and lv[0.95]["changed_rank"] == {} and lv[0.95]["verdict"] == "stable"
+    assert lv[0.92]["tau"] == pytest.approx((5 - 1) / 6) and lv[0.92]["verdict"] == "not stable"
+    assert lv[0.92]["changed_rank"] == {"b": [2, 3], "c": [3, 2]} and lv[0.92]["n"] == 4
+    assert lv[0.90]["n"] == 3 and lv[0.90]["missing"] == ["d"] and lv[0.90]["tied_pairs_level"] == 1
+    assert lv[0.90]["tau"] == pytest.approx(2 / np.sqrt(3 * 2))                         # tau-b: one tie in the level
+    assert lv[0.90]["changed_rank"] == {"c": [3, 2]}
+    for r in rs["levels"]:                                                              # n < 30 always carries the caveat
+        assert r["caveat"].startswith("CAVEAT n = ") and "indicative only" in r["caveat"]
+    (f,) = rs["factors"]
+    assert f["n_levels"] == 3 and f["verdict"] == "not stable" and f["min_tau"] == pytest.approx(4 / 6)
+    assert rs["threshold"] == 0.9 and rs["threshold_source"] == "--rank-tau-threshold"
+
+
+def test_ranking_stability_without_a_threshold_gives_no_verdict() -> None:
+    rows = _level("G", 0.95, {"a": (2.0, 2.0), "b": (1.0, 1.0), "c": (3.0, 3.0)})
+    rs = analyze_protocol.ranking_stability(rows, threshold=None)
+    assert rs["threshold"] is None and rs["rule"] == "stability rule not frozen"
+    assert {r["verdict"] for r in rs["levels"]} == {"stability rule not frozen"}
+    assert rs["factors"][0]["verdict"] == "stability rule not frozen"
+    assert rs["levels"][0]["tau"] == pytest.approx(1.0)                                 # tau is still reported
+    md = analyze_protocol.render_ranking_stability(rs)
+    assert any("stability rule not frozen" in line for line in md)
+    # one network: tau undefined, caveat says so, and a threshold gives "undefined", not a verdict
+    one = analyze_protocol.ranking_stability(_level("I", 30, {"a": (1.0, 1.1)}, factor="block_average_min"), 0.8)
+    assert one["levels"][0]["tau"] is None and one["levels"][0]["verdict"] == "undefined"
+    assert "undefined" in one["levels"][0]["caveat"] and one["levels"][0]["n"] == 1
+
+
+def test_rank_tau_threshold_is_read_from_the_hypotheses_file_or_the_argument(tmp_path, study, capsys) -> None:
+    none = tmp_path / "none.md"
+    none.write_text("The ranking changes in any sweep: qualified.\n", encoding="utf-8")
+    assert analyze_protocol.read_rank_tau_threshold(none) is None
+    assert analyze_protocol.read_rank_tau_threshold(tmp_path / "missing.md") is None
+    frozen = tmp_path / "frozen.md"
+    frozen.write_text("Rule (frozen):\n`rank_tau_threshold: 0.75`\n", encoding="utf-8")
+    assert analyze_protocol.read_rank_tau_threshold(frozen) == 0.75
+    twice = tmp_path / "twice.md"
+    twice.write_text("rank_tau_threshold: 0.5\nrank_tau_threshold = 0.9\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="more than one"):
+        analyze_protocol.read_rank_tau_threshold(twice)
+
+    base_dir, sens_dir, protocol, sens_protocol = study
+    pfile, sfile = tmp_path / "p.json", tmp_path / "s.json"
+    pfile.write_text(json.dumps(protocol), encoding="utf-8")
+    sfile.write_text(json.dumps(sens_protocol), encoding="utf-8")
+    args = [str(base_dir), "--protocol", str(pfile), "--sensitivity", str(sens_dir), "--sensitivity-protocol",
+            str(sfile)]
+    out = tmp_path / "r1"
+    assert analyze_protocol.main([*args, "--out", str(out), "--hypotheses", str(none)]) == 0       # exit code unchanged
+    rs = json.loads((out / "analysis.json").read_text(encoding="utf-8"))["ranking_stability"]
+    assert rs["threshold"] is None and all(r["verdict"] == "stability rule not frozen" for r in rs["levels"])
+    assert "## Ranking stability" in (out / "tables.md").read_text(encoding="utf-8")
+    out = tmp_path / "r2"
+    assert analyze_protocol.main([*args, "--out", str(out), "--hypotheses", str(frozen)]) == 0
+    rs = json.loads((out / "analysis.json").read_text(encoding="utf-8"))["ranking_stability"]
+    assert rs["threshold"] == 0.75 and rs["threshold_source"] == "frozen.md"
+    out = tmp_path / "r3"
+    assert analyze_protocol.main([*args, "--out", str(out), "--hypotheses", str(frozen),
+                                  "--rank-tau-threshold", "0.5"]) == 0                              # argument wins
+    rs = json.loads((out / "analysis.json").read_text(encoding="utf-8"))["ranking_stability"]
+    assert rs["threshold"] == 0.5 and rs["threshold_source"] == "--rank-tau-threshold"
+    with pytest.raises(SystemExit):
+        analyze_protocol.main([*args, "--out", str(tmp_path / "r4"), "--rank-tau-threshold", "1.5"])
+    a, _ = analyze_protocol.analyze(base_dir, protocol, 0.01, 0)                                      # no sensitivity
+    assert "ranking_stability" not in a

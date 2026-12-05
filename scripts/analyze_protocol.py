@@ -62,7 +62,9 @@ from gridsense_sim.analysis import (  # noqa: E402
     ResultRecord,
     block_bootstrap_quantile,
     bootstrap_quantile_ci,
+    competition_ranks,
     convergence_curve,
+    kendall_tau_b,
     load_results,
     paired_summary,
     relative_effect,
@@ -534,6 +536,98 @@ def statistical_reporting(records: Records, groups: dict[str, str], weekly: list
             "check_n_failures": check_n_failures(grp, hcav)}
 
 
+# --------------------------------------------------------------------------- ranking stability (A5)
+NOT_FROZEN = "stability rule not frozen"
+_TAU_RULE = re.compile(r"rank[-_ ]tau[-_ ]threshold\s*[:=]\s*(-?\d*\.?\d+)", re.IGNORECASE)
+
+
+def read_rank_tau_threshold(path: Path) -> float | None:
+    """The frozen rule ``rank_tau_threshold: <number>`` of ``docs/HYPOTHESES.md``, or None when it states none.
+
+    The document currently states the rule only in words (a change of rank is reported), so the
+    default is no threshold; writing the line there freezes one without editing this script.
+    """
+    if not path.is_file():
+        return None
+    found = {float(m) for m in _TAU_RULE.findall(path.read_text(encoding="utf-8"))}
+    if len(found) > 1:
+        raise ValueError(f"{path} states more than one rank_tau_threshold ({sorted(found)}); keep one.")
+    return found.pop() if found else None
+
+
+def _level_key(r: dict) -> tuple[str, str, str, str]:
+    return r["group"], r["factor"], r["method"], json.dumps(r["value"])
+
+
+def ranking_stability(sens_rows: list[dict], threshold: float | None, source: str | None = None) -> dict:
+    """Per factor level: ranking of the networks by capacity against the ranking at the base level.
+
+    A level compares the networks that have a capacity at that level *and* at the base level;
+    the others are listed as missing. Rank 1 is the largest capacity, equal capacities share a
+    rank, and Kendall tau-b handles the ties. The verdict compares tau with ``threshold``; with no
+    threshold there is no verdict.
+    """
+    levels: dict[tuple[str, str, str, str], list[dict]] = {}
+    for r in sens_rows:
+        levels.setdefault(_level_key(r), []).append(r)
+    out = []
+    for key in sorted(levels):
+        rows = levels[key]
+        def net_of(r: dict) -> str:
+            return r["network"] or r["run"]          # a run without a result has no network: name the run
+
+        counts: dict[str, int] = {}
+        for r in rows:
+            counts[net_of(r)] = counts.get(net_of(r), 0) + 1
+
+        def label(r: dict) -> str:
+            return net_of(r) if counts[net_of(r)] == 1 else f"{net_of(r)}/{r['run']}"
+
+        both = [r for r in rows if r["lambda"] is not None and r["lambda_baseline"] is not None]
+        base = {label(r): r["lambda_baseline"] for r in both}
+        lvl = {label(r): r["lambda"] for r in both}
+        k = kendall_tau_b(base, lvl)
+        rb, rl = competition_ranks(base), competition_ranks(lvl)
+        n = k["n"]
+        if n < 2 or k["tau"] is None:
+            caveat = small_n_caveat(n, "networks") + " Kendall tau-b is undefined here (fewer than 2 networks, or " \
+                "all capacities equal in one ranking)."
+        else:
+            caveat = small_n_caveat(n, "networks") + f" Kendall tau-b on {n} networks is indicative only." \
+                if n < FLOOR_CAVEAT else None
+        if threshold is None:
+            verdict = NOT_FROZEN
+        elif k["tau"] is None:
+            verdict = "undefined"
+        else:
+            verdict = "stable" if k["tau"] >= threshold else "not stable"
+        out.append({"group": key[0], "factor": key[1], "method": key[2], "value": rows[0]["value"],
+                    "base_value": rows[0]["base_value"], "n": n, "tau": k["tau"], "variant": k["variant"],
+                    "tied_pairs_base": k["tied_pairs_a"], "tied_pairs_level": k["tied_pairs_b"],
+                    "rank_base": rb, "rank_level": rl,
+                    "changed_rank": {x: [rb[x], rl[x]] for x in sorted(rb) if rb[x] != rl[x]},
+                    "missing": sorted(label(r) for r in rows if r not in both), "caveat": caveat,
+                    "verdict": verdict})
+    factors = []
+    by_factor: dict[tuple[str, str, str], list[dict]] = {}
+    for lv in out:
+        by_factor.setdefault((lv["group"], lv["factor"], lv["method"]), []).append(lv)
+    for (group, factor, method), lvs in sorted(by_factor.items()):
+        taus = [lv["tau"] for lv in lvs if lv["tau"] is not None]
+        verdicts = {lv["verdict"] for lv in lvs}
+        if NOT_FROZEN in verdicts:
+            verdict = NOT_FROZEN
+        elif not taus:
+            verdict = "undefined"
+        else:
+            verdict = "stable" if verdicts == {"stable"} else "not stable" if "not stable" in verdicts else "undefined"
+        factors.append({"group": group, "factor": factor, "method": method, "n_levels": len(lvs),
+                        "min_tau": min(taus) if taus else None, "verdict": verdict})
+    return {"threshold": threshold, "threshold_source": source if threshold is not None else None,
+            "rule": ("verdict = stable when tau >= threshold" if threshold is not None else NOT_FROZEN),
+            "levels": out, "factors": factors}
+
+
 # --------------------------------------------------------------------------- output
 def md_table(headers: list[str], rows: list[list[str]]) -> str:
     lines = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
@@ -617,8 +711,39 @@ def render_markdown(a: dict) -> str:
                            fmt(r["lambda"]) if r["lambda"] is not None else r["status"],
                            fmt(r["lambda_baseline"]) if r["lambda_baseline"] is not None else r["status_baseline"],
                            r["effect_cell"], r["binding"] or "-"] for r in a["sensitivity"]]), ""]
+    out += render_ranking_stability(a.get("ranking_stability"))
     out += render_statistical_reporting(a.get("statistical_reporting"))
     return "\n".join(out) + "\n"
+
+
+def render_ranking_stability(rs: dict | None) -> list[str]:
+    if not rs or not rs["levels"]:
+        return []
+    rule = (f"Stable means tau-b >= {rs['threshold']:g} (source: {rs['threshold_source']})."
+            if rs["threshold"] is not None else
+            f"{NOT_FROZEN}: no tau threshold is set (`--rank-tau-threshold`, or a line `rank_tau_threshold: <number>` "
+            "in `docs/HYPOTHESES.md`), so no verdict is given.")
+    out = ["## Ranking stability under the sensitivities", "",
+           "Networks are ranked by capacity (rank 1 is the largest; equal capacities share a rank) at each level "
+           "of each factor and compared with their ranking at the base level, over the networks that have a "
+           "capacity at both. Kendall tau-b handles the ties. " + rule, "",
+           md_table(["group", "factor", "method", "level", "n networks", "tau-b", "networks that change rank",
+                     "verdict"],
+                    [[lv["group"], lv["factor"], lv["method"], lv["value"], lv["n"], fmt(lv["tau"]),
+                      ", ".join(f"{x} {a}->{b}" for x, (a, b) in lv["changed_rank"].items()) or "none",
+                      lv["verdict"]] for lv in rs["levels"]]), ""]
+    out += ["By factor (smallest tau over its levels):", "",
+            md_table(["group", "factor", "method", "levels", "min tau-b", "verdict"],
+                     [[f["group"], f["factor"], f["method"], f["n_levels"], fmt(f["min_tau"]), f["verdict"]]
+                      for f in rs["factors"]]), ""]
+    notes = sorted({lv["caveat"] for lv in rs["levels"] if lv["caveat"]})
+    out += [f"* {c}" for c in notes]
+    miss = [f"{lv['group']} {lv['factor']}={lv['value']}: {', '.join(lv['missing'])}" for lv in rs["levels"]
+            if lv["missing"]]
+    if miss:
+        out += ["* Left out of a comparison for lack of a capacity at that level or at the base level: "
+                + "; ".join(miss) + "."]
+    return out + [""]
 
 
 def render_statistical_reporting(sr: dict | None) -> list[str]:
@@ -833,7 +958,9 @@ def make_figures(a: dict, out: Path) -> list[str]:
 # --------------------------------------------------------------------------- main
 def analyze(results_dir: Path, protocol: dict | None, tolerance: float, seed: int,
             sensitivity_dir: Path | None = None, sensitivity_protocol: dict | None = None, *,
-            n_boot: int = 2000, headline: set[tuple[str, str]] | None = None) -> tuple[dict, Records]:
+            n_boot: int = 2000, headline: set[tuple[str, str]] | None = None,
+            rank_tau_threshold: float | None = None,
+            rank_tau_source: str | None = None) -> tuple[dict, Records]:
     records = load_results(results_dir)
     groups = groups_of(protocol)
     panel = panel_table(records, groups, tolerance)
@@ -853,6 +980,7 @@ def analyze(results_dir: Path, protocol: dict | None, tolerance: float, seed: in
     if sensitivity_dir is not None and sensitivity_protocol is not None:
         sens = load_results(sensitivity_dir)
         a["sensitivity"] = sensitivity_table(sensitivity_protocol, sens, records, tolerance)
+        a["ranking_stability"] = ranking_stability(a["sensitivity"], rank_tau_threshold, rank_tau_source)
         a["sensitivity_inventory"] = inventory(sens)
         a["sensitivity_files"] = file_hashes(sensitivity_dir)
     return a, records
@@ -880,6 +1008,12 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--seed", type=int, default=0,
                    help="Seed of every bootstrap (weekly block bootstrap, iid scenario bootstrap) and of the "
                         "convergence curve.")
+    p.add_argument("--rank-tau-threshold", type=float, default=None,
+                   help="Kendall tau-b at or above which a ranking of the networks under a sensitivity is called "
+                        "stable (-1 to 1); default: the rank_tau_threshold line of docs/HYPOTHESES.md, else no "
+                        "verdict ('stability rule not frozen').")
+    p.add_argument("--hypotheses", default=None, help="Hypotheses file read for rank_tau_threshold; "
+                                                       "default docs/HYPOTHESES.md.")
     p.add_argument("--n-boot", type=int, default=2000,
                    help="Resamples of the iid scenario bootstrap and the convergence curve (at least 100); "
                         "the weekly block bootstrap keeps its own 2000.")
@@ -906,8 +1040,20 @@ def main(argv: list[str] | None = None) -> int:
     if args.readme and not readme.is_file():
         raise SystemExit(f"README file {readme} does not exist.")
     headline = headline_runs(readme.read_text(encoding="utf-8")) if readme.is_file() else set()
+    hyp_file = Path(args.hypotheses) if args.hypotheses else ROOT / "docs" / "HYPOTHESES.md"
+    if args.hypotheses and not hyp_file.is_file():
+        raise SystemExit(f"Hypotheses file {hyp_file} does not exist.")
+    if args.rank_tau_threshold is not None and not -1.0 <= args.rank_tau_threshold <= 1.0:
+        raise SystemExit("--rank-tau-threshold must lie in [-1, 1].")
+    try:
+        frozen = read_rank_tau_threshold(hyp_file)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    tau_threshold = args.rank_tau_threshold if args.rank_tau_threshold is not None else frozen
+    tau_source = ("--rank-tau-threshold" if args.rank_tau_threshold is not None else str(hyp_file.name))
     a, records = analyze(results_dir, protocol, tolerance, args.seed, sens_dir, sens_protocol,
-                         n_boot=args.n_boot, headline=headline)
+                         n_boot=args.n_boot, headline=headline, rank_tau_threshold=tau_threshold,
+                         rank_tau_source=tau_source)
 
     out = Path(args.out) if args.out else ROOT / "reports" / results_dir.name
     out.mkdir(parents=True, exist_ok=True)

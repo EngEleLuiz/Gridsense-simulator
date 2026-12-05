@@ -291,8 +291,45 @@ def resolution_bias(capacity_by_block_minutes: Mapping[int, float], reference_mi
             for w, v in sorted(capacity_by_block_minutes.items()) if int(w) != reference_minutes}
 
 
+KENDALL_VARIANT = "Kendall tau-b (ties: exact equality of the values; tied pairs shrink the denominator)"
+
+
+def competition_ranks(values: Mapping[str, float]) -> dict[str, int]:
+    """Rank 1 = largest value; equal values share the best rank ("1224" ranking)."""
+    return {k: 1 + sum(1 for w in values.values() if w > v) for k, v in values.items()}
+
+
+def _tied_pairs(values: Sequence[float]) -> int:
+    counts: dict[float, int] = {}
+    for v in values:
+        counts[v] = counts.get(v, 0) + 1
+    return sum(c * (c - 1) // 2 for c in counts.values())
+
+
+def kendall_tau_b(a: Mapping[str, float], b: Mapping[str, float]) -> dict:
+    """Kendall tau-b between two capacity rankings of the networks they share.
+
+    Ties (equal capacities) are handled by tau-b, so a ranking with ties is neither
+    broken arbitrarily nor counted as discordant. ``tau`` is ``None`` when it is undefined:
+    fewer than 2 common networks, or all values of one ranking equal.
+
+    Returns:
+        ``{"tau", "n", "networks", "tied_pairs_a", "tied_pairs_b", "variant"}``.
+    """
+    keys = sorted(set(a) & set(b))
+    xa = [float(a[k]) for k in keys]
+    xb = [float(b[k]) for k in keys]
+    tau = None
+    if len(keys) >= 2 and len(set(xa)) > 1 and len(set(xb)) > 1:
+        from scipy.stats import kendalltau
+
+        tau = float(kendalltau(xa, xb, variant="b").statistic)
+    return {"tau": tau, "n": len(keys), "networks": keys, "tied_pairs_a": _tied_pairs(xa),
+            "tied_pairs_b": _tied_pairs(xb), "variant": KENDALL_VARIANT}
+
+
 __all__ = [
-    "BOOTSTRAP_METHOD", "Effect", "PairedSummary", "WeeklySummary", "block_bootstrap_quantile",
+    "BOOTSTRAP_METHOD", "KENDALL_VARIANT", "competition_ranks", "kendall_tau_b", "Effect", "PairedSummary", "WeeklySummary", "block_bootstrap_quantile",
     "bootstrap_quantile_ci", "convergence_curve", "default_sizes", "paired_summary",
     "relative_effect", "resolution_bias", "weekly_summary",
 ]
