@@ -36,6 +36,9 @@ commit) and pushes it. Agents never create tags or push.
 - Reproducibility and traceability metadata (A2, A11, M7): `environment.lock.txt` pins the exact package
   versions of the environment that produced the results (`scripts/freeze_environment.py`, `make env-lock`;
   the closure of `simulator/pyproject.toml` runtime dependencies and extras, no paths, no timestamp).
+  PyTorch is NOT pinned: it was not installed in that environment and every committed result row records
+  `torch=None` and `device=cpu`, so protocol runs with `"backend": "torch"` are not covered; the lock header
+  says so, and the script pins torch when it is installed.
   `provenance/results-summary.csv`, `provenance/validation-summary.csv` and
   `provenance/results-manifest.sha256` summarise the git-ignored `data/protocol-v2`, `-v3`, `-v4` and
   `data/validation` results: every row carries the git commit, protocol SHA-256 and device copied from the

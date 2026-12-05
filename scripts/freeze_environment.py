@@ -4,10 +4,14 @@
 ``pip freeze`` of a developer machine lists every unrelated tool installed next to the project (and an
 editable install shows a path or a git URL). This script instead starts from the requirements declared in
 ``simulator/pyproject.toml`` (runtime dependencies plus the ``dev``, ``data``, ``bdgd``, ``plots``,
-``validation`` and ``fast`` extras; ``kafka`` and ``gpu`` are left out because the committed results do not
-use them) and follows ``Requires-Dist`` through the installed metadata, so the file is the closure that was
+``validation`` and ``fast`` extras; ``kafka`` is left out because the committed results do not use it) and
+follows ``Requires-Dist`` through the installed metadata, so the file is the closure that was
 actually used, one ``name==version`` per line, sorted, with no paths and no timestamp (the output is
 deterministic for a given environment).
+
+``torch`` (the ``gpu`` extra, batched backend) is pinned only when it is installed in the environment; the
+header says plainly which case applies, so a lock written where torch is absent never looks like it covers
+the torch backend.
 
 Run it in the environment that produced the results::
 
@@ -49,6 +53,14 @@ def declared_requirements(pyproject: Path, extras: tuple[str, ...]) -> list[str]
     return [*project.get("dependencies", []), *(r for e in extras for r in optional[e])]
 
 
+def _installed(name: str) -> bool:
+    try:
+        metadata.distribution(name)
+    except metadata.PackageNotFoundError:
+        return False
+    return True
+
+
 def closure(requirements: list[str]) -> dict[str, str]:
     """Normalised name -> installed version of the requirements and everything they pull in.
 
@@ -76,6 +88,14 @@ def closure(requirements: list[str]) -> dict[str, str]:
     return found
 
 
+TORCH_PINNED = ["# torch is pinned below because it is installed in this environment."]
+TORCH_ABSENT = [
+    "# torch is NOT pinned: it was not installed in this environment, and every committed result row records",
+    "# torch=None and device=cpu. Protocol runs with \"backend\": \"torch\" (batched QSTS) are therefore not",
+    "# covered by this lock. Install torch as in docs/SETUP.md and re-run scripts/freeze_environment.py to pin it.",
+]
+
+
 def render(versions: dict[str, str], extras: tuple[str, ...]) -> str:
     header = [
         "# Exact versions of the Python environment that produced the committed results (A11).",
@@ -84,6 +104,7 @@ def render(versions: dict[str, str], extras: tuple[str, ...]) -> str:
         f"# Python {platform.python_version()} on {platform.system()}: platform-specific entries (for example "
         "colorama) are those of that platform. The project itself is not listed: install it with "
         "'python -m pip install -e simulator --no-deps'.",
+        *(TORCH_PINNED if "torch" in versions else TORCH_ABSENT),
     ]
     body = [f"{name}=={version}" for name, version in sorted(versions.items()) if name != OWN_PACKAGE]
     return "\n".join([*header, *body]) + "\n"
@@ -98,7 +119,10 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     extras = tuple(args.extras)
     try:
-        text = render(closure(declared_requirements(args.pyproject, extras)), extras)
+        requirements = declared_requirements(args.pyproject, extras)
+        if _installed("torch"):
+            requirements.append("torch")
+        text = render(closure(requirements), extras)
     except (ValueError, RuntimeError, ImportError) as exc:
         print(exc, file=sys.stderr)
         return 2

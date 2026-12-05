@@ -38,6 +38,20 @@ def test_render_is_sorted_pinned_and_without_paths() -> None:
     assert "\\" not in text and "file:" not in text and text.endswith("\n")
 
 
+def test_render_says_plainly_whether_torch_is_pinned() -> None:
+    absent = fe.render({"alpha": "1.0"}, ("dev",))
+    assert "torch is NOT pinned" in absent and "torch==" not in absent
+    present = fe.render({"alpha": "1.0", "torch": "2.4.0+cpu"}, ("dev",))
+    assert "torch is pinned" in present and "torch==2.4.0+cpu" in present
+    assert "NOT pinned" not in present
+
+
+def test_committed_environment_lock_header_matches_its_torch_pin() -> None:
+    text = (REPO / "environment.lock.txt").read_bytes().decode("utf-8")
+    pinned = any(ln.startswith("torch==") for ln in text.splitlines())
+    assert pinned == ("torch is pinned" in text) and pinned != ("torch is NOT pinned" in text)
+
+
 def test_committed_environment_lock_is_pinned_and_covers_the_core() -> None:
     text = (REPO / "environment.lock.txt").read_bytes().decode("utf-8")
     assert text.isascii()
