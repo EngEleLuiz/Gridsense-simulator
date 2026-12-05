@@ -99,8 +99,9 @@ secondary one is given with `--lv-kv` and checked against `TEN_LIN_SE`.
 
 ### The balanced-model limitation
 
-Brazilian LV feeders serve many single-phase and two-phase consumers (in the file
-inspected, about 80 % of the consumers were single-phase plus neutral). The network is a
+LV feeders can serve many single-phase and two-phase consumers (observed in one
+distributor's file, not generalised: about 78 % of its consumer rows were single-phase plus
+neutral). The network is a
 **balanced positive-sequence equivalent**: the phase letters (A, B, C) and the neutral
 conductor are not represented. Single-, two- and three-phase connections are *counted*
 (`net.load.phases`, and the `PHASE_SHARE` issue of the report) but each load is spread
@@ -123,16 +124,23 @@ build report.
 Two nominal systems are handled; each is selected by `--lv-kv` (line-line) and checked
 against the transformer's own `UNTRMT.TEN_LIN_SE`:
 
-| system | `--lv-kv` | Annex 8.A table | phase-neutral base | line-line base | `TEN_FORN` codes (phase-neutral, line-line) |
+| system | `--lv-kv` | Annex 8.A table | line-line base (default) | phase-neutral base (explicit option) | `TEN_FORN` codes (phase-neutral, line-line) |
 |---|---|---|---|---|---|
-| 380/220 V | 0.38 | Table 5 | 202-231 V adequate, 191-233 V critical: built-in `prodist_m8_drp_drc` | 350-399 V, 331-403 V: `protocol/criteria/prodist_m8_380v.json` | 10, 15 (seen in the file inspected) |
-| 220/127 V | 0.22 | Table 4 | 117-133 V, 110-135 V: `protocol/criteria/prodist_m8_127v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 6, 10 (**inferred, unverified**: no 127/220 V file was inspected) |
+| 380/220 V | 0.38 | Table 5 | 350-399 V adequate, 331-403 V critical: `protocol/criteria/prodist_m8_380v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 10, 15 (seen in the file inspected) |
+| 220/127 V | 0.22 | Table 4 | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 117-133 V, 110-135 V: `protocol/criteria/prodist_m8_127v.json` | 6, 10 (**inferred, unverified**: no 127/220 V file was inspected) |
 
 The same numbers sit on different bases, so a criterion is only meaningful with its base.
-The default is the phase-neutral base (a balanced model reports per-unit voltages equal to
-the phase-neutral ones). The quality report (`stats`) records `voltage_level`, both
-nominal voltages, the Annex table and the name of the criterion for each base; pass the
-chosen name to `--qsts-criterion` (with `--qsts-criterion-file` for the JSON ones).
+The buses carry the line-line nominal voltage, so a balanced power flow reports
+`vm_pu = V_LL / vn_kv`. The line-line column is therefore **exact** on that scale and is
+the default for both systems. The phase-neutral column is exact only if `V_LL / sqrt(3)`
+equals the nominal phase-neutral voltage, which is not the case at 380/220 V: 380 / sqrt(3)
+= 219.39 V, not 220 V (0.28 % off, so the 202-231 V band would read as 201.4-230.4 V on
+the 380 V bus). At 220/127 V the difference is 0.013 % (127.02 V). Use the phase-neutral
+criterion only knowingly; the quality report states the approximation. The quality report
+(`stats`) records `voltage_level`, both nominal voltages, the Annex table, the default base
+and the name of the criterion for each base. The two JSON criteria are not registered by
+the package: pass the file with `--qsts-criterion-file` and the name with
+`--qsts-criterion` (the built-in `prodist_m8_drp_drc` needs neither).
 A feeder at another voltage (254/127, 440/220, 208/120 V, ...) is built but reported as
 `VOLTAGE_LEVEL_UNSUPPORTED`: no table is selected and none is guessed.
 
