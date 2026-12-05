@@ -8,14 +8,16 @@ distribution transformer into a pandapower network for the hosting-capacity stud
 **No BDGD data is in this repository, and none should be committed.** Raw tables and
 converted networks live under `data/` (git-ignored). Check the licence and the
 personal-data rules that apply to your release before publishing anything derived
-from it; the converter drops identifiers and never reads coordinates, but that is
-not a legal assessment.
+from it; the converter drops identifiers and keeps no coordinates (for a `.gdb` / `.gpkg`
+it reads the geometry only to flag rows whose geometry is null or empty, then discards it),
+but that is not a legal assessment.
 
 ## Workflow
 
 ```
 # 0. export the layers to CSV or Parquet (QGIS or ogr2ogr), one file per layer,
 #    into data/raw/bdgd/  -- or point the tool at the .gdb if pyogrio is installed
+#    (only a .gdb / .gpkg lets the quality report check missing geometry)
 
 gridsense-bdgd inspect data/raw/bdgd                 # are the layers and columns there?
 gridsense-bdgd list    data/raw/bdgd --min-consumers 30 --top 20
@@ -31,7 +33,7 @@ python scripts/run_hosting_capacity_study.py --network br_feeder_a \
     --qsts-criterion prodist_m8_drp_drc --critical-point-from-series --qsts-backend torch
 ```
 
-`build` writes the network and a sidecar `br_feeder_a.json.meta.json` with the default
+`build` prints the data-quality report (see below) and writes the network and a sidecar `br_feeder_a.json.meta.json` with the default
 voltage framework (`prodist_m8_bt`), the customer voltage level, the citation and the
 full build report. The runner reads the sidecar and stores the file's SHA-256 with
 every result (`params.network_source`).
@@ -49,12 +51,25 @@ every result (`params.network_source`).
 | `UGBT_tab` | existing LV generation (`PAC`, `POT_INST`) | no |
 | `CRVCRG` | typical load curves (`COD_ID`, `TIP_DIA`, `POT_01`..`POT_96`) | no |
 
-**Status of these names.** `COD_ID`, `PAC_1`, `PAC_2`, `PAC`, `CTMT`, `POT_NOM`,
-`PER_FER`, `PER_TOT` and the layers `SSDBT`, `UNTRMT`, `SEGCON`, `CRVCRG` were checked
-against the open-source BDGD-Tools converter. The other defaults were written from
-the author's knowledge of the BDGD manual and **must be checked against the data
-dictionary of your release** — `inspect` does that mechanically. Releases differ
-(older ones use `UNTRD` / `UNI_TR_D`); override any name with a JSON file:
+The converter also reads, when present: `UNTRMT.TEN_LIN_SE` (kV) and `UNTRMT.FAS_CON_S`
+(phase code of the secondary) to check the nominal voltage, and `UCBT_tab.TEN_FORN` (a
+domain code) to cross-check the consumers' voltage.
+
+**Status of these names.** The names above were checked by listing the layers and columns
+of one published BDGD file (model "SIGR_V11", position 2024-12-31, one distributor, read
+with `pyogrio`); they exist there with these types. That file is **not** in the repository.
+Facts seen in it: the CRS is EPSG:4674 (SIRGAS 2000, degrees); only `SSDBT` (lines),
+`UNTRMT` and `PONNOT` carry geometry, while `UCBT_tab`, `UGBT_tab`, `RAMLIG`, `EQTRMT`
+and `SEGCON` are plain tables; consumers reach the network only through `RAMLIG` (the
+consumer node is its `PAC_1`, the network node its `PAC_2`); `UNTRMT.DIST` is the
+distributor code, not a distance; `UCBT_tab.COD_ID` is not unique (the converter does not use it as a key);
+the transformer phase code is `FAS_CON_S`, not `FAS_CON`.
+**Unverified**: the BDGD manual and its data dictionary could not be read, so the
+definition of each field, the units below, the meaning of `TEN_LIN_SE`, `TIP_TRAFO` and
+`MRT`, and the domain tables behind the voltage codes rest on observed values and on a
+third-party converter. Other releases and distributors may differ (older ones use `UNTRD`
+/ `UNI_TR_D`), so **check your release against its own data dictionary** -- `inspect`
+does that mechanically. Override any name with a JSON file:
 
 ```
 gridsense-bdgd inspect data/raw/bdgd --schema my_schema.json --columns
@@ -64,8 +79,9 @@ where `my_schema.json` holds only the keys of `bdgd/schema.py:BdgdSchema` that d
 e.g. `{"transformers": "UNTRD", "transformer_link": "UNI_TR_D", "equipment_link": "UNI_TR_D"}`.
 Units assumed: `COMP` in metres, `R1`/`X1` in ohm/km, `CNOM` in amperes, `POT_NOM` in
 kVA, `PER_FER`/`PER_TOT` in watts, `R`/`XHL` in percent, `ENE_xx` in kWh, `POT_INST`
-in kW. Voltage codes are not decoded: the primary and secondary voltages are given on
-the command line.
+in kW (all **unverified**, inferred from magnitudes; `COMP` agrees with the geometric
+length in the file inspected). The primary voltage is given on the command line; the
+secondary one is given with `--lv-kv` and checked against `TEN_LIN_SE`.
 
 ## Modelling choices (all written to the build report)
 
@@ -75,7 +91,7 @@ the command line.
 |---|---|---|
 | Nominal load = peak demand = annual energy / 8760 h / load factor | BDGD has energy, not demand; the study convention is "nominal load = peak" | the load factor comes from the consumer's typical curve (`CRVCRG`) when present, otherwise from `--load-factor`, which has **no default**: it scales every capacity in MW |
 | Power factor 0.92 for every load | not in BDGD; 0.92 is the PRODIST reference power factor | `--power-factor` |
-| Transformer impedance from `EQTRMT`; otherwise resistance from copper losses and `--vk-percent` | the short-circuit voltage is not always in the data | `--vk-percent`, `--vkr-percent` |
+| Transformer impedance from `EQTRMT`; otherwise resistance from copper losses and `--vk-percent` | the short-circuit voltage is not always in the data. In the one file inspected `EQTRMT.R` / `XHL` looked like catalogue defaults (about 2.8 % and 2.3 % for 75 to 337.5 kVA alike, above the copper-loss resistance of 1.2 to 1.8 %); the builder still prefers them, so published numbers do not change, but the quality report flags it | `--vk-percent`, `--vkr-percent` (used only when `EQTRMT` has no `R`/`XHL`: remove those columns or the layer to force the loss-based value) |
 | Balanced (positive-sequence) network | the batched solver and the balanced methods need it | see below |
 | Line capacitance neglected | LV overhead lines | — |
 | Nodes not connected to the transformer are left out; consumers on them are dropped | incomplete topology is common | the build fails when more than `--max-dropped-load-share` (5 %) of the load would be lost |
@@ -83,20 +99,82 @@ the command line.
 
 ### The balanced-model limitation
 
-Brazilian LV feeders serve many single-phase and two-phase consumers. A balanced
-model spreads each of them over three phases, which underestimates voltage rise on
-the loaded phase and therefore **overestimates** hosting capacity. Phase 7.4 measured
-this on the IEEE European LV feeder (unbalanced capacity about 20 % below the
-balanced equivalent). The build report gives the share of single- and two-phase
-loads and repeats the warning; `net.load.phases` keeps the phase count of each load
-so a three-phase model can be derived later. Results on BDGD feeders from this phase
-should be presented as balanced-equivalent capacities.
+Brazilian LV feeders serve many single-phase and two-phase consumers (in the file
+inspected, about 80 % of the consumers were single-phase plus neutral). The network is a
+**balanced positive-sequence equivalent**: the phase letters (A, B, C) and the neutral
+conductor are not represented. Single-, two- and three-phase connections are *counted*
+(`net.load.phases`, and the `PHASE_SHARE` issue of the report) but each load is spread
+over three phases, so the voltage rise on the loaded phase is under-estimated and hosting
+capacity is **over-estimated**. Phase 7.4 measured this on the IEEE European LV feeder
+(unbalanced capacity about 20 % below the balanced equivalent). Further conventions: a
+two-phase consumer is counted as two phases although `TEN_FORN` gives it the line-line
+voltage; a phase code with no `A`, `B` or `C` counts as three phases.
 
-### Voltage base
+pandapower has `asymmetric_load` and `runpp_3ph`, but they need zero-sequence data for the
+lines and the transformer (BDGD's `SEGCON` has only `R1` and `X1`), the neutral would still
+not be an explicit conductor, and the batched solver does not support them. An explicit
+four-wire model would need an external engine. So the limitation is stated, not removed:
+present results on BDGD feeders as **balanced-equivalent capacities**. The same text is
+the `BALANCED_EQUIVALENT` issue (code `BALANCED_LIMITATION` in `bdgd/builder.py`) of every
+build report.
 
-Feeders at 380/220 V use the built-in PRODIST criterion (220 V table). For 220/127 V
-systems build with `--lv-kv 0.22` and select the 127 V criterion from
-`protocol/criteria/prodist_m8_127v.json` (band edges still marked `to_verify`).
+### Voltage levels and PRODIST bands (A9)
+
+Two nominal systems are handled; each is selected by `--lv-kv` (line-line) and checked
+against the transformer's own `UNTRMT.TEN_LIN_SE`:
+
+| system | `--lv-kv` | Annex 8.A table | phase-neutral base | line-line base | `TEN_FORN` codes (phase-neutral, line-line) |
+|---|---|---|---|---|---|
+| 380/220 V | 0.38 | Table 5 | 202-231 V adequate, 191-233 V critical: built-in `prodist_m8_drp_drc` | 350-399 V, 331-403 V: `protocol/criteria/prodist_m8_380v.json` | 10, 15 (seen in the file inspected) |
+| 220/127 V | 0.22 | Table 4 | 117-133 V, 110-135 V: `protocol/criteria/prodist_m8_127v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 6, 10 (**inferred, unverified**: no 127/220 V file was inspected) |
+
+The same numbers sit on different bases, so a criterion is only meaningful with its base.
+The default is the phase-neutral base (a balanced model reports per-unit voltages equal to
+the phase-neutral ones). The quality report (`stats`) records `voltage_level`, both
+nominal voltages, the Annex table and the name of the criterion for each base; pass the
+chosen name to `--qsts-criterion` (with `--qsts-criterion-file` for the JSON ones).
+A feeder at another voltage (254/127, 440/220, 208/120 V, ...) is built but reported as
+`VOLTAGE_LEVEL_UNSUPPORTED`: no table is selected and none is guessed.
+
+If the transformer's `TEN_LIN_SE` disagrees with `--lv-kv` for a three-phase secondary the
+build stops and names the value to pass; for a single-phase or two-phase secondary the
+value is a phase-neutral voltage, so it is not compared (`SECONDARY_VOLTAGE_NOT_CHECKED`).
+
+Band edges were read in the text of Annex VIII of REN 956/2021 (Annex 8.A, Tables 4 and 5)
+through a third-party copy; the ANEEL PDF could not be downloaded. **Unverified**: whether
+Module 8 v14 (REN 1.137/2025) kept those numbers, and the inequality signs (read as
+inclusive). The 2012 text (revision 4) used other edges, which is why each criteria file
+pins the revision it encodes and keeps `to_verify`.
+
+## Data-quality report
+
+`build_lv_network` returns a `BuildReport` whose `quality` field is a
+`gridsense_sim.datasets.quality.QualityReport` (code, severity, detail, count; the same
+class the dataset loaders use). It is printed by `gridsense-bdgd build` and stored in the
+sidecar metadata under `build_report.quality`. It never contains identifiers or coordinates.
+
+| code | severity | meaning |
+|---|---|---|
+| `ISLAND_NODES` | warning | nodes not connected to the transformer secondary, left out |
+| `SELF_LOOP` | warning | branches with the same node at both ends, dropped |
+| `ZERO_LENGTH_SEGMENT` | warning | zero, blank or invalid length; 0.1 m used |
+| `NULL_NODE` | warning | branches with a null `PAC_1` / `PAC_2`, dropped (a null is not a shared node) |
+| `MISSING_GEOMETRY` | warning | segments or the transformer point with null or empty geometry |
+| `GEOMETRY_NOT_CHECKED` | info | CSV/Parquet export or plain table: geometry is not available |
+| `UNMATCHED_CONSUMER` | warning | consumers whose node is not in the transformer's network, left out (the build fails above `--max-dropped-load-share`) |
+| `SERVICE_DROP_LAYER_MISSING` | error | no `RAMLIG`: consumers connect only through it |
+| `UNKNOWN_CONDUCTOR` | warning | conductor code not usable, `--default-conductor` applied |
+| `TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT` | warning | `R`/`XHL` from `EQTRMT` used (see the table above) |
+| `VOLTAGE_LEVEL`, `VOLTAGE_LEVEL_UNSUPPORTED` | info, warning | the nominal system and its bands, or that none was selected |
+| `SECONDARY_VOLTAGE_NOT_IN_DATA`, `SECONDARY_VOLTAGE_NOT_CHECKED` | info, warning | `TEN_LIN_SE` could not be compared with `--lv-kv` |
+| `CONSUMER_VOLTAGE_CODE_MISMATCH` | warning | consumer `TEN_FORN` outside the codes expected for the system |
+| `PHASE_SHARE`, `BALANCED_EQUIVALENT` | info, warning | phase counts and the limitation text above |
+
+The build is deterministic: rows are sorted before use, so the same data in any row order
+gives the same network and report. Tests use a tiny synthetic fixture generated in the
+test (`tests/_bdgd_fixtures.py`, CSV, Parquet or an OpenFileGDB written with `pyogrio`
+alone); the `.gdb` tests are skipped when `pyogrio` is not installed
+(`pip install -e "simulator[bdgd]"`).
 
 ## Time series
 
