@@ -289,8 +289,19 @@ python scripts/run_hosting_capacity_study.py --network cigre_lv \
 | `--qsts-series` | Run QSTS on a real-data series from `gridsense-data build-series` (Phase 7). The file is integrity-checked; its manifest SHA-256 is recorded with the result. Replaces the synthetic-profile options. |
 | `--qsts-backend`, `--device` | Duration criteria only: `torch` runs the batched solver (`--device auto`/`cpu`/`cuda`); balanced networks; capacities agree with pandapower within `--tolerance`. See [`docs/ACCELERATION.md`](docs/ACCELERATION.md). |
 | `--network-file` | Run on a pandapower JSON file registered under `--network NAME` (e.g. a feeder from `gridsense-bdgd build`); its SHA-256 is recorded. See [`docs/BDGD.md`](docs/BDGD.md). |
+| `--bdgd-source`, `--bdgd-transformer`, `--bdgd-mv-kv` | One call from a BDGD export to a report, without the separate `gridsense-bdgd build` step: each `--bdgd-transformer ID` (repeatable; default every transformer of the export) is converted in process, studied, and written as one feeder (`bdgd_<hashed id>`, or the id with `--bdgd-keep-ids`) of a single `report.csv`/`report.html` with its binding constraint. `--bdgd-mv-kv` is required; `--bdgd-lv-kv`, `--bdgd-load-factor`, `--bdgd-vk-percent` and `--bdgd-source-label` set the build options. Excludes `--network`/`--network-file`. |
 | `--report-dir` | Also write `report.csv` and `report.html` in this directory: hosting capacity per method, the limiting criterion and binding constraint, and the assumptions of the run. Works for any network, including one from `--network-file`; deterministic bytes, no timestamp. |
 | `--qsts-criterion-file` | Register duration criteria from JSON (see [`protocol/criteria/`](protocol/criteria/README.md)), then select one with `--qsts-criterion`. |
+
+BDGD feeders to a report in one call (the export stays under the git-ignored `data/`):
+
+```bash
+python scripts/run_hosting_capacity_study.py --bdgd-source data/raw/bdgd \
+    --bdgd-transformer 123456 --bdgd-transformer 654321 --bdgd-mv-kv 13.8 \
+    --bdgd-load-factor 0.45 --bdgd-vk-percent 4.5 --report-dir data/reports/bdgd
+```
+
+BDGD support is pending validation on real Brazilian feeders: it is tested on a synthetic export only.
 
 **Reading the results.** Compare only rows with `is_comparable = true`,
 the same `criterion_framework`, and (for snapshot methods) the same
