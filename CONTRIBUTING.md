@@ -2,7 +2,8 @@
 
 Short rules for changes to GridSense. The release rules (who tags, what a release needs) are in
 [`CHANGELOG.md`](CHANGELOG.md); the experiment rules are in
-[`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md).
+[`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md). Everyone taking part follows the
+[Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Set up and run the tests
 

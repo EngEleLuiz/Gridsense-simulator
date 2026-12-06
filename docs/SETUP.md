@@ -222,8 +222,9 @@ rest of the protocol runs without them.
 ## 9. Protocols and report
 
 Read the checklist "Before the long runs" in `EXPERIMENT_PROTOCOL.md` first: the
-numbers to cite must come from a clean, tagged commit, with `HYPOTHESES.md`
-frozen before the runs.
+numbers to cite must come from a clean, tagged commit. For a NEW protocol,
+`HYPOTHESES.md` should be frozen before its runs. For the existing v2 to v5 runs
+the rules in it are post hoc (see its deviation log, DEV-04, DEV-14 and DEV-16).
 
 ```powershell
 python scripts\freeze_environment.py   # rewrites environment.lock.txt (repository root); commit it with the tag
