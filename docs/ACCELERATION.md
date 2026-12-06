@@ -117,6 +117,10 @@ python scripts/benchmark_power_flow.py                       # per power flow, p
 python scripts/benchmark_power_flow.py --end-to-end cigre_lv # one PRODIST week, both backends
 ```
 
+`--runs N` (default 3) repeats the pandapower and OpenDSS timing and reports the median;
+`--repeats` does the same for the batched solves. Without PyTorch the batched solver is
+skipped and reported as "not measured" (`--end-to-end` needs it).
+
 The script reports pandapower's time per power flow (and whether numba is installed),
 the batched solver's time per operating point for each batch size, device and
 precision, and the largest voltage difference to pandapower. Two effects are kept
@@ -136,7 +140,8 @@ Measured while developing this phase with `scripts/benchmark_power_flow.py` (2 C
 threads, no GPU, pandapower 3.5.6 with numba, PyTorch 2.15). The pandapower column is
 what the pandapower backend pays per operating point (setting the injections plus
 `runpp`). **The times below are measured on one machine in one session; they are
-machine-dependent, are not results of a frozen protocol and carry no trace tag.**
+machine-dependent, are not results of a frozen protocol and are marked `<!-- trace: timing -->`
+instead of carrying a `source=validation` tag.**
 The accuracy (largest voltage difference to pandapower, per network) and the
 capacities of the two backends are not quoted on this page: the script writes them,
 with the git commit and the device that ran, to `data/validation/benchmark-<UTC date>.json`
@@ -169,26 +174,32 @@ engines model the transformer magnetising branch slightly differently, see
 `gridsense_sim/validation/opendss.py`). `lv_schutterwald` (14 external grids) is not
 translated by that module and is reported as "not supported", not timed.
 
-Measured on one machine in one session (machine-dependent, no frozen protocol, no trace tag):
+Measured on one machine in one session (machine-dependent, no frozen protocol; the table is
+marked `<!-- trace: timing -->` rather than tagged to a validation report):
 
 * hardware: 13th Gen Intel Core i5-1335U (12 logical CPUs), WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2), no GPU;
 * software: Python 3.14.4, numpy 2.4.6, scipy 1.18.1, pandapower 3.5.6 with numba 0.68.1,
   opendssdirect.py 0.9.4 on dss-python 0.15.7 (DSS C-API backend 0.14.5);
 * method: mean wall time per power flow over 30 random operating points (seed 0, after one
-  warm-up solve); the value is the median of 3 such runs.
+  warm-up solve); the value is the median of 3 such runs (`--runs 3`, the default), for
+  pandapower and for OpenDSS alike;
+* raw output: `provenance/benchmarks/power_flow_20261206T123617Z.json` (git commit `99b624b`, clean tree).
 
 <!-- trace: timing -->
 
 | network | buses | pandapower (ms / power flow) | OpenDSS (ms / power flow) | batched solver, torch CPU, batch 1008 |
 |---|---:|---:|---:|---:|
-| `kerber_landnetz` | 15 | 32.5 | 0.24 | not measured here (PyTorch not installed in this session) |
-| `simbench_lv_urban6` | 59 | 39.2 | 1.14 | not measured here (PyTorch not installed in this session) |
-| `kerber_vorstadt` | 294 | 36.6 | 3.53 | not measured here (PyTorch not installed in this session) |
+| `kerber_landnetz` | 15 | 19.6 | 0.13 | not measured here (PyTorch not installed in this session) |
+| `simbench_lv_urban6` | 59 | 23.4 | 0.67 | not measured here (PyTorch not installed in this session) |
+| `kerber_vorstadt` | 294 | 22.9 | 2.13 | not measured here (PyTorch not installed in this session) |
 
-On networks of this size OpenDSS is one to two orders of magnitude faster per power
-flow than a pandapower `runpp`, and its cost grows with the network. The batched-solver column is filled by running, on a machine with PyTorch,
-`python scripts/benchmark_power_flow.py --networks kerber_landnetz simbench_lv_urban6 kerber_vorstadt --batch-sizes 1008`
-and taking the "batched us/PF" column of the table it prints; the earlier table above
+On networks of this size OpenDSS is roughly one to two orders of magnitude faster per power
+flow than a pandapower `runpp`, and its cost grows with the network. Without PyTorch the
+script still times pandapower and OpenDSS and prints the batched solver as "not measured".
+The table is the output of
+`python scripts/benchmark_power_flow.py --networks kerber_landnetz simbench_lv_urban6 kerber_vorstadt --batch-sizes 1008 --runs 3 --output-dir provenance/benchmarks`
+(the committed JSON above). The batched-solver column is filled by running the same command
+on a machine with PyTorch and taking the "batched us/PF" column of the table it prints; the earlier table above
 has the CPU batched times of an earlier session and must not be mixed with the
 numbers of this one.
 
