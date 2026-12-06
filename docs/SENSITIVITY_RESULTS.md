@@ -3,8 +3,9 @@
 **Status: indicative, post hoc, n = 7 networks (CAVEAT n = 7, below 30). The verdicts are exploratory:**
 next to each tau-b the tables carry a verdict, "meets" or "does not meet" the post hoc threshold, which the
 owner set after the tau-b values below had been seen (`docs/HYPOTHESES.md`, deviation-log rows DEV-16 and
-DEV-17; the qualification rules of groups N, O, P are post hoc as well, DEV-14). The analyzer reports behind
-the verdicts are not committed and were not regenerated on the machine that wrote this text (section 6).
+DEV-17; the qualification rules of groups N, O, P are post hoc as well, DEV-14). The verdicts are the
+`ranking_stability.levels[].verdict` of the committed analyzer reports `provenance/analysis/a5-v3-analysis.json`
+and `provenance/analysis/a5-v5-analysis.json` (commit 13b5e86), read with the threshold 0.8 (section 6).
 This file still calls no level stable or unstable: it records what the committed result rows say about the
 ranking and what they do not say.
 
@@ -275,10 +276,11 @@ row), which the v2 row ran at.
   descriptive, not a confirmatory test.
 * The sweeps are deterministic snapshot sweeps; they say nothing about the time-series (annual) behaviour of
   the ranking.
-* The analyzer report on `data/protocol-v5` has **not been regenerated on this machine**: `data/protocol-v5`
-  is not present here. The rank and tau-b values in this file come from the committed provenance summary and
-  were recomputed by us, not by `scripts/analyze_protocol.py`. The tags citing v5 rows cannot be resolved
-  by `scripts/check_traceability.py` on this machine either (see `CHANGELOG.md`).
+* The rank and tau-b values in this file come from the committed provenance summary and were recomputed by
+  us, not by `scripts/analyze_protocol.py`. The analyzer reports of the v3 and v5 sweeps are committed as
+  `provenance/analysis/a5-v3-analysis.json` and `provenance/analysis/a5-v5-analysis.json` (commit 13b5e86),
+  but `data/protocol-v5` is not present on every machine, so the tags citing v5 rows cannot be resolved by
+  `scripts/check_traceability.py` there (see `CHANGELOG.md`).
 
 ## 6. Status of checklist item A5
 
@@ -289,8 +291,9 @@ level, the tau-b and an exploratory verdict, not a statement "stable or not".
 
 The owner set the threshold 0.8 post hoc (DEV-16), after the tau-b values above had been seen, and chose the
 verdict wording post hoc as well (DEV-17). The verdicts of section 2, including the levels of v3 groups I and
-J that have no tau-b in this file, are the owner's reading of the analyzer run on the machine that holds
-`data/protocol-v3` and `data/protocol-v5`. The analyzer reports are not committed and were not regenerated on
-the machine that wrote this text, so the verdicts themselves cannot be traced from this checkout; where this
-file holds a tau-b, each verdict was compared with it by hand and agrees. The verdicts are exploratory, and
-this file still calls no level stable or unstable.
+J that have no tau-b in this file, are the analyzer's `ranking_stability.levels[].verdict` with the threshold
+0.8, as committed in `provenance/analysis/a5-v3-analysis.json` and `provenance/analysis/a5-v5-analysis.json`
+(commit 13b5e86). The wording maps one to one: "meets" is the analyzer's `stable` (tau-b at or above 0.8) and
+"does not meet" is its `not stable` (tau-b below 0.8). Where this file holds a tau-b, each verdict was also
+compared with it by hand and agrees. The verdicts are exploratory, and this file still calls no level stable
+or unstable.
