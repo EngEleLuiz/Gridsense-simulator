@@ -15,7 +15,7 @@ download of the same files would remove that caveat.
 ## 1. Short answer for the dissertation
 
 - The regulatory voltage criteria used by GridSense (PRODIST Module 8 bands, DRP and DRC) are read in the text;
-  Module 8 v13 was read, v14 (current) was not.
+  Module 8 v13 and the amending act REN 1.137/2025 were read; a consolidated v14 Module 8 PDF was not found.
 - There is **no regulatory hosting-capacity definition in the texts read**. The term "capacidade de
   hospedagem" does not occur in REN 1.000, REN 1.059, PRODIST Module 3 v8 or Module 8 v13 (searched with grep).
   It was not searched for in the other texts read (Lei 14.300, REN 1.098, REN 956, REN 1.076).
@@ -42,7 +42,7 @@ download of the same files would remove that caveat.
 | REN 956 | 7 Dec 2021; ANEEL `ren2021956.pdf`, snapshot 2024-02-25, 5 pp. | Ementa, Arts. 1, 5, 9, 10, 12, 18, 20 and amendment notes | Read. It establishes PRODIST as Annexes I to XI (Annex III = Module 3, VIII = Module 8, X = Module 10) and revokes RENs 395/2009, 424/2010 and 432/2011; in force 1 Jan 2022 (Art. 20) |
 | PRODIST Module 3 v8 | Annex III of REN 956; file `aren2021956_prodist_modulo_3_v8.pdf`, snapshot 2025-05-26, 40 pp.; includes the changes of REN 1.059/2023, not those of REN 1.076/2023 | Sections 3.0, 3.1, parts of 3.2 and 3.5 | Read (v8 only). **v9 is listed as current on ANEEL's PRODIST page (2026-12-05) and was not read** (no archive copy; git.aneel.gov.br answered 403) |
 | REN 1.076 | 3 Oct 2023; ANEEL `ren20231076.pdf`, snapshot 2024-06-02 | Whole act | Read. Amends Module 3 (Table 1-A notes, new items 13-A to 13-D on frequency and voltage ride-through of inverter-based MMGD, item 16.1, new 23-A and 23-B, revokes 13.1 and 27.1); in force 1 Jan 2024 (Art. 3). Explains why v8 lacks them |
-| PRODIST Module 8 v13 | Annex VIII of REN 956; ANEEL file `aren2021956_prodist_modulo_8_v13.pdf`, snapshot 2025-09-24, 69 pp. | Items 18-28, 53, 79-80, 87 and Annex 8.A Tables 4 and 5 (research A3); items 38-42 and the headings of Sections 8.0 and 8.1 read again for this map | Read. **v14 (REN 1.137/2025, current) was not read.** Its Annex 8.A is inferred unchanged because REN 1.137/2025 Art. 5 (ANEEL text, read) lists the items it rewrites and none is in items 18-28, 79-88 or Annex 8.A |
+| PRODIST Module 8 v13 | Annex VIII of REN 956; ANEEL file `aren2021956_prodist_modulo_8_v13.pdf`, snapshot 2025-09-24, 69 pp. | Items 18-28, 53, 79-80, 87 and Annex 8.A Tables 4 and 5 (research A3); items 38-42 and the headings of Sections 8.0 and 8.1 read again for this map | Read. **A consolidated v14 PDF was not found and not read.** REN 1.137/2025 (21 Oct 2025, DOU 30 Oct 2025, in force on publication per Art. 21; ANEEL text read via archive snapshot 2025-11-29) Art. 5 rewrites Annex VIII items 171, 172, 173(e), 180, 180-A, 181, 214, 216, 219, 220, 220-A, 225-227 and the Annex 8.B tables; none is in items 18-28, 79-88 or Annex 8.A, so **the LV bands are unchanged by it** (read in the act, not in a consolidated text) |
 | PRODIST Module 10 v4 (BDGD and SIG-R), BDGD manual, Modules 1 (v12), 2, 5 and 7 (v6) | | | **Not read** (HTTP 403 or not fetched). Only REN 956 Art. 12 describes Module 10 |
 
 ## 3. Feature to regulatory reference
@@ -53,7 +53,20 @@ Short form: PRODIST Module 8 v13 is "M8 v13"; Module 3 v8 is "M3 v8".
 
 | GridSense feature | Document, version or date | Article, item or annex | One-line paraphrase | Text read |
 |---|---|---|---|---|
-| Voltage criterion: adequate, precarious and critical bands | M8 v13 (Annex VIII of REN 956, snapshot 2025-09-24) | Items 18-25, 22(c), 24; Annex 8.A Tables 4 (220/127 V) and 5 (380/220 V) | The reading voltage is compared with the reference voltage (nominal or contracted; below 2.3 kV the contracted voltage is the nominal one); band edges per table | yes (v13). The labelling of the two table columns as line-line and phase-neutral is inferred from the nominal designation; v14 not read |
+| Voltage criterion: adequate, precarious and critical bands | M8 v13 (Annex VIII of REN 956, snapshot 2025-09-24) | Items 18-25, 22(c), 24; Annex 8.A Tables 4 (220/127 V) and 5 (380/220 V) | The reading voltage is compared with the reference voltage (nominal or contracted; below 2.3 kV the contracted voltage is the nominal one); band edges per table | yes (v13 text, plus the REN 1.137/2025 amendment list). Bands per nominal pair are in the table below. The labelling of the two table columns as line-line and phase-neutral is inferred from the nominal designation (not printed); no consolidated v14 read |
+
+<!-- trace: parameters -->
+
+| Nominal pair (Annex 8.A table) | Adequate (inclusive) | Precarious | Critical (strict) | Text read | In code (`PRODIST_M8_BT_BY_NOMINAL`) |
+|---|---|---|---|---|---|
+| 127/220 V (Table 4, "220/127") | 220 V column 202-231 V; 127 V column 117-133 V | 191 to below 202 and above 231 to 233 V; 110 to below 117 and above 133 to 135 V | below 191 or above 233 V; below 110 or above 135 V | yes (v13); column roles inferred | yes: line-line column, 202/220 to 231/220 pu, edges computed |
+| 220/380 V (Table 5, "380/220") | 380 V column 350-399 V; 220 V column 202-231 V | 331 to below 350 and above 399 to 403 V; 191 to below 202 and above 231 to 233 V | below 331 or above 403 V; below 191 or above 233 V | yes (v13); column roles inferred | yes: line-line column, 350/380 to 399/380 pu, edges computed |
+| 230/400 V | not listed in Annex 8.A (nearest Tables 5 and 9) | | | not in the text | **transfer framework, not regulatory**: the 220/380 relative band applied to 400 V; flagged `regulatory=False`, framework name suffix `-transfer` |
+| 254/127, 440/220, 208/120, 230/115, 240/120, 220/110 V (Tables 6-11) | listed | not extracted | not extracted | listed only | not mapped; `limits_for` refuses them |
+
+The legacy framework `prodist_m8_bt` (0.92-1.05 pu) is unchanged because the frozen protocols v2 to v5 use it; its
+lower edge is a rounding of 202/220 = 0.9182. The per-nominal bands are reached only with
+`limits_for(..., nominal_pair=...)`, which refuses any pair not in the table above.
 | DRP and DRC counting | M8 v13 | Items 26.1-26.7, 28, 87 | 1,008 valid 10-min readings (168 h); worst phase; DRP limit 3 %, DRC limit 0.5 % (compliance is "<="); purge rule | yes (v13). Departures of the simulator from the counting rule: see the A3 notes |
 | DRP and DRC limits in the service rules | REN 1.000 (compiled, snapshot 2026-01-15) | Art. 437 (Title I, Chapter XV, Section II), pars. 1-2; par. 3 on compensation | Voltage conformity is per Module 8; the consumer is entitled to adequate voltage, with up to 3 % precarious and 0.5 % critical readings tolerated | yes |
 | Voltage reference for generator connection | M3 v8 | Section 3.1 item 16 | Reference values for steady voltage, power factor, harmonics, unbalance, flicker and frequency are those of Module 8 | yes (v8; v9 not read; REN 1.076 adds item 16.1 on ride-through limits) |
@@ -100,8 +113,11 @@ could be added as an extra output (a proposal, not done).
   Module file names carry the amending act (for example `aren20251137_..._modulo_8_v14` is REN 1.137/2025).
 - Module 3: v8 was read (it includes REN 1.059, not REN 1.076); v9 is current. A Module 3 item reference is valid
   for v8; check its numbering in v9 before citing it in the dissertation.
-- Module 8: v13 was read through the archive; v14 (REN 1.137/2025) was not. The unchanged Annex 8.A in v14 is
-  an inference from the amending act, never to be written as "verified in v14".
+- Module 8: v13 was read through the archive. REN 1.137/2025 (21 Oct 2025, DOU 30 Oct 2025, in force on
+  publication) was read and amends other items and the Annex 8.B tables, not Annex 8.A (also an ANEEL FAQ and a
+  secondary copy report no voltage-band change). Its Arts. 6-7 revise Modules 4 and 6 only. No consolidated v14
+  Module 8 was found, so never write "verified in v14": write "v13 plus the REN 1.137/2025 amendments".
+  REN 956/2021 took effect on 1 Jan 2022 (Art. 20, read); the bands date from that text.
 - REN 1.059/2023 regulates Lei 14.300 and entered into force on publication (Art. 14).
 - REN 1.098/2024 reworded Art. 73 par. 2 and added pars. 6-7 and Art. 73-A. Its entry-into-force clause was not
   read, so the date from which those wordings apply is not stated here.
@@ -113,7 +129,7 @@ could be added as an extra output (a proposal, not done).
 
 ## 6. Not read (no claim in this repository may rely on these)
 
-- PRODIST Module 3 v9 (current); Module 8 v14 (current); Module 10 v4 and the BDGD manual and data dictionary;
+- PRODIST Module 3 v9 (current); a consolidated Module 8 v14; Module 10 v4 and the BDGD manual and data dictionary;
   Modules 1 (v12), 2, 5 and 7; the "Procedimentos de Rede" (power factor of generators, item 42).
 - The ANEEL "instrucoes" mentioned in REN 1.000 Art. 73 pars. 2 and 7 and Art. 73-A par. 1; the
   entry-into-force clause of REN 1.098/2024.
