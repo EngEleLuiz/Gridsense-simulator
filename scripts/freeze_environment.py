@@ -19,8 +19,8 @@ Run it in the environment that produced the results::
     python scripts/freeze_environment.py --check    # exit 1 when the file differs from this environment
 
 Install from it with ``python -m pip install -r environment.lock.txt`` and then
-``python -m pip install -e simulator --no-deps``. Needs Python >= 3.11 (``tomllib``) and ``packaging``
-(already installed with pytest).
+``python -m pip install -e simulator --no-deps``. Needs ``packaging`` (already installed with pytest) and, on Python 3.10,
+``tomli`` (``tomllib`` is standard from 3.11; the ``dev`` extra declares ``tomli`` for 3.10).
 """
 
 from __future__ import annotations
@@ -43,7 +43,16 @@ def norm(name: str) -> str:
 
 def declared_requirements(pyproject: Path, extras: tuple[str, ...]) -> list[str]:
     """Requirement strings of the runtime dependencies and the chosen extras of ``pyproject``."""
-    import tomllib
+    try:
+        import tomllib
+    except ModuleNotFoundError:  # Python 3.10 has no tomllib
+        try:
+            import tomli as tomllib
+        except ModuleNotFoundError as exc:
+            raise RuntimeError(
+                "reading pyproject.toml needs tomllib (Python >= 3.11) or the tomli package; "
+                "run: python3 -m pip install tomli --break-system-packages"
+            ) from exc
 
     project = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]
     optional = project.get("optional-dependencies", {})
