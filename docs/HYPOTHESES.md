@@ -205,6 +205,47 @@ go at the end of the table; an old row is never edited.
 | DEV-11 | 2026-12-05 | EN 50160 rows moved from the headline tables to a provisional section of the README and `docs/VALIDATION.md` (commits 104615a, 1ed84b2) | the EN 50160 criteria are still `to_verify` (secondary source, standard not read) | none; numbers and trace tags unchanged. H5 reads the EN 50160 envelope, so its result is provisional until that flag is cleared |
 | DEV-12 | 2026-12-05 | Freeze of this file; the next commit fills the freeze commit sha in the table under "Freeze date" | a commit cannot contain its own sha | none; no rule is changed by filling the sha |
 | DEV-13 | 2026-12-05 | Clarification of DEV-08 and H-BR1, added as a new row because a frozen row is never edited. For `prodist_m8_drp_drc_380v` (and the 127 V file) which table column is line-line and which is phase-neutral is inferred from the nominal designation; the Module 8 tables do not label the columns (see the `verification` text of `protocol/criteria/prodist_m8_380v.json`). The cleared flag (DEV-08) covers the numeric bands read in Annex 8.A, not that column assignment. H-BR1 depends on the inference. DEV-08 was briefly edited in e20ca78 and restored to its text at a684eb9 by the commit that adds this row | checklist A1 and A3: a cleared flag must not be read as more than the evidence | none; no flag, criterion file or protocol changed, and the H-BR1 caveat is kept |
+| DEV-14 | 2026-12-05 | Protocol v5 (groups N, O, P: transformer limit, operating point, source voltage 1.05 pu) was frozen at commit f700c2c, whose file `protocol/protocol-v5.json` has SHA-256 `bf1a29fe19f7d8c222e1abbef68ec9b8e52131eccd45c9f1964bacf5010e61c9`. The subject line of that commit carries the placeholder `<paste the hash printed above>` instead of the hash, and a commit message is not edited here. It was frozen before any hypothesis or qualification rule for N, O and P, and before any ranking-stability threshold, had been written in this file, although the freeze checklist of the protocol asks for the rules first. The rules in the section "POST HOC: Sweep qualification rules for groups N, O, P" were therefore written after the results of v5 had been seen, and the v5 runs on all seven networks, together with groups G and H of v3, are not a confirmatory test of any rule | checklist A1 and A5: the order of freeze, rules and results must be stated as it happened, and a rule written after the answer is not a test | none; no `protocol-v*.json` and no earlier row or rule of this file edited. The new section is appended above the H-BR draft and sets no numeric threshold |
+
+## POST HOC: Sweep qualification rules for groups N, O, P
+
+**Status: POST HOC. Written after the results of protocol v5 (and of groups G and H of v3) had been seen
+(DEV-14). These rules are not confirmatory and are not frozen predictions. They state what each sweep
+tests and how the result is compared, so that `scripts/analyze_protocol.py` and
+`docs/SENSITIVITY_RESULTS.md` use one definition.**
+
+Protocol v5 was frozen at commit f700c2c (file SHA-256
+`bf1a29fe19f7d8c222e1abbef68ec9b8e52131eccd45c9f1964bacf5010e61c9`) before this section existed. The subject
+line of that commit holds a placeholder instead of the hash; the value above is the hash of the committed
+file, and is the one the result rows record.
+
+**Comparison made for every sweep.** At each level of a sweep, the networks are ordered by deterministic
+`lambda_max` under `prodist_m8_bt` (largest first). That order is compared with the base ranking, which is
+the same order for the v2 group A runs (deterministic, `prodist_m8_bt`, load scale 0.25, transformer limit
+100 %, unity power factor, each network at its own default source voltage). The statistic is Kendall tau-b
+(range -1 to 1; 1 means the same order). The set of networks at a level is the networks with a feasible
+baseline at that level (a `baseline_infeasible` row drops out, and the base ranking is then restricted to the
+same networks). Because the tests are deterministic rows, no interval is attached.
+
+<!-- trace: parameters -->
+
+| Group | Protocol | Factor and levels | What the sweep tests |
+|---|---|---|---|
+| N | v5 | Transformer loading limit 120, 140, 160, 180 % of the rating (base 100 %) | Whether the ranking of the networks, and the kind of binding constraint, depend on the 100 % transformer limit; which networks are transformer-bound |
+| O | v5 | Load scale 0.10 to 0.50 in steps of 0.05, 0.25 excluded because it is the v2 base | Whether the ranking depends on the minimum-load operating point of the snapshot study (see H2) |
+| P | v5 | Source voltage 1.05 pu on every network | Closes the source-voltage range 1.00 to 1.05 pu with group H of v3, which stops at 1.04 pu |
+| G | v3 | PV power factor 0.92 and 0.95 | Read with the same comparison; its qualification rule above (ranking changes) is unchanged |
+| H | v3 | Source voltage 0.98, 1.00, 1.02, 1.04 pu | Read with the same comparison; its rule above (capacity change per 0.02 pu) is unchanged |
+
+**No numeric threshold is set.** The tau-b value above which a ranking would be called stable is the
+owner's decision and has not been taken. No threshold line is written in this file, so the analyzer prints
+"stability rule not frozen" and gives no stable/unstable verdict until the owner sets one (a line in this
+file, or the `--rank-tau-threshold` option of the analyzer). Any threshold set after today's results is post
+hoc as well and must be recorded as a new row of the deviation log.
+
+Until then a level is reported with its tau-b, its number of networks and the networks that change rank. A
+level with tau-b equal to 1 is reported as "ranking unchanged"; any other value is reported as a change of
+ranking, which is what the existing rule of group G above (qualify when the ranking changes) already reads.
 
 ## DRAFT: H-BR, the Brazilian BDGD case (not frozen)
 
