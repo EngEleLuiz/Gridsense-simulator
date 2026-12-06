@@ -1,0 +1,182 @@
+# Sensitivity of the network ranking (checklist A5)
+
+**Status: indicative, post hoc, n = 7 networks (CAVEAT n = 7, below 30). A5 is NOT satisfied yet:** the
+analyzer report on the protocol-v5 results, with a ranking-stability threshold, does not exist (no
+threshold is set, see `docs/HYPOTHESES.md`, section "POST HOC: Sweep qualification rules for groups N, O,
+P", and DEV-14). This file records what the committed result rows say about the ranking and what they do
+not say.
+
+## 1. What was computed
+
+Question: does the ordering of the seven panel networks by hosting capacity survive the assumptions that
+dominate the capacity (transformer limit, operating point, source voltage, PV power factor)?
+
+* Inputs: the deterministic `lambda_max` rows under `prodist_m8_bt` of protocol-v2 group A (the base),
+  protocol-v3 groups G and H, and protocol-v5 groups N, O and P. Every v5 row records commit f700c2c,
+  `git_dirty` false, device `cpu` and protocol SHA-256
+  `bf1a29fe19f7d8c222e1abbef68ec9b8e52131eccd45c9f1964bacf5010e61c9` (`provenance/results-summary.csv`,
+  91 v5 rows: N 28, O 56 of which 2 `baseline_infeasible`, P 7). The v3 rows record commit f4f05b5.
+* Ranking: networks ordered by `lambda_max`, largest first. Ranks and Kendall tau-b against the base ranking
+  are **derived by us** from those rows (tau-b of the two orders, n networks per level, networks with an
+  infeasible baseline at that level left out of both orders). They are not result rows and carry no trace
+  tag; the `lambda_max` values they come from are tagged in section 3.
+* The base ranking is the v2 group A order at each network's default source voltage. In group H the base is
+  therefore not the 1.00 pu row: a network whose default source voltage is not 1.00 pu (`lv_schutterwald`
+  0.965 pu, the three SimBench grids 1.025 pu, per the v5 rows) changes capacity between the base and the
+  H row at 1.00 pu, and that is part of the 1.00 pu line below.
+* The comparison rule is post hoc (DEV-14). No stability threshold is applied, so this file calls no level
+  "stable" or "unstable" by a number; it reports tau-b and which networks change rank.
+
+## 2. Result: tau-b of the ranking against the base ranking, by level
+
+The table holds levels and derived values (rank changes and tau-b computed by us, not result rows), hence the
+marker below. Rank changes read "rank in base to rank at the level".
+
+<!-- trace: parameters -->
+
+| Sweep | Group | Protocol | Level | n networks | tau-b | Networks that change rank |
+|---|---|---|---|---|---|---|
+| Transformer limit | N | protocol-v5 | 120 % | 7 | 0.81 | lv_schutterwald 6 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
+| Transformer limit | N | protocol-v5 | 140 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
+| Transformer limit | N | protocol-v5 | 160 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
+| Transformer limit | N | protocol-v5 | 180 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
+| Operating point (load scale) | O | protocol-v5 | x0.10 | 7 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.15 | 7 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.20 | 7 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.30 | 7 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.35 | 7 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.40 | 7 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.45 | 6 | 1.00 | none |
+| Operating point (load scale) | O | protocol-v5 | x0.50 | 6 | 1.00 | none |
+| PV power factor | G | protocol-v3 | 0.92 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
+| PV power factor | G | protocol-v3 | 0.95 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
+| Source voltage | H | protocol-v3 | 0.98 pu | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
+| Source voltage | H | protocol-v3 | 1.00 pu | 7 | 0.81 | simbench_lv_semiurb4 4 to 3; simbench_lv_urban6 3 to 4; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
+| Source voltage | H | protocol-v3 | 1.02 pu | 7 | 0.81 | simbench_lv_rural1 2 to 1; kerber_vorstadt 1 to 2; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
+| Source voltage | H | protocol-v3 | 1.04 pu | 7 | 0.14 | lv_schutterwald 6 to 1; kerber_vorstadt 1 to 5; cigre_lv 7 to 6; kerber_landnetz 5 to 7 |
+| Source voltage | P | protocol-v5 | 1.05 pu | 7 | -0.24 | lv_schutterwald 6 to 1; simbench_lv_urban6 3 to 2; simbench_lv_semiurb4 4 to 3; simbench_lv_rural1 2 to 4; cigre_lv 7 to 5; kerber_landnetz 5 to 6; kerber_vorstadt 1 to 7 |
+
+Reading, without a threshold:
+
+* **Operating point (O): ranking unchanged** at every level from 0.10 to 0.50 (tau-b 1.00). At 0.45 and
+  0.50 the comparison has n = 6 because `lv_schutterwald` is `baseline_infeasible` there (its baseline
+  already violates the lower voltage limit, undervoltage at bus_1354); the six remaining networks keep the
+  base order.
+* **Transformer limit (N): moderate change.** tau-b 0.81 at 120 % and 0.71 at 140, 160 and 180 %. Only
+  `kerber_vorstadt` and `lv_schutterwald` are transformer-bound at 100 %. The other five networks are
+  overvoltage-bound and their `lambda_max` is identical from 100 to 180 %. `kerber_vorstadt` is still
+  transformer-bound at 120 % and overvoltage-bound from 140 % (its capacity does not change between 140 and
+  180 %). `lv_schutterwald` stays transformer-bound at every level and its capacity rises with the limit,
+  from rank 6 in the base to rank 4 at 120 % and rank 3 from 140 %. The other rank changes in the table
+  (`simbench_lv_urban6`, `simbench_lv_semiurb4`, `kerber_landnetz`) are the one-place shifts that
+  follow from `lv_schutterwald` passing them. The transformer limit matters for 2 of 7 networks.
+* **Power factor (G): moderate change.** tau-b 0.71 at 0.92 and at 0.95, with the same rank changes.
+* **Source voltage (H and P): not stable.** tau-b 0.71 at 0.98 pu, 0.81 at 1.00 and 1.02 pu, 0.14 at
+  1.04 pu and -0.24 at 1.05 pu (group P). At 1.05 pu every one of the seven networks changes rank.
+  `kerber_vorstadt` goes from first to last and `lv_schutterwald` from sixth to first. Cross-network
+  statements about capacity hold only at a stated source voltage.
+
+## 3. Per-network values at the extreme levels
+
+Every `lambda_max` and every binding-constraint value below is tagged to its result row (protocol-v5 rows
+from `data/protocol-v5`, the base from protocol-v2 group A). The rank columns are derived by us (integers).
+Binding constraint is read as printed in the row: kind, element, and the value at the first failing step.
+
+### 3.1 Group N: transformer limit 120 % and 180 % against the 100 % base
+
+| Network | Base 100 % (v2 A): lambda_max | Base binding constraint | N 120 %: lambda_max | N 120 % binding constraint | N 180 %: lambda_max | N 180 % binding constraint | Rank base / 120 % / 180 % |
+|---|---|---|---|---|---|---|---|
+| cigre_lv | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.164 {{trace protocol=protocol-v5 run=N-cigre_lv-prodist-trafo120 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v5 run=N-cigre_lv-prodist-trafo120 method=deterministic field=binding_constraint}} pu) | 1.164 {{trace protocol=protocol-v5 run=N-cigre_lv-prodist-trafo180 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v5 run=N-cigre_lv-prodist-trafo180 method=deterministic field=binding_constraint}} pu) | 7 / 7 / 7 |
+| kerber_landnetz | 1.297 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.297 {{trace protocol=protocol-v5 run=N-kerber_landnetz-prodist-trafo120 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v5 run=N-kerber_landnetz-prodist-trafo120 method=deterministic field=binding_constraint}} pu) | 1.297 {{trace protocol=protocol-v5 run=N-kerber_landnetz-prodist-trafo180 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v5 run=N-kerber_landnetz-prodist-trafo180 method=deterministic field=binding_constraint}} pu) | 5 / 6 / 6 |
+| kerber_vorstadt | 2.453 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.3 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=binding_constraint}} %) | 2.898 {{trace protocol=protocol-v5 run=N-kerber_vorstadt-prodist-trafo120 method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (120.0 {{trace protocol=protocol-v5 run=N-kerber_vorstadt-prodist-trafo120 method=deterministic field=binding_constraint}} %) | 2.906 {{trace protocol=protocol-v5 run=N-kerber_vorstadt-prodist-trafo180 method=deterministic field=lambda_max}} | overvoltage@bus_285 (1.0501 {{trace protocol=protocol-v5 run=N-kerber_vorstadt-prodist-trafo180 method=deterministic field=binding_constraint}} pu) | 1 / 1 / 1 |
+| lv_schutterwald | 1.289 {{trace protocol=protocol-v2 run=A-lv_schutterwald-prodist_m8_bt method=deterministic field=lambda_max}} | trafo_loading@trafo_3 (100.7 {{trace protocol=protocol-v2 run=A-lv_schutterwald-prodist_m8_bt method=deterministic field=binding_constraint}} %) | 1.500 {{trace protocol=protocol-v5 run=N-lv_schutterwald-prodist-trafo120 method=deterministic field=lambda_max}} | trafo_loading@trafo_3 (120.5 {{trace protocol=protocol-v5 run=N-lv_schutterwald-prodist-trafo120 method=deterministic field=binding_constraint}} %) | 2.148 {{trace protocol=protocol-v5 run=N-lv_schutterwald-prodist-trafo180 method=deterministic field=lambda_max}} | trafo_loading@trafo_3 (180.3 {{trace protocol=protocol-v5 run=N-lv_schutterwald-prodist-trafo180 method=deterministic field=binding_constraint}} %) | 6 / 4 / 3 |
+| simbench_lv_rural1 | 2.266 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 2.266 {{trace protocol=protocol-v5 run=N-simbench_lv_rural1-prodist-trafo120 method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0501 {{trace protocol=protocol-v5 run=N-simbench_lv_rural1-prodist-trafo120 method=deterministic field=binding_constraint}} pu) | 2.266 {{trace protocol=protocol-v5 run=N-simbench_lv_rural1-prodist-trafo180 method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0501 {{trace protocol=protocol-v5 run=N-simbench_lv_rural1-prodist-trafo180 method=deterministic field=binding_constraint}} pu) | 2 / 2 / 2 |
+| simbench_lv_semiurb4 | 1.422 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.422 {{trace protocol=protocol-v5 run=N-simbench_lv_semiurb4-prodist-trafo120 method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v5 run=N-simbench_lv_semiurb4-prodist-trafo120 method=deterministic field=binding_constraint}} pu) | 1.422 {{trace protocol=protocol-v5 run=N-simbench_lv_semiurb4-prodist-trafo180 method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v5 run=N-simbench_lv_semiurb4-prodist-trafo180 method=deterministic field=binding_constraint}} pu) | 4 / 5 / 5 |
+| simbench_lv_urban6 | 1.570 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.570 {{trace protocol=protocol-v5 run=N-simbench_lv_urban6-prodist-trafo120 method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v5 run=N-simbench_lv_urban6-prodist-trafo120 method=deterministic field=binding_constraint}} pu) | 1.570 {{trace protocol=protocol-v5 run=N-simbench_lv_urban6-prodist-trafo180 method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v5 run=N-simbench_lv_urban6-prodist-trafo180 method=deterministic field=binding_constraint}} pu) | 3 / 3 / 4 |
+
+### 3.2 Group O: load scale 0.10 and 0.50 against the 0.25 base
+
+At x0.50 `lv_schutterwald` has no `lambda_max`: its baseline is infeasible and the row says so.
+
+| Network | Base (v2 A): lambda_max | Base binding constraint | x0.10 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=params.load_scale}}: lambda_max | Lowest-load binding constraint | x0.50 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=params.load_scale}}: lambda_max | Highest-load binding constraint | Rank base / lowest / highest (highest: 6 networks) |
+|---|---|---|---|---|---|---|---|
+| cigre_lv | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 0.969 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0500 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 1.477 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0503 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=binding_constraint}} pu) | 7 / 7 / 6 (base 6) |
+| kerber_landnetz | 1.297 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.148 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0503 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 1.547 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.50 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.50 method=deterministic field=binding_constraint}} pu) | 5 / 5 / 5 (base 5) |
+| kerber_vorstadt | 2.453 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.3 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=binding_constraint}} %) | 2.297 {{trace protocol=protocol-v5 run=O-kerber_vorstadt-prodist-x0.10 method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.0 {{trace protocol=protocol-v5 run=O-kerber_vorstadt-prodist-x0.10 method=deterministic field=binding_constraint}} %) | 2.703 {{trace protocol=protocol-v5 run=O-kerber_vorstadt-prodist-x0.50 method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.3 {{trace protocol=protocol-v5 run=O-kerber_vorstadt-prodist-x0.50 method=deterministic field=binding_constraint}} %) | 1 / 1 / 1 (base 1) |
+| lv_schutterwald | 1.289 {{trace protocol=protocol-v2 run=A-lv_schutterwald-prodist_m8_bt method=deterministic field=lambda_max}} | trafo_loading@trafo_3 (100.7 {{trace protocol=protocol-v2 run=A-lv_schutterwald-prodist_m8_bt method=deterministic field=binding_constraint}} %) | 1.133 {{trace protocol=protocol-v5 run=O-lv_schutterwald-prodist-x0.10 method=deterministic field=lambda_max}} | trafo_loading@trafo_3 (100.1 {{trace protocol=protocol-v5 run=O-lv_schutterwald-prodist-x0.10 method=deterministic field=binding_constraint}} %) | n/a | baseline_infeasible: undervoltage@bus_1354 (0.9172 {{trace protocol=protocol-v5 run=O-lv_schutterwald-prodist-x0.50 method=deterministic field=error}} pu) | 6 / 6 / n/a |
+| simbench_lv_rural1 | 2.266 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 2.016 {{trace protocol=protocol-v5 run=O-simbench_lv_rural1-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0500 {{trace protocol=protocol-v5 run=O-simbench_lv_rural1-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 2.570 {{trace protocol=protocol-v5 run=O-simbench_lv_rural1-prodist-x0.50 method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.3 {{trace protocol=protocol-v5 run=O-simbench_lv_rural1-prodist-x0.50 method=deterministic field=binding_constraint}} %) | 2 / 2 / 2 (base 2) |
+| simbench_lv_semiurb4 | 1.422 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.172 {{trace protocol=protocol-v5 run=O-simbench_lv_semiurb4-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0502 {{trace protocol=protocol-v5 run=O-simbench_lv_semiurb4-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 1.852 {{trace protocol=protocol-v5 run=O-simbench_lv_semiurb4-prodist-x0.50 method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v5 run=O-simbench_lv_semiurb4-prodist-x0.50 method=deterministic field=binding_constraint}} pu) | 4 / 4 / 4 (base 4) |
+| simbench_lv_urban6 | 1.570 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.281 {{trace protocol=protocol-v5 run=O-simbench_lv_urban6-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v5 run=O-simbench_lv_urban6-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 1.961 {{trace protocol=protocol-v5 run=O-simbench_lv_urban6-prodist-x0.50 method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.2 {{trace protocol=protocol-v5 run=O-simbench_lv_urban6-prodist-x0.50 method=deterministic field=binding_constraint}} %) | 3 / 3 / 3 (base 3) |
+
+### 3.3 Group P: source voltage 1.05 pu against the base
+
+The column "Default source voltage in base" is the network's own default (`source_vm_pu_default` of the P
+row), which the v2 row ran at.
+
+| Network | Base (v2 A): lambda_max | Base binding constraint | Default source voltage in base | P: source voltage {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=params.source_vm_pu}} pu: lambda_max | P binding constraint | Rank base / P |
+|---|---|---|---|---|---|---|
+| cigre_lv | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.0 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.305 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0502 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 7 / 5 |
+| kerber_landnetz | 1.297 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.0 {{trace protocol=protocol-v5 run=P-kerber_landnetz-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.250 {{trace protocol=protocol-v5 run=P-kerber_landnetz-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0503 {{trace protocol=protocol-v5 run=P-kerber_landnetz-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 5 / 6 |
+| kerber_vorstadt | 2.453 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=lambda_max}} | trafo_loading@trafo_0 (100.3 {{trace protocol=protocol-v2 run=A-kerber_vorstadt-prodist_m8_bt method=deterministic field=binding_constraint}} %) | 1.0 {{trace protocol=protocol-v5 run=P-kerber_vorstadt-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.242 {{trace protocol=protocol-v5 run=P-kerber_vorstadt-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_284 (1.0500 {{trace protocol=protocol-v5 run=P-kerber_vorstadt-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 1 / 7 |
+| lv_schutterwald | 1.289 {{trace protocol=protocol-v2 run=A-lv_schutterwald-prodist_m8_bt method=deterministic field=lambda_max}} | trafo_loading@trafo_3 (100.7 {{trace protocol=protocol-v2 run=A-lv_schutterwald-prodist_m8_bt method=deterministic field=binding_constraint}} %) | 0.965 {{trace protocol=protocol-v5 run=P-lv_schutterwald-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.898 {{trace protocol=protocol-v5 run=P-lv_schutterwald-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_1354 (1.0503 {{trace protocol=protocol-v5 run=P-lv_schutterwald-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 6 / 1 |
+| simbench_lv_rural1 | 2.266 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_rural1-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.025 {{trace protocol=protocol-v5 run=P-simbench_lv_rural1-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.391 {{trace protocol=protocol-v5 run=P-simbench_lv_rural1-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_4 (1.0500 {{trace protocol=protocol-v5 run=P-simbench_lv_rural1-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 2 / 4 |
+| simbench_lv_semiurb4 | 1.422 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_semiurb4-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.025 {{trace protocol=protocol-v5 run=P-simbench_lv_semiurb4-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.406 {{trace protocol=protocol-v5 run=P-simbench_lv_semiurb4-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_42 (1.0501 {{trace protocol=protocol-v5 run=P-simbench_lv_semiurb4-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 4 / 3 |
+| simbench_lv_urban6 | 1.570 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.025 {{trace protocol=protocol-v5 run=P-simbench_lv_urban6-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.453 {{trace protocol=protocol-v5 run=P-simbench_lv_urban6-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_18 (1.0501 {{trace protocol=protocol-v5 run=P-simbench_lv_urban6-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 3 / 2 |
+
+## 4. What the results mean
+
+* The ordering of the networks is **not stable under the source voltage**: it is already different at
+  1.04 pu and reverses at 1.05 pu. Capacity at a source voltage near the upper band edge is limited by the
+  voltage rise from a high starting voltage, which is a different problem from the one that sets the order
+  at the defaults. A statement that one network hosts more PV than another needs the source voltage next to
+  it.
+* It is **only moderately stable under the transformer limit and the PV power factor**: tau-b between 0.71
+  and 0.81, i.e. 2 to 3 of the 21 network pairs swap order (0.81 is 2 pairs, 0.71 is 3 pairs), with the
+  first rank (`kerber_vorstadt`) and the last (`cigre_lv`) unchanged in group N. The transformer limit
+  affects the capacity of only `kerber_vorstadt` and `lv_schutterwald`; for the other five the limit is
+  irrelevant in the range tested.
+* It is **stable under the operating point (load scale)** in the range 0.10 to 0.50, for the networks that
+  stay feasible. This concerns the order, not the level: every network changes capacity with the load
+  scale (section 3.2).
+* None of this is a verdict by a threshold; no threshold exists yet.
+
+## 5. Limits
+
+* n = 7 networks. Tau-b on seven items is coarse: with no ties, each pair of networks that swap order moves
+  tau-b by 2 / 21 (about 0.10), and the whole range from "unchanged" to "reversed" is 21 pairs. The seven
+  networks are a convenience panel, not a sample of feeders; nothing here is a statement about LV networks
+  in general.
+* The rows are deterministic (one capacity per network and level). There is no interval. Each capacity is the
+  lower end of a bisection bracket of width 0.01 in lambda, and two capacities whose difference is at or
+  below 0.01 are a tie (`docs/HYPOTHESES.md`, "Measurement resolution"). The tau-b above treats every
+  order as strict. At least one pair is inside that resolution: in the base ranking `kerber_landnetz` and
+  `lv_schutterwald` (ranks 5 and 6) differ by 0.0078 in lambda, so their order is a tie, and the same pair
+  is within 0.01 at O levels 0.15, 0.20, 0.30 and 0.40. Other near-ties: `lv_schutterwald` and
+  `simbench_lv_rural1` at H 1.04 pu, `kerber_landnetz` and `kerber_vorstadt` at P 1.05 pu. A rank
+  change that rests only on such a pair is not meaningful. The "one-place shifts" of
+  `kerber_landnetz` in group N do not rest on this pair alone, but this was not checked for every row of
+  G and H.
+* Group H at 1.04 pu and group P at 1.05 pu sit at or next to the upper band edge, 1.05 pu of
+  `prodist_m8_bt`. At a source voltage of 1.05 pu the base voltage is already at the limit, so capacities of
+  a few tenths of lambda mean that little PV can be added; the P ranking is a ranking of small headroom and
+  should not be over-read.
+* The base ranking uses each network's default source voltage, so a sweep level is compared with a ranking
+  taken at a different voltage for some networks (section 1).
+* Post hoc: the rules and the comparison were written after the results were seen (DEV-14). The result is
+  descriptive, not a confirmatory test.
+* The sweeps are deterministic snapshot sweeps; they say nothing about the time-series (annual) behaviour of
+  the ranking.
+* The analyzer report on `data/protocol-v5` has **not been regenerated on this machine**: `data/protocol-v5`
+  is not present here. The rank and tau-b values in this file come from the committed provenance summary and
+  were recomputed by us, not by `scripts/analyze_protocol.py`. The tags citing v5 rows cannot be resolved
+  by `scripts/check_traceability.py` on this machine either (see `CHANGELOG.md`).
+
+## 6. Status of checklist item A5
+
+A5 asks that sweeps exist for the transformer limit (100 to 180 %), the operating point (0.10 to 0.50), the
+source voltage (1.00 to 1.05 pu) and the power factor, and that the report says whether the ranking of the
+networks is stable. The sweeps exist (v5 groups N, O, P and v3 groups G, H, with the v2 group A base). The
+statement "stable or not" by a rule does not: no threshold is set, so the analyzer report prints "stability
+rule not frozen". **A5 is not satisfied until the analyzer report with a threshold exists.** The owner
+sets the threshold (a post hoc decision, to be logged), regenerates the report on `data/protocol-v5`, and
+only then can this file be updated.
