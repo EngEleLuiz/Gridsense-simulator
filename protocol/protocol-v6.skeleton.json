@@ -83,8 +83,8 @@
    "group": "Q_br_voltage_base",
    "hypothesis": "H-BR1",
    "metric": "difference of the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`, per feeder",
-   "runnable_with_current_runner": false,
-   "runner_gap": "The duration criteria (--qsts-criterion, --qsts-criterion-file) enter QSTS runs only. A deterministic run reads the voltage band of --framework and ignores them, so the two runs below would return the same capacity. See docs/PROTOCOL_V6_PLAN.md, gap 1.",
+   "runnable_with_current_runner": true,
+   "runner_gap": "Solved by the study option --nominal-pair (docs/PROTOCOL_V6_PLAN.md, gap 1). A deterministic run reads the voltage band of --framework, not the duration criteria, so the two arms differ only through that option: the phase-neutral arm keeps the built-in band of prodist_m8_bt (0.92-1.05 pu, which rounds 202/220 = 0.9182), the line-line arm reads --nominal-pair 220/380 (350-399 V over 380 V = 0.9211-1.05 pu). Both arms share the upper edge 1.05 pu, so the capacities differ only where the lower edge binds or the baseline is infeasible. Whether this satisfies the frozen H-BR1 text ('deterministic capacity', 'difference of the capacity under prodist_m8_drp_drc and prodist_m8_drp_drc_380v') is for the owner to record as a deviation row.",
    "runs": [
     {
      "args_template": [
@@ -107,13 +107,12 @@
       "--framework",
       "prodist_m8_bt",
       "--load-scale",
-      "<OWNER: operating point, load scale>",
-      "--qsts-criterion",
-      "prodist_m8_drp_drc"
+      "<OWNER: operating point, load scale>"
      ],
      "criterion": "prodist_m8_drp_drc",
      "estimate_min": "<OWNER: estimate_min from a timing run>",
      "name_template": "Q-{feeder}-m8-phase-neutral",
+     "nominal_pair": null,
      "per_feeder": true,
      "requires": [
       "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
@@ -141,14 +140,13 @@
       "prodist_m8_bt",
       "--load-scale",
       "<OWNER: operating point, load scale>",
-      "--qsts-criterion-file",
-      "protocol/criteria/prodist_m8_380v.json",
-      "--qsts-criterion",
-      "prodist_m8_drp_drc_380v"
+      "--nominal-pair",
+      "220/380"
      ],
      "criterion": "prodist_m8_drp_drc_380v",
      "estimate_min": "<OWNER: estimate_min from a timing run>",
      "name_template": "Q-{feeder}-m8-line-line",
+     "nominal_pair": "220/380",
      "per_feeder": true,
      "requires": [
       "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"

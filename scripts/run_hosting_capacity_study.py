@@ -88,6 +88,7 @@ from gridsense_sim.hosting_capacity import (
 )
 from gridsense_sim.hosting_capacity import limits as _limits_module
 from gridsense_sim.hosting_capacity.allocation import MIN_PV_POWER_FACTOR
+from gridsense_sim.hosting_capacity.limits import PRODIST_M8_BT_BY_NOMINAL
 from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA, load_criterion_file
 from gridsense_sim.hosting_capacity.qsts import DEFAULT_STEPS_PER_DAY, DEFAULT_TOTAL_STEPS
 from gridsense_sim.hosting_capacity.qsts_duration import find_hosting_capacity_duration, result_to_dict
@@ -114,6 +115,8 @@ logger = logging.getLogger("gridsense_sim.run_hosting_capacity_study")
 PAYLOAD_SCHEMA_VERSION = 2
 DEFAULT_MAX_TRAFO_LOADING_PERCENT = 100.0   # NetworkLimits default; an engineering assumption (no Module 8 source)
 METHODS: tuple[str, ...] = ("deterministic", "stochastic", "qsts")
+# --nominal-pair choices: the keys of limits.PRODIST_M8_BT_BY_NOMINAL as "<phase-neutral V>/<line-line V>".
+NOMINAL_PAIRS: tuple[str, ...] = tuple(f"{pn}/{ll}" for pn, ll in sorted(PRODIST_M8_BT_BY_NOMINAL))
 
 HC_BRONZE_SCHEMA = pa.schema(
     [
@@ -153,8 +156,9 @@ def _trafo_limit_override(percent: float | None):
         return
     original = _limits_module.limits_for
 
-    def overridden(network_name: str, framework: str | None = None):
-        return dataclasses.replace(original(network_name, framework), max_trafo_loading_percent=percent)
+    def overridden(network_name: str, framework: str | None = None, nominal_pair: tuple[int, int] | None = None):
+        return dataclasses.replace(original(network_name, framework, nominal_pair),
+                                   max_trafo_loading_percent=percent)
 
     def rebind(old, new) -> None:
         for name, module in list(sys.modules.items()):
@@ -194,6 +198,9 @@ def _reject_unsupported_three_phase(kw: dict) -> None:
     if kw.get("pv_power_factor", 1.0) != 1.0:
         raise ValueError(f"pv_power_factor={kw['pv_power_factor']} is not supported for three-phase "
                          "networks (--pv-power-factor needs a balanced network).")
+    if kw.get("nominal_pair") is not None:
+        raise ValueError("nominal_pair is not supported for three-phase networks "
+                         "(--nominal-pair needs a balanced network).")
 
 
 def _run_deterministic(net: pp.pandapowerNet, network: str, kw: dict) -> dict:
@@ -521,7 +528,8 @@ def _failed_conditions(network: str, params: dict, method: str) -> dict:
     """Criterion and operating point of a failed run, so the failure is
     still attributable (e.g. "PRODIST at nominal load: infeasible")."""
     try:
-        lim = limits_for(network, params.get("framework"))
+        pair = params.get("nominal_pair")
+        lim = limits_for(network, params.get("framework"), tuple(pair) if pair else None)
     except ValueError:
         return {"network_name": network, "framework": params.get("framework")}
     return {
@@ -756,6 +764,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--methods", nargs="+", default=list(METHODS), choices=METHODS)
     p.add_argument("--framework", default=None, choices=sorted(FRAMEWORKS),
                    help="Voltage framework; default = network default (see limits.py).")
+    p.add_argument("--nominal-pair", default=None, choices=NOMINAL_PAIRS, metavar="PN/LL",
+                   help="Deterministic runs with --framework prodist_m8_bt: read the Module 8 Annex 8.A band of "
+                        "this nominal pair (phase-neutral V / line-line V) on the line-line base, e.g. 220/380 = "
+                        "350-399 V over 380 V. Choices: " + ", ".join(NOMINAL_PAIRS) + " (230/400 is a transfer, "
+                        "not in the regulation). Default: the framework's own band (0.92-1.05 pu), "
+                        "so existing runs are unchanged.")
     p.add_argument("--load-scale", type=float, default=None,
                    help="Load multiplier at the critical operating point (deterministic/stochastic). "
                         f"Default {DEFAULT_CRITICAL_LOAD_SCALE} for balanced networks; 1.0 (the snapshot "
@@ -854,6 +868,11 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         parser.error(f"--bdgd-source {args.bdgd_source} does not exist")
     if not args.bdgd_source and (args.bdgd_transformer or args.bdgd_mv_kv is not None):
         parser.error("--bdgd-transformer and --bdgd-mv-kv only apply with --bdgd-source")
+    if args.nominal_pair is not None:
+        if args.framework != "prodist_m8_bt":
+            parser.error("--nominal-pair needs --framework prodist_m8_bt")
+        if set(args.methods) != {"deterministic"}:
+            parser.error("--nominal-pair applies to deterministic runs only: use --methods deterministic")
     checks = [
         (args.load_scale is None or args.load_scale > 0, "--load-scale must be > 0"),
         (args.tolerance > 0, "--tolerance must be > 0"),
@@ -999,6 +1018,9 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
     if args.load_scale is None:
         args.load_scale = 1.0 if three_phase else DEFAULT_CRITICAL_LOAD_SCALE
     det_scales: dict[str, Any] = {"load_scale": args.load_scale}
+    pair_kw: dict[str, Any] = {}   # only set when requested: rows of runs without the option keep their params
+    if args.nominal_pair is not None:
+        pair_kw["nominal_pair"] = tuple(int(v) for v in args.nominal_pair.split("/"))
     if three_phase:
         det_scales.update({"phase_model": args.phase_model, "source_vm_pu": args.source_vm_pu})
     qsts_series_info = None
@@ -1050,7 +1072,7 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
                     cp.step, real.local_index[cp.step], cp.load_mult, cp.pv_mult)
     if three_phase:
         try:  # fail before any power flow, not per method after the network is built
-            _reject_unsupported_three_phase({**common, **det_scales})
+            _reject_unsupported_three_phase({**common, **det_scales, **pair_kw})
         except ValueError as exc:
             raise SystemExit(str(exc)) from None
     if real is not None and "qsts" in args.methods:
@@ -1093,7 +1115,7 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
         methods=args.methods,
         run_id=str(uuid.uuid4()),
         run_timestamp=datetime.now(timezone.utc).isoformat(),
-        deterministic_kwargs={**common, **det_scales},
+        deterministic_kwargs={**common, **det_scales, **pair_kw},
         stochastic_kwargs={
             **common,
             **det_scales,

@@ -151,7 +151,12 @@ criterion only knowingly; the quality report states the approximation. The quali
 (`stats`) records `voltage_level`, both nominal voltages, the Annex table, the default base
 and the name of the criterion for each base. The two JSON criteria are not registered by
 the package: pass the file with `--qsts-criterion-file` and the name with
-`--qsts-criterion` (the built-in `prodist_m8_drp_drc` needs neither).
+`--qsts-criterion` (the built-in `prodist_m8_drp_drc` needs neither). Those options enter QSTS runs only. A
+**deterministic** run reads the band of `--framework` instead; `--nominal-pair 220/380` (with
+`--framework prodist_m8_bt`) makes it read the line-line column of Table 5, 350-399 V over 380 V =
+0.9211-1.05 pu, while without the option the built-in band is 0.92-1.05 pu (the 220 V column with its lower
+edge rounded from 0.9182). The upper edge is 1.05 pu in both, so the two deterministic capacities differ only
+where the lower edge binds or the baseline is infeasible.
 A feeder at another voltage (254/127, 440/220, 208/120 V, ...) is built but reported as
 `VOLTAGE_LEVEL_UNSUPPORTED`: no table is selected and none is guessed.
 

@@ -21,7 +21,7 @@ Group letters continue after P of protocol v5. Each group runs once per selected
 
 | Hypothesis | Group | What is compared | Runnable with the current runner |
 |---|---|---|---|
-| H-BR1 | Q_br_voltage_base | `prodist_m8_drp_drc` against `prodist_m8_drp_drc_380v`, per 380/220 V feeder | no, see gap 1 |
+| H-BR1 | Q_br_voltage_base | `prodist_m8_drp_drc` against `prodist_m8_drp_drc_380v`, per 380/220 V feeder | yes, with `--nominal-pair` (gap 1) |
 | H-BR2 | R_br_qsts_duration | QSTS capacity under `prodist_m8_drp_drc` against `prodist_m8_zero_tolerance` | no, see gap 2 |
 | H-BR3 | S_br_binding_constraint | binding constraint of the deterministic run against transformer rating | yes |
 | H-BR4 | T_br_allocation | stochastic against deterministic at one operating point, plus the adoption ranges and 200 scenarios of group J of v3 | yes |
@@ -77,16 +77,23 @@ It does read a BDGD source (`--bdgd-source`, `--bdgd-transformer`, `--bdgd-mv-kv
 `--bdgd-vk-percent`, `--bdgd-source-label`), builds one balanced network per transformer in process and supports the
 `requires` field for input paths.
 
-1. **H-BR1 is degenerate as written.** The duration criteria (`--qsts-criterion`, `--qsts-criterion-file`) enter QSTS runs only. A
-   deterministic run uses the band of `--framework`, which is the per-unit scale of the bus, so the runs of group Q with
-   the two criteria return the same capacity and the difference would be zero for a reason that has nothing to do with the
-   hypothesis. `limits.py` has a per-nominal-pair band (`nominal_pair`) that the study options do not expose. Choices: a new
-   study option for the base of a deterministic run (code and test), or QSTS runs (needs the series of gap 2). The frozen text says
-   deterministic, so either choice is recorded as a new deviation row.
+1. **H-BR1 base of the band (solved by an option, deviation row still open).** The duration criteria (`--qsts-criterion`,
+   `--qsts-criterion-file`) enter QSTS runs only, and a deterministic run uses the band of `--framework`, so two deterministic
+   runs under the two criteria would return the same capacity. The study CLI now has `--nominal-pair` (default none, so every
+   existing run is unchanged), which passes the `nominal_pair` argument of `limits_for` to the deterministic search and needs
+   `--framework prodist_m8_bt` and `--methods deterministic`. Group Q uses it as follows: the phase-neutral run has no option
+   (band 0.92-1.05 pu, the 220 V column with its lower edge rounded) and the line-line run has `--nominal-pair 220/380`
+   (350-399 V over 380 V = 0.9211-1.05 pu); the `--qsts-criterion*` arguments were removed from both runs because they
+   do nothing in a deterministic run. The row records `prodist_m8_bt@220/380` in `criterion_framework` and the band in
+   `v_min_pu` and `v_max_pu`. Limits to state with the result: the two bands share the upper edge 1.05 pu, so the capacities
+   differ only where the lower edge binds or the baseline is infeasible (on the synthetic test feeder both are bound by
+   overvoltage and equal). The frozen text names the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`,
+   which are duration criteria; whether the two band readings stand in for them is a deviation-row decision for the owner.
 2. **H-BR2 has no series.** QSTS on a BDGD feeder needs `--qsts-series`; `--qsts-network-profiles` is for SimBench only, and a
    per-consumer series from the typical curves (`CRVCRG`) is not implemented. Group R stays in the skeleton and the result is "untested".
 3. **Band edge.** `prodist_m8_bt` keeps the rounded lower edge of its built-in band (documented in `limits.py`), so group S reads the
-   line-line column only approximately at the lower edge.
+   line-line column only approximately at the lower edge. For group Q only the phase-neutral run (no `--nominal-pair`) is affected: its
+   lower edge is 0.92 pu instead of 202/220 = 0.9182; the line-line run computes 350/380 from volts.
 4. **Feeder naming.** One run per feeder needs one `--bdgd-transformer`; the runner does not run `gridsense-bdgd build`, so the quality
    report and the transformer rating needed by H-BR3 come from that command. Whether the result row carries the rating was not checked.
 5. **Analysis.** `scripts/analyze_protocol.py` has no H-BR evaluator, and its hypothesis checks are keyed to groups of v2 and v3. The
