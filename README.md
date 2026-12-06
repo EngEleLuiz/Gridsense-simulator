@@ -81,7 +81,7 @@ Rows without a trace tag in an earlier version of this table now trace to
 `protocol-v4` (`docs/EXPERIMENT_PROTOCOL.md`), run at one commit with the
 seed fixed. **Correction to the stochastic row** (reported, not silent): it
 used to read about 0.44 (95 % CI 0.28 to 0.53) and about 0.30 MW, copied from
-`docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); it now reads
+`docs/archive/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); it now reads
 0.453 (95 % distribution-free order-statistic interval 0.305 to 0.547, n = 40, seed 42) and 0.311 MW, the values of
 `protocol-v4` run `L-cigre_lv-prodist-n40` (default tolerance 0.01; its run
 marker records commit `a8b1731`, not the commit that holds this README).
@@ -104,7 +104,7 @@ far less than load-proportional allocation.
 CAVEAT: both findings rest on one network (`cigre_lv`, n = 1 < 30), so they are indications, not
 conclusions; the cross-network checks of `scripts/analyze_protocol.py` carry their own n and caveat.
 
-**Post-merge code review** ([`docs/CODE_REVIEW_phase6-bugfix.md`](docs/CODE_REVIEW_phase6-bugfix.md)),
+**Post-merge code review** ([`docs/archive/CODE_REVIEW_phase6-bugfix.md`](docs/archive/CODE_REVIEW_phase6-bugfix.md)),
 all fixed with regression tests: unenergized buses are reported as
 violations (`isolated@bus_N`); a stochastic result is comparable only
 with a finite confidence interval; the Silver layer judges exactly the
@@ -420,7 +420,7 @@ gridsense-simulator/
 │   ├── DATASETS.md                  # sources, licences, measured quirks, QC, series pipeline
 │   ├── ACCELERATION.md              # Phase 8: batched solver, GPU setup, benchmark, acceptance
 │   ├── BDGD.md                      # Phase 8: Brazilian feeders from ANEEL's BDGD
-│   └── CODE_REVIEW_phase6-bugfix.md # post-merge review, open issues
+│   └── archive/CODE_REVIEW_phase6-bugfix.md  # archived post-merge review (dated)
 ├── simulator/
 │   ├── gridsense_sim/
 │   │   ├── hosting_capacity/        # limits, scope, violations, baseline, search,

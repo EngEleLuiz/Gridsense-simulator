@@ -95,7 +95,7 @@ commit) and pushes it.
   keeps the numbers as historical, untraced records. The Ausgrid input file is not available locally.
 - README "Current numbers", stochastic p10 row (`cigre_lv`, PRODIST M8 BT, x0.25, seed 42, n = 40):
   lambda 0.44 to 0.453, 95 % CI 0.28-0.53 to 0.305-0.547, total PV 0.30 to 0.311 MW. The old values
-  were taken from `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
+  were taken from `docs/archive/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
   the stored protocol-v4 run `L-cigre_lv-prodist-n40` (tolerance 0.01; its marker records commit
   a8b1731). Probable cause, not stored: a local re-run with `--tolerance 0.05` gave 0.4375
   [0.28125; 0.53125] (grid 1/32 against 1/128), but the review document does not state its
