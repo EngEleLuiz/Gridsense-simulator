@@ -14,6 +14,21 @@ One command regenerates everything, so no number or figure is typed by hand:
 ``fig_*.pdf/png``  with ``--figures`` (needs matplotlib: ``pip install -e
                    "simulator[plots]"``); every figure carries the protocol
                    id and the commits of the rows it shows
+``convergence.csv`` the p10 and the width of its bootstrap interval versus the
+                   number of scenarios (checklist A6), when a run has at least
+                   8 scenario or weekly capacities
+
+Statistical reporting (checklist A6)
+------------------------------------
+Every reported capacity gets a row with n, what n counts, the run seed, the
+interval method, the number of resamples and the bootstrap seed. ``--check-n``
+turns the sample-size floors into an exit code: n < 100 flags a group,
+n < 500 flags a headline group (a group cited in the README table "Current
+numbers"), and n < 30 additionally needs the caveat string that the report
+writes next to the value. The per-scenario capacities of a stochastic run are
+not in the stored payload (only its order-statistic CI), so the bootstrap
+interval of a stochastic row appears only when the payload carries
+``scenario_lambdas``; the report says so instead of inventing an interval.
 
 Reading the output
 ------------------
@@ -35,6 +50,7 @@ import argparse
 import csv
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -42,8 +58,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "simulator"))
 
 from gridsense_sim.analysis import (  # noqa: E402
+    BOOTSTRAP_METHOD,
     ResultRecord,
     block_bootstrap_quantile,
+    bootstrap_quantile_ci,
+    competition_ranks,
+    convergence_curve,
+    kendall_tau_b,
     load_results,
     paired_summary,
     relative_effect,
@@ -54,6 +75,11 @@ Records = dict[tuple[str, str], ResultRecord]
 PRIMARY, TAU0, CONTRAST = "prodist_m8_drp_drc", "prodist_m8_zero_tolerance", "en50160_weekly"
 PANEL_PRIMARY, PANEL_CONTRAST = "prodist_m8_bt", "en50160_envelope"
 MIN_WEEKS_FOR_BOOTSTRAP = 8
+FLOOR_CAVEAT, FLOOR_ANY, FLOOR_HEADLINE = 30, 100, 500    # n below which a caveat / a flag is required
+BLOCK_METHOD = "percentile bootstrap, circular block resampling of weeks (block 4)"
+WEEKLY_CONVERGENCE_METHOD = ("percentile bootstrap, iid resampling of weeks "
+                             "(width understated: weeks are autocorrelated)")
+ORDER_STAT_METHOD = "distribution-free order-statistic interval (stored in the result)"
 
 
 # --------------------------------------------------------------------------- helpers
@@ -292,6 +318,320 @@ def sensitivity_table(protocol: dict, sens: Records, base: Records, tolerance: f
     return out
 
 
+
+# --------------------------------------------------------------------------- statistical reporting (A6)
+def headline_runs(readme_text: str) -> set[tuple[str, str]]:
+    """``(protocol id, run)`` pairs cited in the README table "Current numbers".
+
+    The scan stops at the "Provisional rows" paragraph (not headline) and reads the trace tags
+    of the table, so the set follows the README instead of a list kept by hand.
+    """
+    start = readme_text.find("**Current numbers**")
+    if start < 0:
+        return set()
+    end = readme_text.find("**Provisional rows", start)
+    block = readme_text[start:end if end > start else len(readme_text)]
+    return set(re.findall(r"\{\{trace protocol=(\S+) run=(\S+) method=", block))
+
+
+def small_n_caveat(n: int, unit: str) -> str:
+    """The sentence that must accompany any value resting on fewer than 30 units."""
+    return (f"CAVEAT n = {n} {unit} (< {FLOOR_CAVEAT}): too few for a conclusion about a distribution; "
+            "read the value as one case, with the interval as indicative only.")
+
+
+def floor_flags(n: int | None, headline: bool) -> list[str]:
+    """Floor flags of a sample size: ``SMALL_N`` (< 30), ``BELOW_100`` and ``HEADLINE_BELOW_500``."""
+    if n is None:
+        return ["N_UNKNOWN"]
+    out = []
+    if n < FLOOR_CAVEAT:
+        out.append("SMALL_N")
+    if n < FLOOR_ANY:
+        out.append("BELOW_100")
+    if headline and n < FLOOR_HEADLINE:
+        out.append("HEADLINE_BELOW_500")
+    return out
+
+
+def _interval(d: dict | None, method: str, seed: int) -> dict | None:
+    """Interval of a bootstrap result; ``seed`` is the analysis seed when the result does not carry one."""
+    if not d:
+        return None
+    return {"method": method, "low": d["low"], "high": d["high"], "confidence": d["confidence"],
+            "n_boot": d.get("n_boot"), "seed": d.get("seed", seed)}
+
+
+def statistical_units(records: Records, groups: dict[str, str], weekly: list[dict], seed: int, n_boot: int,
+                      headline: set[tuple[str, str]], tolerance: float) -> list[dict]:
+    """One row per reported capacity: n, run seed, interval method, resamples, bootstrap seed, interval."""
+    weekly_by_run = {w["run"]: w for w in weekly}
+    out = []
+    for (run, method), rec in sorted(records.items()):
+        base = {"group": groups.get(run, "(ungrouped)"), "run": run, "network": rec.network, "method": method,
+                "headline": (rec.protocol, run) in headline, "status": rec.status,
+                "run_seed": rec.extra.get("seed")}
+        if rec.status != "ok":
+            continue
+        rows: list[dict] = []
+        if method == "stochastic":
+            q = rec.alpha or 0.10
+            samples = rec.extra.get("scenario_lambdas")
+            boot = reason = None
+            if samples and len(samples) >= MIN_WEEKS_FOR_BOOTSTRAP:
+                boot = bootstrap_quantile_ci(samples, q, n_boot=n_boot, seed=seed)
+            elif samples:
+                reason = f"fewer than {MIN_WEEKS_FOR_BOOTSTRAP} scenario capacities"
+            else:
+                reason = "per-scenario capacities are not stored in the result payload"
+            stored = ({"method": ORDER_STAT_METHOD, "low": rec.ci_low, "high": rec.ci_high,
+                       "confidence": 0.95, "n_boot": None, "seed": None}
+                      if rec.ci_low is not None and rec.ci_high is not None else None)
+            rows.append({**base, "statistic": f"p{100 * q:g} of scenario capacities", "kind": "scenarios",
+                         "n": rec.n_scenarios, "n_unit": "scenarios", "value": lam(rec),
+                         "bootstrap": _interval(boot, BOOTSTRAP_METHOD, seed),
+                         "bootstrap_unavailable": reason, "stored_interval": stored, "interval_note": None})
+        elif method == "qsts" and rec.weekly_lambdas:
+            n_windows = len(rec.weekly_lambdas) + rec.weekly_censored
+            w = weekly_by_run.get(run) or {}
+            ci = w.get("p10_ci")
+            rows.append({**base, "statistic": "p10 of weekly capacities", "kind": "windows", "n": n_windows,
+                         "n_unit": "weeks", "value": w.get("p10"),
+                         "bootstrap": _interval(ci, BLOCK_METHOD, seed) if ci else None,
+                         "bootstrap_unavailable": None if ci else
+                         f"fewer than {MIN_WEEKS_FOR_BOOTSTRAP} weeks with an exceedance",
+                         "stored_interval": None, "interval_note": None})
+            rows.append({**base, "statistic": "annual capacity (minimum over weeks)", "kind": "windows",
+                         "n": n_windows, "n_unit": "weeks", "value": lam(rec), "bootstrap": None,
+                         "bootstrap_unavailable": "a bootstrap is not valid for an extreme order statistic; "
+                                                  "read `gap` in the weekly table",
+                         "stored_interval": None, "interval_note": None})
+        elif method == "qsts":
+            rows.append({**base, "statistic": "annual capacity (one profile series)", "kind": "series", "n": 1,
+                         "n_unit": "profile series", "value": lam(rec), "bootstrap": None,
+                         "bootstrap_unavailable": "one profile realization: no weekly capacities to resample",
+                         "stored_interval": None, "interval_note": None})
+        else:
+            note = f"none: exact for this network, resolution {tolerance:g} (bisection bracket)"
+            rows.append({**base, "statistic": "capacity", "kind": "deterministic", "n": 1, "n_unit": "solve",
+                         "value": lam(rec), "bootstrap": None, "bootstrap_unavailable": None,
+                         "stored_interval": None, "interval_note": note})
+        for r in rows:
+            if r["kind"] == "deterministic":
+                r["flags"], r["caveat"] = [], None
+            else:
+                r["flags"] = floor_flags(r["n"], r["headline"])
+                r["caveat"] = small_n_caveat(r["n"], r["n_unit"]) if "SMALL_N" in r["flags"] else None
+            out.append(r)
+    return out
+
+
+def group_floors(units: list[dict], headline_groups: set[str] | None = None) -> list[dict]:
+    """Per protocol group: the smallest n among its sampled rows, the floor flags and the caveat."""
+    by_group: dict[str, list[dict]] = {}
+    for u in units:
+        by_group.setdefault(u["group"], []).append(u)
+    out = []
+    for group, rows in sorted(by_group.items()):
+        sampled = [u for u in rows if u["kind"] != "deterministic"]
+        headline = group in (headline_groups or set()) or any(u["headline"] for u in rows)
+        if not sampled:
+            out.append({"group": group, "kind": "deterministic", "n": 1, "n_unit": "solve", "headline": headline,
+                        "runs": sorted({u["run"] for u in rows}), "flags": [], "caveat": None,
+                        "note": "exempt: deterministic, one solve per row (no sampling); a claim across networks "
+                                "is judged by the hypothesis checks"})
+            continue
+        known = [u["n"] for u in sampled if u["n"] is not None]
+        n = min(known) if known else None
+        unit = next((u["n_unit"] for u in sampled if u["n"] == n), sampled[0]["n_unit"])
+        flags = floor_flags(n, headline)
+        out.append({"group": group, "kind": "sampled", "n": n, "n_unit": unit, "headline": headline,
+                    "runs": sorted({u["run"] for u in sampled}), "flags": flags,
+                    "caveat": small_n_caveat(n, unit) if "SMALL_N" in flags else None, "note": None})
+    return out
+
+
+def hypothesis_caveats(hypotheses_: list[dict]) -> list[dict]:
+    """The n < 30 caveat of every evaluated hypothesis check (n is a number of networks)."""
+    out = []
+    for h in hypotheses_:
+        if h["status"] != "evaluated":
+            continue
+        caveat = None
+        if h["n"] < FLOOR_CAVEAT:
+            caveat = small_n_caveat(h["n"], "networks")
+            if h.get("smallest_attainable_p") is not None:
+                caveat += f" Smallest attainable Wilcoxon p: {h['smallest_attainable_p']:.3f}."
+        out.append({"id": h["id"], "n": h["n"], "n_unit": "networks", "caveat": caveat})
+    return out
+
+
+def check_n_failures(groups_: list[dict], hyp: list[dict]) -> list[str]:
+    """The FAIL lines of ``--check-n``: floors not met, and n < 30 without its caveat string."""
+    fails = []
+    for g in groups_:
+        if g["n"] is None and g["kind"] != "deterministic":
+            fails.append(f"FAIL {g['group']}: the number of scenarios is not recorded in the result")
+            continue
+        tags = []
+        if "BELOW_100" in g["flags"]:
+            tags.append(f"n = {g['n']} {g['n_unit']} < {FLOOR_ANY}")
+        if "HEADLINE_BELOW_500" in g["flags"]:
+            tags.append(f"headline group, n = {g['n']} {g['n_unit']} < {FLOOR_HEADLINE}")
+        if "SMALL_N" in g["flags"] and not g["caveat"]:
+            tags.append(f"n < {FLOOR_CAVEAT} without a caveat string")
+        if tags:
+            fails.append(f"FAIL {g['group']}: " + "; ".join(tags)
+                         + " -- do not draw a conclusion from this group; raise n in a new protocol")
+    for h in hyp:
+        if h["n"] < FLOOR_CAVEAT and not h["caveat"]:
+            fails.append(f"FAIL {h['id']}: n = {h['n']} {h['n_unit']} < {FLOOR_CAVEAT} without a caveat string")
+    return fails
+
+
+def check_n_preconditions(headline: set[tuple[str, str]], groups_: list[dict]) -> list[str]:
+    """``--check-n`` must not pass on nothing: without a headline set only the 100 floor would apply."""
+    fails = []
+    if not headline:
+        fails.append("FAIL headline set is empty: the README is missing, has no '**Current numbers**' table or no "
+                     "trace tags in it, so the 500 floor of headline groups cannot be applied "
+                     "(pass --readme with the file that holds the table)")
+    if not any(g["kind"] == "sampled" for g in groups_):
+        fails.append("FAIL no sampled group (stochastic or QSTS) was found in the results directory: "
+                     "nothing was checked against the floors")
+    return fails
+
+
+def convergence_rows(records: Records, seed: int, n_boot: int) -> list[dict]:
+    """p-quantile and bootstrap width versus n, for every run with at least 8 capacities to resample."""
+    out = []
+    for (run, method), rec in sorted(records.items()):
+        if rec.status != "ok":
+            continue
+        if method == "stochastic" and rec.extra.get("scenario_lambdas"):
+            values, q, label = rec.extra["scenario_lambdas"], rec.alpha or 0.10, "scenarios"
+            interval_method = BOOTSTRAP_METHOD
+        elif method == "qsts" and len(rec.weekly_lambdas) >= MIN_WEEKS_FOR_BOOTSTRAP:
+            values, q, label = list(rec.weekly_lambdas), 0.10, "weeks"
+            interval_method = WEEKLY_CONVERGENCE_METHOD
+        else:
+            continue
+        if len(values) < MIN_WEEKS_FOR_BOOTSTRAP:
+            continue
+        for r in convergence_curve(values, q, n_boot=n_boot, seed=seed):
+            out.append({"run": run, "method": method, "statistic": f"p{100 * q:g}", "n_counts": label,
+                        "interval_method": interval_method, **r})
+    return out
+
+
+def statistical_reporting(records: Records, groups: dict[str, str], weekly: list[dict], hyp: list[dict],
+                          seed: int, n_boot: int, headline: set[tuple[str, str]], tolerance: float) -> dict:
+    units = statistical_units(records, groups, weekly, seed, n_boot, headline, tolerance)
+    headline_groups = {groups.get(r.run, "(ungrouped)") for r in records.values() if (r.protocol, r.run) in headline}
+    grp = group_floors(units, headline_groups)
+    hcav = hypothesis_caveats(hyp)
+    return {"floors": {"caveat_below": FLOOR_CAVEAT, "flag_below": FLOOR_ANY, "headline_below": FLOOR_HEADLINE},
+            "bootstrap_seed": seed, "n_boot": n_boot, "headline_runs": sorted(f"{p}/{r}" for p, r in headline),
+            "units": units, "groups": grp, "hypotheses": hcav, "convergence": convergence_rows(records, seed, n_boot),
+            "check_n_failures": check_n_failures(grp, hcav)}
+
+
+# --------------------------------------------------------------------------- ranking stability (A5)
+NOT_FROZEN = "stability rule not frozen"
+_TAU_RULE = re.compile(r"rank[-_ ]tau[-_ ]threshold\s*[:=]\s*(-?\d*\.?\d+)", re.IGNORECASE)
+
+
+def read_rank_tau_threshold(path: Path) -> float | None:
+    """The frozen rule ``rank_tau_threshold: <number>`` of ``docs/HYPOTHESES.md``, or None when it states none.
+
+    The document currently states the rule only in words (a change of rank is reported), so the
+    default is no threshold; writing the line there freezes one without editing this script.
+    """
+    if not path.is_file():
+        return None
+    found = {float(m) for m in _TAU_RULE.findall(path.read_text(encoding="utf-8"))}
+    if len(found) > 1:
+        raise ValueError(f"{path} states more than one rank_tau_threshold ({sorted(found)}); keep one.")
+    value = found.pop() if found else None
+    if value is not None and not -1.0 <= value <= 1.0:
+        raise ValueError(f"{path} states rank_tau_threshold {value:g}, outside [-1, 1] (Kendall tau-b range); "
+                         "fix the line.")
+    return value
+
+
+def _level_key(r: dict) -> tuple[str, str, str, str]:
+    return r["group"], r["factor"], r["method"], json.dumps(r["value"])
+
+
+def ranking_stability(sens_rows: list[dict], threshold: float | None, source: str | None = None) -> dict:
+    """Per factor level: ranking of the networks by capacity against the ranking at the base level.
+
+    A level compares the networks that have a capacity at that level *and* at the base level;
+    the others are listed as missing. Rank 1 is the largest capacity, equal capacities share a
+    rank, and Kendall tau-b handles the ties. The verdict compares tau with ``threshold``; with no
+    threshold there is no verdict.
+    """
+    levels: dict[tuple[str, str, str, str], list[dict]] = {}
+    for r in sens_rows:
+        levels.setdefault(_level_key(r), []).append(r)
+    out = []
+    for key in sorted(levels):
+        rows = levels[key]
+        def net_of(r: dict) -> str:
+            return r["network"] or r["run"]          # a run without a result has no network: name the run
+
+        counts: dict[str, int] = {}
+        for r in rows:
+            counts[net_of(r)] = counts.get(net_of(r), 0) + 1
+
+        def label(r: dict) -> str:
+            return net_of(r) if counts[net_of(r)] == 1 else f"{net_of(r)}/{r['run']}"
+
+        both = [r for r in rows if r["lambda"] is not None and r["lambda_baseline"] is not None]
+        base = {label(r): r["lambda_baseline"] for r in both}
+        lvl = {label(r): r["lambda"] for r in both}
+        k = kendall_tau_b(base, lvl)
+        rb, rl = competition_ranks(base), competition_ranks(lvl)
+        n = k["n"]
+        if n < 2 or k["tau"] is None:
+            caveat = small_n_caveat(n, "networks") + " Kendall tau-b is undefined here (fewer than 2 networks, or " \
+                "all capacities equal in one ranking)."
+        else:
+            caveat = small_n_caveat(n, "networks") + f" Kendall tau-b on {n} networks is indicative only." \
+                if n < FLOOR_CAVEAT else None
+        if threshold is None:
+            verdict = NOT_FROZEN
+        elif k["tau"] is None:
+            verdict = "undefined"
+        else:
+            verdict = "stable" if k["tau"] >= threshold else "not stable"
+        out.append({"group": key[0], "factor": key[1], "method": key[2], "value": rows[0]["value"],
+                    "base_value": rows[0]["base_value"], "n": n, "tau": k["tau"], "variant": k["variant"],
+                    "tied_pairs_base": k["tied_pairs_a"], "tied_pairs_level": k["tied_pairs_b"],
+                    "rank_base": rb, "rank_level": rl,
+                    "changed_rank": {x: [rb[x], rl[x]] for x in sorted(rb) if rb[x] != rl[x]},
+                    "missing": sorted(label(r) for r in rows if r not in both), "caveat": caveat,
+                    "verdict": verdict})
+    factors = []
+    by_factor: dict[tuple[str, str, str], list[dict]] = {}
+    for lv in out:
+        by_factor.setdefault((lv["group"], lv["factor"], lv["method"]), []).append(lv)
+    for (group, factor, method), lvs in sorted(by_factor.items()):
+        taus = [lv["tau"] for lv in lvs if lv["tau"] is not None]
+        verdicts = {lv["verdict"] for lv in lvs}
+        if NOT_FROZEN in verdicts:
+            verdict = NOT_FROZEN
+        elif not taus:
+            verdict = "undefined"
+        else:
+            verdict = "stable" if verdicts == {"stable"} else "not stable" if "not stable" in verdicts else "undefined"
+        factors.append({"group": group, "factor": factor, "method": method, "n_levels": len(lvs),
+                        "min_tau": min(taus) if taus else None, "verdict": verdict})
+    return {"threshold": threshold, "threshold_source": source if threshold is not None else None,
+            "rule": ("verdict = stable when tau >= threshold" if threshold is not None else NOT_FROZEN),
+            "levels": out, "factors": factors}
+
+
 # --------------------------------------------------------------------------- output
 def md_table(headers: list[str], rows: list[list[str]]) -> str:
     lines = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
@@ -365,6 +705,9 @@ def render_markdown(a: dict) -> str:
                 "Thresholds and decision rules are those of `docs/HYPOTHESES.md`.", "",
                 md_table(["id", "statement", "networks supporting", "median effect", "range", "Wilcoxon p"],
                          rows), ""]
+        small = [h for h in a.get("statistical_reporting", {}).get("hypotheses", []) if h["caveat"]]
+        if small:
+            out += [f"* {h['id']}: {h['caveat']}" for h in small] + [""]
     if a.get("sensitivity"):
         out += ["## Sensitivities (one assumption varied per run)", "",
                 md_table(["run", "factor", "value", "lambda", "baseline", "effect", "binding"],
@@ -372,7 +715,98 @@ def render_markdown(a: dict) -> str:
                            fmt(r["lambda"]) if r["lambda"] is not None else r["status"],
                            fmt(r["lambda_baseline"]) if r["lambda_baseline"] is not None else r["status_baseline"],
                            r["effect_cell"], r["binding"] or "-"] for r in a["sensitivity"]]), ""]
+    out += render_ranking_stability(a.get("ranking_stability"))
+    out += render_statistical_reporting(a.get("statistical_reporting"))
     return "\n".join(out) + "\n"
+
+
+def render_ranking_stability(rs: dict | None) -> list[str]:
+    if not rs or not rs["levels"]:
+        return []
+    rule = (f"Stable means tau-b >= {rs['threshold']:g} (source: {rs['threshold_source']})."
+            if rs["threshold"] is not None else
+            f"{NOT_FROZEN}: no tau threshold is set (`--rank-tau-threshold`, or a line `rank_tau_threshold: <number>` "
+            "in `docs/HYPOTHESES.md`), so no verdict is given.")
+    out = ["## Ranking stability under the sensitivities", "",
+           "Networks are ranked by capacity (rank 1 is the largest; equal capacities share a rank) at each level "
+           "of each factor and compared with their ranking at the base level, over the networks that have a "
+           "capacity at both. Kendall tau-b handles the ties. " + rule, "",
+           md_table(["group", "factor", "method", "level", "n networks", "tau-b", "networks that change rank",
+                     "verdict"],
+                    [[lv["group"], lv["factor"], lv["method"], lv["value"], lv["n"], fmt(lv["tau"]),
+                      ", ".join(f"{x} {a}->{b}" for x, (a, b) in lv["changed_rank"].items()) or "none",
+                      lv["verdict"]] for lv in rs["levels"]]), ""]
+    out += ["By factor (smallest tau over its levels):", "",
+            md_table(["group", "factor", "method", "levels", "min tau-b", "verdict"],
+                     [[f["group"], f["factor"], f["method"], f["n_levels"], fmt(f["min_tau"]), f["verdict"]]
+                      for f in rs["factors"]]), ""]
+    notes = sorted({lv["caveat"] for lv in rs["levels"] if lv["caveat"]})
+    out += [f"* {c}" for c in notes]
+    miss = [f"{lv['group']} {lv['factor']}={lv['value']}: {', '.join(lv['missing'])}" for lv in rs["levels"]
+            if lv["missing"]]
+    if miss:
+        out += ["* Left out of a comparison for lack of a capacity at that level or at the base level: "
+                + "; ".join(miss) + "."]
+    return out + [""]
+
+
+def render_statistical_reporting(sr: dict | None) -> list[str]:
+    if not sr:
+        return []
+
+    def interval(u: dict) -> str:
+        b, s = u["bootstrap"], u["stored_interval"]
+        parts = []
+        if b:
+            parts.append(f"{b['method']}: [{fmt(b['low'])}, {fmt(b['high'])}] at {100 * b['confidence']:g} %, "
+                         f"{b['n_boot']} resamples, seed {b['seed']}")
+        if s:
+            parts.append(f"{s['method']}: [{fmt(s['low'])}, {fmt(s['high'])}] at {100 * s['confidence']:g} %")
+        if not parts:
+            parts.append(u["interval_note"] or f"no bootstrap interval: {u['bootstrap_unavailable']}")
+        elif u["bootstrap_unavailable"] and not b:
+            parts.append(f"no bootstrap interval: {u['bootstrap_unavailable']}")
+        return "; ".join(parts)
+
+    f = sr["floors"]
+    out = ["## Statistical reporting (n, seed, interval method)", "",
+           f"Floors: a group with n < {f['flag_below']} is flagged, a headline group with n < "
+           f"{f['headline_below']} is flagged, and n < {f['caveat_below']} carries a caveat string. "
+           "Headline groups are those cited in the README table 'Current numbers'; the bootstrap seed is "
+           f"{sr['bootstrap_seed']} with {sr['n_boot']} resamples; the run seed is the one that generated "
+           "the scenarios. A deterministic row has no scenarios (n = 1 solve) and no sampling interval.", "",
+           md_table(["group", "run", "statistic", "value", "n", "run seed", "interval", "flags"],
+                    [[u["group"], u["run"], u["statistic"], fmt(u["value"]), f"{u['n']} {u['n_unit']}",
+                      "n/a" if u["run_seed"] is None else u["run_seed"], interval(u),
+                      " ".join(u["flags"]) or "-"] for u in sr["units"]]), ""]
+    out += ["### Sample-size floors by group", "",
+            md_table(["group", "headline", "n (smallest)", "flags", "caveat or note"],
+                     [[g["group"], "yes" if g["headline"] else "no",
+                       "-" if g["n"] is None else f"{g['n']} {g['n_unit']}", " ".join(g["flags"]) or "-",
+                       g["caveat"] or g["note"] or "-"] for g in sr["groups"]]), ""]
+    if sr["check_n_failures"]:
+        out += ["`--check-n` would FAIL:", ""] + [f"* {x}" for x in sr["check_n_failures"]] + [""]
+    if sr["convergence"]:
+        out += ["### Convergence of the quantile with the number of scenarios", "",
+                "Each row is the mean over random subsamples of n scenarios (the full sample is one row "
+                "with one repeat); `width` is the bootstrap interval width. The same table is in "
+                "`convergence.csv`.", "",
+                md_table(["run", "statistic", "n", "of", "point", "low", "high", "width", "repeats", "resamples",
+                          "seed"],
+                         [[c["run"], c["statistic"], c["n"], c["n_total"], fmt(c["point"]), fmt(c["low"]),
+                           fmt(c["high"]), fmt(c["width"]), c["n_repeats"], c["n_boot"], c["seed"]]
+                          for c in sr["convergence"]]), ""]
+    return out
+
+
+def write_convergence_csv(path: Path, rows: list[dict]) -> None:
+    fields = ["run", "method", "statistic", "n_counts", "interval_method", "n", "n_total", "point", "low", "high",
+              "width", "n_repeats", "n_boot", "confidence", "seed"]
+    with path.open("w", newline="", encoding="utf-8") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields)
+        w.writeheader()
+        for r in rows:
+            w.writerow({k: r[k] for k in fields})
 
 
 def write_csv(path: Path, records: Records) -> None:
@@ -527,7 +961,10 @@ def make_figures(a: dict, out: Path) -> list[str]:
 
 # --------------------------------------------------------------------------- main
 def analyze(results_dir: Path, protocol: dict | None, tolerance: float, seed: int,
-            sensitivity_dir: Path | None = None, sensitivity_protocol: dict | None = None) -> tuple[dict, Records]:
+            sensitivity_dir: Path | None = None, sensitivity_protocol: dict | None = None, *,
+            n_boot: int = 2000, headline: set[tuple[str, str]] | None = None,
+            rank_tau_threshold: float | None = None,
+            rank_tau_source: str | None = None) -> tuple[dict, Records]:
     records = load_results(results_dir)
     groups = groups_of(protocol)
     panel = panel_table(records, groups, tolerance)
@@ -542,9 +979,12 @@ def analyze(results_dir: Path, protocol: dict | None, tolerance: float, seed: in
         "hypotheses": hypotheses(panel, methods, records, groups, tolerance),
         "source_files": file_hashes(results_dir),
     }
+    a["statistical_reporting"] = statistical_reporting(records, groups, a["weekly"], a["hypotheses"], seed, n_boot,
+                                                       headline or set(), tolerance)
     if sensitivity_dir is not None and sensitivity_protocol is not None:
         sens = load_results(sensitivity_dir)
         a["sensitivity"] = sensitivity_table(sensitivity_protocol, sens, records, tolerance)
+        a["ranking_stability"] = ranking_stability(a["sensitivity"], rank_tau_threshold, rank_tau_source)
         a["sensitivity_inventory"] = inventory(sens)
         a["sensitivity_files"] = file_hashes(sensitivity_dir)
     return a, records
@@ -569,7 +1009,23 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--out", default=None, help="Output directory; default reports/<results dir name>.")
     p.add_argument("--tolerance", type=float, default=None,
                    help="Search resolution; default: the protocol's fixed_parameters.tolerance, else 0.01.")
-    p.add_argument("--seed", type=int, default=0, help="Seed of the block bootstrap.")
+    p.add_argument("--seed", type=int, default=0,
+                   help="Seed of every bootstrap (weekly block bootstrap, iid scenario bootstrap) and of the "
+                        "convergence curve.")
+    p.add_argument("--rank-tau-threshold", type=float, default=None,
+                   help="Kendall tau-b at or above which a ranking of the networks under a sensitivity is called "
+                        "stable (-1 to 1); default: the rank_tau_threshold line of docs/HYPOTHESES.md, else no "
+                        "verdict ('stability rule not frozen').")
+    p.add_argument("--hypotheses", default=None, help="Hypotheses file read for rank_tau_threshold; "
+                                                       "default docs/HYPOTHESES.md.")
+    p.add_argument("--n-boot", type=int, default=2000,
+                   help="Resamples of the iid scenario bootstrap and the convergence curve (at least 100); "
+                        "the weekly block bootstrap keeps its own 2000.")
+    p.add_argument("--readme", default=None,
+                   help="README whose table 'Current numbers' defines the headline groups; default README.md.")
+    p.add_argument("--check-n", action="store_true",
+                   help="Print the FAIL list of the sample-size floors (n < 100 any group, n < 500 headline group, "
+                        "n < 30 without caveat) and exit 1 when it is not empty.")
     p.add_argument("--figures", action="store_true", help="Also write fig_*.pdf/png (needs matplotlib).")
     args = p.parse_args(argv)
 
@@ -582,18 +1038,51 @@ def main(argv: list[str] | None = None) -> int:
     sens_protocol = _protocol_for(sens_dir, args.sensitivity_protocol) if sens_dir else None
     if sens_dir is not None and sens_protocol is None:
         raise SystemExit("--sensitivity needs its protocol file (--sensitivity-protocol).")
-    a, records = analyze(results_dir, protocol, tolerance, args.seed, sens_dir, sens_protocol)
+    if args.n_boot < 100:
+        raise SystemExit("--n-boot must be at least 100.")
+    readme = Path(args.readme) if args.readme else ROOT / "README.md"
+    if args.readme and not readme.is_file():
+        raise SystemExit(f"README file {readme} does not exist.")
+    headline = headline_runs(readme.read_text(encoding="utf-8")) if readme.is_file() else set()
+    hyp_file = Path(args.hypotheses) if args.hypotheses else ROOT / "docs" / "HYPOTHESES.md"
+    if args.hypotheses and not hyp_file.is_file():
+        raise SystemExit(f"Hypotheses file {hyp_file} does not exist.")
+    if args.rank_tau_threshold is not None and not -1.0 <= args.rank_tau_threshold <= 1.0:
+        raise SystemExit("--rank-tau-threshold must lie in [-1, 1].")
+    try:
+        frozen = read_rank_tau_threshold(hyp_file)
+    except ValueError as exc:
+        raise SystemExit(str(exc)) from exc
+    tau_threshold = args.rank_tau_threshold if args.rank_tau_threshold is not None else frozen
+    tau_source = ("--rank-tau-threshold" if args.rank_tau_threshold is not None else str(hyp_file.name))
+    a, records = analyze(results_dir, protocol, tolerance, args.seed, sens_dir, sens_protocol,
+                         n_boot=args.n_boot, headline=headline, rank_tau_threshold=tau_threshold,
+                         rank_tau_source=tau_source)
 
     out = Path(args.out) if args.out else ROOT / "reports" / results_dir.name
     out.mkdir(parents=True, exist_ok=True)
     write_csv(out / "results.csv", records)
     (out / "tables.md").write_text(render_markdown(a), encoding="utf-8")
+    if a["statistical_reporting"]["convergence"]:
+        write_convergence_csv(out / "convergence.csv", a["statistical_reporting"]["convergence"])
     if args.figures:
         a["figures"] = make_figures(a, out)
     (out / "analysis.json").write_text(json.dumps(a, indent=1, default=str) + "\n", encoding="utf-8")
     inv = a["inventory"]
     print(f"{inv['n_rows']} row(s), {inv['n_citable']} citable, {len(inv['not_citable'])} not citable; "
           f"wrote {out}")
+    if args.check_n:
+        fails = (check_n_preconditions(headline, a["statistical_reporting"]["groups"])
+                 + a["statistical_reporting"]["check_n_failures"])
+        if fails:
+            print(f"check-n: FAIL ({len(fails)})")
+            for line in fails:
+                print(f"  {line}")
+            return 1
+        gs = a["statistical_reporting"]["groups"]
+        print(f"check-n: OK ({sum(g['kind'] == 'sampled' for g in gs)} sampled group(s) meet the floors, "
+              f"{sum(g['kind'] == 'deterministic' for g in gs)} deterministic group(s) exempt; "
+              "only groups present in the results directory are checked)")
     return 0
 
 

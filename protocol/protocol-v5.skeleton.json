@@ -1,0 +1,2503 @@
+{
+ "a5_sweeps": {
+  "operating_point_load_scale": {
+   "base_level": 0.25,
+   "group": "O_operating_point",
+   "levels": [
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.3,
+    0.35,
+    0.4,
+    0.45,
+    0.5
+   ],
+   "range": [
+    0.1,
+    0.5
+   ],
+   "status": "new",
+   "step": 0.05
+  },
+  "power_factor": {
+   "referenced": {
+    "base_level": 1.0,
+    "base_protocol": "protocol-v2",
+    "group": "G_power_factor",
+    "levels": [
+     0.92,
+     0.95
+    ],
+    "protocol": "protocol-v3"
+   },
+   "status": "exists in protocol-v3, not repeated"
+  },
+  "source_voltage_pu": {
+   "group": "P_source_voltage_gap",
+   "levels": [
+    1.0,
+    1.02,
+    1.04,
+    1.05
+   ],
+   "new_levels": [
+    1.05
+   ],
+   "range": [
+    1.0,
+    1.05
+   ],
+   "referenced": {
+    "group": "H_source_voltage",
+    "levels": [
+     1.0,
+     1.02,
+     1.04
+    ],
+    "protocol": "protocol-v3"
+   },
+   "status": "partly in protocol-v3 group H; the rest is new"
+  },
+  "transformer_limit_percent": {
+   "base_level": 100,
+   "group": "N_trafo_limit",
+   "levels": [
+    100,
+    120,
+    140,
+    160,
+    180
+   ],
+   "range": [
+    100,
+    180
+   ],
+   "status": "new",
+   "step": 20,
+   "study_option": "--max-trafo-loading-percent"
+  }
+ },
+ "base_protocol": {
+  "id": "protocol-v2",
+  "output_dir": "data/protocol-v2",
+  "sha256": "69847fe8ee12de8e7a1893e152ca30f3b576c7cb20da398168573da0fbf51303"
+ },
+ "description": "Skeleton for checklist item A5 (sensitivity of dominant assumptions): transformer limit, operating point and the missing upper end of the source-voltage range, each a one-factor change of a protocol-v2 deterministic run. Power factor and the source voltages 1.00 to 1.04 pu are runs of protocol-v3 and are referenced, not repeated. Not frozen: no results, no frozen hash. The owner / judge freezes it before any run.",
+ "fixed_parameters": {
+  "adoption_fraction": [
+   0.3,
+   1.0
+  ],
+  "base_method": "deterministic, prodist_m8_bt (protocol-v2 group A)",
+  "critical_point_pv_fraction": 0.9,
+  "critical_point_rule": "min_load_high_pv",
+  "existing_pv": "remove",
+  "literature_load_scale": 0.25,
+  "london_radius_km": 30,
+  "normalize": "source_peak",
+  "panel": [
+   "cigre_lv",
+   "kerber_landnetz",
+   "kerber_vorstadt",
+   "simbench_lv_rural1",
+   "simbench_lv_semiurb4",
+   "simbench_lv_urban6",
+   "lv_schutterwald"
+  ],
+  "simbench_year_window": [
+   "2016-01-04",
+   357
+  ],
+  "stochastic_alpha": 0.1,
+  "stochastic_scenarios": 60,
+  "tolerance": 0.01
+ },
+ "freeze_checklist": [
+  "write the hypotheses or qualification rules of these sweeps in docs/HYPOTHESES.md before the freeze",
+  "copy this file to protocol/protocol-v5.json, record its SHA-256, and only then run it"
+ ],
+ "frozen": false,
+ "id": "protocol-v5",
+ "output_dir": "data/protocol-v5",
+ "referenced_protocols": [
+  {
+   "id": "protocol-v3",
+   "sha256": "244a3d762b1aab4a0ef98ea75c0452f631ec0cb9f8e7a46f6b704a3da582c911"
+  },
+  {
+   "id": "protocol-v4",
+   "sha256": "a771a27f35d3670721ef77b7185b1a47ab053694ecaa18d0d73fa7abef1e82b7"
+  }
+ ],
+ "runs": [
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-cigre_lv-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-cigre_lv-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-cigre_lv-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-cigre_lv-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_landnetz-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_landnetz-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_landnetz-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_landnetz-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_vorstadt-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_vorstadt-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_vorstadt-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-kerber_vorstadt-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_rural1-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_rural1-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_rural1-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_rural1-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_semiurb4-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_semiurb4-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_semiurb4-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_semiurb4-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_urban6-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_urban6-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_urban6-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-simbench_lv_urban6-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "120"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 120
+   },
+   "group": "N_trafo_limit",
+   "name": "N-lv_schutterwald-prodist-trafo120"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "140"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 140
+   },
+   "group": "N_trafo_limit",
+   "name": "N-lv_schutterwald-prodist-trafo140"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "160"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 160
+   },
+   "group": "N_trafo_limit",
+   "name": "N-lv_schutterwald-prodist-trafo160"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--max-trafo-loading-percent",
+    "180"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 100,
+    "name": "max_trafo_loading_percent",
+    "value": 180
+   },
+   "group": "N_trafo_limit",
+   "name": "N-lv_schutterwald-prodist-trafo180"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-cigre_lv-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_landnetz-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-kerber_vorstadt-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_rural1-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_semiurb4-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-simbench_lv_urban6-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.10"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.1
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.10"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.15"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.15
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.15"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.20"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.2
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.20"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.30"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.3
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.30"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.35"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.35
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.35"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.40"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.4
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.40"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.45"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.45
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.45"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--load-scale",
+    "0.50"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": 0.25,
+    "name": "load_scale",
+    "value": 0.5
+   },
+   "group": "O_operating_point",
+   "name": "O-lv_schutterwald-prodist-x0.50"
+  },
+  {
+   "args": [
+    "--network",
+    "cigre_lv",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-cigre_lv-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-cigre_lv-prodist-src1.05"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_landnetz",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_landnetz-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-kerber_landnetz-prodist-src1.05"
+  },
+  {
+   "args": [
+    "--network",
+    "kerber_vorstadt",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-kerber_vorstadt-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-kerber_vorstadt-prodist-src1.05"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_rural1",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_rural1-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-simbench_lv_rural1-prodist-src1.05"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_semiurb4",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_semiurb4-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-simbench_lv_semiurb4-prodist-src1.05"
+  },
+  {
+   "args": [
+    "--network",
+    "simbench_lv_urban6",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-simbench_lv_urban6-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-simbench_lv_urban6-prodist-src1.05"
+  },
+  {
+   "args": [
+    "--network",
+    "lv_schutterwald",
+    "--methods",
+    "deterministic",
+    "--framework",
+    "prodist_m8_bt",
+    "--source-vm-pu",
+    "1.05"
+   ],
+   "backend": "pandapower",
+   "baseline": {
+    "method": "deterministic",
+    "protocol": "protocol-v2",
+    "run": "A-lv_schutterwald-prodist_m8_bt"
+   },
+   "estimate_min": 1,
+   "factor": {
+    "base_value": "network default",
+    "name": "source_vm_pu",
+    "value": 1.05
+   },
+   "group": "P_source_voltage_gap",
+   "name": "P-lv_schutterwald-prodist-src1.05"
+  }
+ ],
+ "status": "skeleton / not frozen"
+}

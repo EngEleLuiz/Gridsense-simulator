@@ -133,6 +133,98 @@ def block_bootstrap_quantile(weekly_lambdas: Sequence[float], q: float = 0.10, *
             "confidence": confidence, "n": int(n), "block": block, "n_boot": n_boot}
 
 
+BOOTSTRAP_METHOD = "percentile bootstrap, iid resampling of scenarios with replacement"
+_BOOT_CHUNK = 2_000_000          # cap on the resampled values held in memory at once
+
+
+def bootstrap_quantile_ci(values: Sequence[float], q: float = 0.10, *, n_boot: int = 2000,
+                          confidence: float = 0.95, seed: int = 0) -> dict:
+    """Percentile bootstrap interval of the q-quantile of independent scenario capacities.
+
+    The point estimate is the inverse-ECDF quantile (type 1), the one the stochastic
+    study uses, so ``+inf`` (a censored scenario) is allowed and never interpolated.
+    Use :func:`block_bootstrap_quantile` for the autocorrelated weekly capacities of a
+    QSTS run; this one assumes the scenarios are independent draws.
+
+    Returns:
+        ``{"method", "q", "point", "low", "high", "width", "confidence", "n", "n_boot", "seed"}``;
+        ``width`` is ``high - low`` (``inf`` when a bound is censored).
+    """
+    x = np.asarray(values, dtype=float)
+    n = int(x.size)
+    if not 0.0 < q < 1.0:
+        raise ValueError("q must be in (0, 1).")
+    if not 0.0 < confidence < 1.0:
+        raise ValueError("confidence must be in (0, 1).")
+    if n < 8:
+        raise ValueError(f"Need at least 8 scenario capacities for a bootstrap interval, got {n}; "
+                         "report the value with an n < 30 caveat instead.")
+    if np.isnan(x).any():
+        raise ValueError("Scenario capacities must not be NaN (censored scenarios are +inf).")
+    if n_boot < 100:
+        raise ValueError("n_boot must be at least 100.")
+    rng = np.random.default_rng(seed)
+    step = max(1, _BOOT_CHUNK // n)
+    stats = np.empty(n_boot)
+    for start in range(0, n_boot, step):
+        rows = min(step, n_boot - start)
+        stats[start:start + rows] = np.percentile(x[rng.integers(0, n, size=(rows, n))], 100 * q,
+                                                  axis=1, method="inverted_cdf")
+    half = (1.0 - confidence) / 2.0
+    low = float(np.quantile(stats, half, method="inverted_cdf"))
+    high = float(np.quantile(stats, 1.0 - half, method="inverted_cdf"))
+    return {"method": BOOTSTRAP_METHOD, "q": q, "point": float(np.percentile(x, 100 * q, method="inverted_cdf")),
+            "low": low, "high": high, "width": high - low, "confidence": confidence, "n": n,
+            "n_boot": int(n_boot), "seed": int(seed)}
+
+
+_SIZE_GRID = (8, 10, 15, 20, 30, 40, 60, 80, 100, 150, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000)
+
+
+def default_sizes(n_total: int) -> list[int]:
+    """Subsample sizes of a convergence curve: a fixed grid below ``n_total``, then ``n_total``."""
+    return [s for s in _SIZE_GRID if s < n_total] + [int(n_total)]
+
+
+def convergence_curve(values: Sequence[float], q: float = 0.10, *, sizes: Sequence[int] | None = None,
+                      n_boot: int = 2000, confidence: float = 0.95, seed: int = 0,
+                      n_repeats: int = 20) -> list[dict]:
+    """The q-quantile and its bootstrap interval width as a function of the number of scenarios.
+
+    For each size ``n`` below the full sample, ``n_repeats`` subsamples of ``n`` scenarios are
+    drawn without replacement and each gets a :func:`bootstrap_quantile_ci`; the row holds the
+    mean of the point, the bounds and the width over the repeats (the full sample is a single
+    repeat). Averaging over repeats keeps the width a smooth function of ``n``. Every draw is
+    seeded from ``(seed, n, repeat)``, so the table is reproducible.
+
+    Returns one dict per size, ascending: ``n``, ``point``, ``low``, ``high``, ``width``,
+    ``n_total``, ``n_repeats``, ``n_boot``, ``confidence``, ``seed``, ``method``.
+    """
+    x = np.asarray(values, dtype=float)
+    n_total = int(x.size)
+    grid = sorted({int(s) for s in (default_sizes(n_total) if sizes is None else sizes)})
+    if not grid or grid[0] < 8 or grid[-1] > n_total:
+        raise ValueError(f"sizes must lie in [8, {n_total}] (the number of scenarios available).")
+    if n_repeats < 1:
+        raise ValueError("n_repeats must be at least 1.")
+    out = []
+    for n in grid:
+        reps = 1 if n == n_total else n_repeats
+        res = []
+        for r in range(reps):
+            rng = np.random.default_rng([seed, n, r])
+            sub = x if n == n_total else x[rng.choice(n_total, size=n, replace=False)]
+            res.append(bootstrap_quantile_ci(sub, q, n_boot=n_boot, confidence=confidence,
+                                             seed=int(rng.integers(0, 2**31 - 1))))
+        out.append({"n": n, "point": float(np.mean([e["point"] for e in res])),
+                    "low": float(np.mean([e["low"] for e in res])),
+                    "high": float(np.mean([e["high"] for e in res])),
+                    "width": float(np.mean([e["width"] for e in res])), "n_total": n_total,
+                    "n_repeats": reps, "n_boot": int(n_boot), "confidence": confidence, "seed": int(seed),
+                    "method": BOOTSTRAP_METHOD})
+    return out
+
+
 @dataclass(frozen=True)
 class PairedSummary:
     """Paired comparison of two conditions across networks (``a`` relative to ``b``)."""
@@ -199,7 +291,45 @@ def resolution_bias(capacity_by_block_minutes: Mapping[int, float], reference_mi
             for w, v in sorted(capacity_by_block_minutes.items()) if int(w) != reference_minutes}
 
 
+KENDALL_VARIANT = "Kendall tau-b (ties: exact equality of the values; tied pairs shrink the denominator)"
+
+
+def competition_ranks(values: Mapping[str, float]) -> dict[str, int]:
+    """Rank 1 = largest value; equal values share the best rank ("1224" ranking)."""
+    return {k: 1 + sum(1 for w in values.values() if w > v) for k, v in values.items()}
+
+
+def _tied_pairs(values: Sequence[float]) -> int:
+    counts: dict[float, int] = {}
+    for v in values:
+        counts[v] = counts.get(v, 0) + 1
+    return sum(c * (c - 1) // 2 for c in counts.values())
+
+
+def kendall_tau_b(a: Mapping[str, float], b: Mapping[str, float]) -> dict:
+    """Kendall tau-b between two capacity rankings of the networks they share.
+
+    Ties (equal capacities) are handled by tau-b, so a ranking with ties is neither
+    broken arbitrarily nor counted as discordant. ``tau`` is ``None`` when it is undefined:
+    fewer than 2 common networks, or all values of one ranking equal.
+
+    Returns:
+        ``{"tau", "n", "networks", "tied_pairs_a", "tied_pairs_b", "variant"}``.
+    """
+    keys = sorted(set(a) & set(b))
+    xa = [float(a[k]) for k in keys]
+    xb = [float(b[k]) for k in keys]
+    tau = None
+    if len(keys) >= 2 and len(set(xa)) > 1 and len(set(xb)) > 1:
+        from scipy.stats import kendalltau
+
+        tau = float(kendalltau(xa, xb, variant="b").statistic)
+    return {"tau": tau, "n": len(keys), "networks": keys, "tied_pairs_a": _tied_pairs(xa),
+            "tied_pairs_b": _tied_pairs(xb), "variant": KENDALL_VARIANT}
+
+
 __all__ = [
-    "Effect", "PairedSummary", "WeeklySummary", "block_bootstrap_quantile", "paired_summary",
+    "BOOTSTRAP_METHOD", "KENDALL_VARIANT", "competition_ranks", "kendall_tau_b", "Effect", "PairedSummary", "WeeklySummary", "block_bootstrap_quantile",
+    "bootstrap_quantile_ci", "convergence_curve", "default_sizes", "paired_summary",
     "relative_effect", "resolution_bias", "weekly_summary",
 ]

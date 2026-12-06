@@ -63,7 +63,9 @@ by a regression test.
 |---|---|---|---|---|---|
 | Deterministic | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=params.load_scale}} | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=total_pv_mw}} MW | overvoltage, bus 16 |
 | Deterministic | PRODIST M8 BT | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=params.load_scale}} | n/a | n/a | `baseline_infeasible` (bus 35 at 0.912 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=error}} pu with no PV) |
-| Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (95 % CI 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
+| Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (95 % distribution-free order-statistic interval 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
+
+Deterministic rows: n = 1 solve (no sampling, no seed), no interval; resolution = bisection tolerance.
 
 **Provisional rows (not headline): EN 50160 envelope.** The EN 50160 envelope (`en50160_envelope`, `to_verify=True`) rests on a secondary vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the 1994 edition of EN 50160, and the standard itself was NOT read, so these rows are provisional: corroborated, not confirmed. The numbers and trace tags are unchanged from the earlier table; they must not be cited as headline results until the criterion is verified against the standard (0.90/1.10 pu edges, +/-10 %).
 
@@ -71,14 +73,16 @@ by a regression test.
 |---|---|---|---|---|---|
 | Deterministic | EN 50160 envelope | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=params.load_scale}} | 2.289 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=lambda_max}} | 1.572 {{trace protocol=protocol-v4 run=K-cigre_lv-en50160_envelope-x1.0 method=deterministic field=total_pv_mw}} MW | trafo 0 (old published number, reproduced) |
 | Deterministic | EN 50160 envelope | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=params.load_scale}} | 1.586 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=lambda_max}} | 1.089 {{trace protocol=protocol-v2 run=A-cigre_lv-en50160_envelope method=deterministic field=total_pv_mw}} MW | trafo 0 |
-| QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=params.peak_load_mult}} | 2.108 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=lambda_max}} | 1.448 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=total_pv_mw}} MW | trafo 0 (day 47, 11:40); zero-tolerance criterion |
+| QSTS, 60 days at 5 min | EN 50160 envelope | profile peak = 1.0 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=params.peak_load_mult}} | 2.108 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=lambda_max}} | 1.448 {{trace protocol=protocol-v4 run=M-cigre_lv-en50160-60d-peak1.0 method=qsts field=total_pv_mw}} MW | trafo 0 (day 47, 11:40); zero-tolerance criterion; n = 1 profile series, seed 42, no interval; CAVEAT n = 1 (< 30): one case, not a distribution |
+
+Deterministic rows: n = 1 solve (no sampling, no seed), no interval; resolution = bisection tolerance.
 
 Rows without a trace tag in an earlier version of this table now trace to
 `protocol-v4` (`docs/EXPERIMENT_PROTOCOL.md`), run at one commit with the
 seed fixed. **Correction to the stochastic row** (reported, not silent): it
 used to read about 0.44 (95 % CI 0.28 to 0.53) and about 0.30 MW, copied from
 `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); it now reads
-0.453 (95 % CI 0.305 to 0.547) and 0.311 MW, the values of
+0.453 (95 % distribution-free order-statistic interval 0.305 to 0.547, n = 40, seed 42) and 0.311 MW, the values of
 `protocol-v4` run `L-cigre_lv-prodist-n40` (default tolerance 0.01; its run
 marker records commit `a8b1731`, not the commit that holds this README).
 **Probable cause, not stored:** the review document does not state the
@@ -97,6 +101,8 @@ Two findings are already methodological results: the operating point
 and the regulatory criterion dominate the answer (≈ 2× between the old
 and corrected deterministic numbers), and uncoordinated adoption hosts
 far less than load-proportional allocation.
+CAVEAT: both findings rest on one network (`cigre_lv`, n = 1 < 30), so they are indications, not
+conclusions; the cross-network checks of `scripts/analyze_protocol.py` carry their own n and caveat.
 
 **Post-merge code review** ([`docs/CODE_REVIEW_phase6-bugfix.md`](docs/CODE_REVIEW_phase6-bugfix.md)),
 all fixed with regression tests: unenergized buses are reported as

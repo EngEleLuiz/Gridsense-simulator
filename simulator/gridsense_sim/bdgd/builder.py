@@ -20,7 +20,9 @@ Modelling choices (all recorded in :class:`BuildReport`)
   ``BuildOptions.load_factor`` -- which then must be given: there is no
   default, because the choice scales every capacity in MW.
 * **Power factor** is not in BDGD; ``BuildOptions.power_factor`` (default
-  0.92, the PRODIST reference power factor) applies to every load.
+  0.92) applies to every load. 0.92 is the PRODIST Module 8 item 41 limit for Group A units and
+  inter-distributor points; no power-factor rule for LV consumers or LV microgeneration was found in the
+  items read, so it is an assumption and the PV power factor is a study parameter.
 * **Transformer impedance** comes from the equipment layer when present
   (``R``, ``XHL`` in percent); otherwise the resistive part is derived from
   the copper losses and the short-circuit voltage must be given.

@@ -8,6 +8,7 @@ same rule as ``scripts/compare_protocols.py``.
 from __future__ import annotations
 
 import json
+import math
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
@@ -97,8 +98,20 @@ def _record(row: dict) -> ResultRecord:
         backend=p.get("backend", "pandapower"),
         git_commit=prov.get("git_commit"), git_dirty=prov.get("git_dirty"),
         run_timestamp=row.get("run_timestamp", ""),
-        extra={"verification": p.get("verification") or {}, "notes": p.get("notes") or []},
+        extra={"verification": p.get("verification") or {}, "notes": p.get("notes") or [],
+               "seed": params.get("seed") if params.get("seed") is not None else params.get("profile_seed"),
+               "scenario_lambdas": _scenario_lambdas(p.get("scenario_lambdas"))},
     )
+
+
+def _scenario_lambdas(raw: list | None) -> list[float] | None:
+    """Per-scenario capacities of a stochastic row; a null (censored scenario) becomes ``+inf``.
+
+    ``None`` when the row does not store them (rows written before the field existed).
+    """
+    if raw is None:
+        return None
+    return [math.inf if v is None else float(v) for v in raw]
 
 
 def load_results(directory: str | Path) -> dict[tuple[str, str], ResultRecord]:

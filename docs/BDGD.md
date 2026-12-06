@@ -90,12 +90,20 @@ secondary one is given with `--lv-kv` and checked against `TEN_LIN_SE`.
 | choice | why | how to change |
 |---|---|---|
 | Nominal load = peak demand = annual energy / 8760 h / load factor | BDGD has energy, not demand; the study convention is "nominal load = peak" | the load factor comes from the consumer's typical curve (`CRVCRG`) when present, otherwise from `--load-factor`, which has **no default**: it scales every capacity in MW |
-| Power factor 0.92 for every load | not in BDGD; 0.92 is the PRODIST reference power factor | `--power-factor` |
+| Power factor 0.92 for every load | not in BDGD; 0.92 is the Module 8 (item 41) limit for Group A units and inter-distributor points, used here as an assumption for LV (Group B) consumers, for which no PRODIST power-factor rule was found | `--power-factor` |
 | Transformer impedance from `EQTRMT`; otherwise resistance from copper losses and `--vk-percent` | the short-circuit voltage is not always in the data. In the one file inspected `EQTRMT.R` / `XHL` looked like catalogue defaults (about 2.8 % and 2.3 % for 75 to 337.5 kVA alike, above the copper-loss resistance of 1.2 to 1.8 %); the builder still prefers them, so published numbers do not change, but the quality report flags it | `--vk-percent`, `--vkr-percent` (used only when `EQTRMT` has no `R`/`XHL`: remove those columns or the layer to force the loss-based value) |
 | Balanced (positive-sequence) network | the batched solver and the balanced methods need it | see below |
 | Line capacitance neglected | LV overhead lines | — |
 | Nodes not connected to the transformer are left out; consumers on them are dropped | incomplete topology is common | the build fails when more than `--max-dropped-load-share` (5 %) of the load would be lost |
 | Existing generators become static generators | `--existing-pv remove` (default) studies the empty feeder, `keep` the additional capacity | runner option |
+
+Two limits of the capacity runs have no regulatory source behind them (`docs/REGULATORY_MAP.md`). The PV power
+factor is a study parameter: PRODIST Module 8 (v13, item 41) sets 0.92 to 1.00 only for Group A units and
+inter-distributor points, and no power-factor rule for LV microgeneration was found in Module 8 or Module 3
+(v8). The transformer loading limit (default 100 % of the rating) is an engineering assumption: no loading
+criterion was found in the Module 8 v13 items or the parts of Module 3 v8 that were read (v14 and v9 are
+unread), and REN 1.000, read only in part, was not searched for one. It binds on several
+networks, so it decides some capacities.
 
 ### The balanced-model limitation
 

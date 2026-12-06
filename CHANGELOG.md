@@ -33,6 +33,33 @@ commit) and pushes it. Agents never create tags or push.
 ## [Unreleased]
 
 ### Added
+- Literature and regulation documents (A7, M6, M8): `docs/LITERATURE.md` (published LV hosting-capacity values against GridSense, with traced GridSense numbers and the limits of the comparison; the Wajahat et al. row is classified not comparable, with a qualitative explanation (performance-index limit with an unprinted threshold, different network) and no GridSense run on that network), `docs/STATE_OF_THE_FIELD.md` (open BDGD tools, inspected 2026-12-05) and `docs/REGULATORY_MAP.md` (features against REN 1.000/2021, Lei 14.300/2022 and PRODIST M3/M8 with the texts read and not read); `docs/BDGD.md` no longer calls 0.92 the PRODIST reference power factor of LV consumers.
+- Study runner (A5, A6): `scripts/run_hosting_capacity_study.py` gained `--max-trafo-loading-percent` (default 100, the model's own value, so existing runs are unchanged; applied to every method; recorded in params and conditions only when changed) and every stochastic row now stores `scenario_lambdas`, one capacity per scenario (null = censored, read as +inf by `analysis/results.py`; no new `results.csv` column). The protocol-v5 skeleton no longer marks group N as needing the option. No protocol was run.
+- Statistical reporting for checklist A6: `scripts/analyze_protocol.py` states n, seed, interval method and resamples for every reported capacity, adds iid percentile bootstrap intervals (`bootstrap_quantile_ci`) and a convergence curve (`convergence_curve`, `convergence.csv`), and `--check-n` fails on n < 100 (any group), n < 500 (headline group) or n < 30 without a caveat string. No existing output number changed; stochastic bootstrap intervals need `scenario_lambdas` in the payload, which the stored v2-v4 rows do not have.
+- Protocol v5 skeleton (A5): `scripts/build_protocol_v5.py` writes `protocol/protocol-v5.skeleton.json` (`--check` compares an in-memory build with the committed file; sorted keys, LF), marked "skeleton / not frozen", with no results and no frozen hash. New groups N (transformer limit 100 to 180 %), O (operating point, load scale 0.10 to 0.50) and P (source voltage 1.05 pu); the PV power factor sweep and source voltages 1.00 to 1.04 pu are referenced from protocol v3 (groups G and H), not repeated. No run was made, `protocol-v5.json` does not exist, and the study option group N needs (`--max-trafo-loading-percent`) has since been added to the study runner (see the entry above). A5 stays open until the owner or judge freezes the protocol and the runs exist. Tests in `simulator/tests/test_protocol_v5_skeleton.py`.
+- Reproducibility and traceability metadata (A2, A11, M7): `environment.lock.txt` pins the exact package
+  versions of the environment that produced the results (`scripts/freeze_environment.py`, `make env-lock`;
+  the closure of `simulator/pyproject.toml` runtime dependencies and extras, no paths, no timestamp).
+  PyTorch is NOT pinned: it was not installed in that environment and every committed result row records
+  `torch=None` and `device=cpu`, so protocol runs with `"backend": "torch"` are not covered; the lock header
+  says so, and the script pins torch when it is installed.
+  `provenance/results-summary.csv`, `provenance/validation-summary.csv` and
+  `provenance/results-manifest.sha256` summarise the git-ignored `data/protocol-v2`, `-v3`, `-v4` and
+  `data/validation` results: every row carries the git commit, protocol SHA-256 and device copied from the
+  result row and run marker, and the manifest holds a SHA-256 for every result file
+  (`scripts/build_results_summary.py`, `make results-summary`; `--check` verifies against a local `data/`).
+  No result number and no frozen protocol file changed.
+- `CITATION.cff` names the author (Luiz Rosa); version `0.1.0` stays proposed and no DOI is claimed.
+  `CONTRIBUTING.md` states how to run the tests and the gate, the trace tags, the frozen-protocol rule,
+  the English/ASCII rule and the no-secrets rule. `ruff.toml` mirrors the CI lint (E9 and pyflakes) so
+  local `ruff check` agrees with `make lint`.
+- BDGD loader hardening (A8a, A9): the build report carries a `QualityReport` (islands, self-loops,
+  zero-length segments, null nodes, missing geometry read from a `.gdb`/`.gpkg` without keeping
+  coordinates, unmatched consumers, flagged `EQTRMT` impedance), nulls are no longer read as the node
+  `None`, the result does not depend on row order, 380/220 V and 220/127 V are detected and checked
+  against `TEN_LIN_SE` with one Module 8 criterion per base (new `protocol/criteria/prodist_m8_380v.json`),
+  and the balanced-equivalent limitation is stated in the report and in `docs/BDGD.md`. The synthetic
+  fixture gains a `.gdb` writer; `pyogrio` is an optional `bdgd` extra and part of `dev`.
 - Result rows record the network's default source voltage (`source_vm_pu_default`) and the
   compute `device`, so every baseline row states the operating condition it ran under.
 - `scripts/check_traceability.py`: checks that numbers cited in documentation map to a result
