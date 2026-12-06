@@ -149,3 +149,80 @@ def test_bdgd_source_needs_mv_kv_and_a_known_transformer(tmp_path, capsys) -> No
         study.main(["--bdgd-source", str(source), *BDGD_OPTS, "--bdgd-transformer", "NOPE", *FAST,
                     "--output-dir", str(tmp_path / "bronze")])
     assert "NOPE" in str(exc.value) and "not found" in str(exc.value)
+
+
+# --nominal-pair: the two Module 8 bases of a 380/220 V feeder in deterministic runs (hypothesis H-BR1).
+PAIR_SOURCE = ["--bdgd-transformer", "T1", "--framework", "prodist_m8_bt"]
+
+
+def _pair_run(tmp_path: Path, name: str, extra: list[str]) -> tuple[dict, dict]:
+    """Report row and Bronze payload of one deterministic run on the T1 feeder of the synthetic export."""
+    source = fx.write(tmp_path / "bdgd") if not (tmp_path / "bdgd").exists() else tmp_path / "bdgd"
+    csv_path, html_path = _run(tmp_path / name, ["--bdgd-source", str(source), *BDGD_OPTS, *PAIR_SOURCE, *extra])
+    (row,) = csv.DictReader(csv_path.open(encoding="utf-8"))
+    (part,) = sorted((tmp_path / name / "bronze").rglob("*.parquet"))
+    payload = json.loads(pq.read_table(part).to_pylist()[0]["raw_value"])
+    payload["_html"] = html_path.read_text(encoding="utf-8")
+    return row, payload
+
+
+def test_nominal_pair_default_is_unchanged(tmp_path) -> None:
+    assert study.parse_args(["--network", "cigre_lv"]).nominal_pair is None
+    row, payload = _pair_run(tmp_path, "default", [])
+    assert row["criterion_framework"] == "prodist_m8_bt"          # the legacy band, as before the option
+    assert (float(row["v_min_pu"]), float(row["v_max_pu"])) == (0.92, 1.05)
+    assert "nominal_pair" not in payload["params"]                 # old rows keep their params
+    assert list(csv.DictReader(open(tmp_path / "default" / "report" / "report.csv", encoding="utf-8")))[0].keys() \
+        == set(study.REPORT_COLUMNS)                               # no new report column
+
+
+def test_both_bases_are_accepted_and_recorded(tmp_path) -> None:
+    neutral, p_neutral = _pair_run(tmp_path, "neutral", [])
+    line, p_line = _pair_run(tmp_path, "line", ["--nominal-pair", "220/380"])
+    assert line["criterion_framework"] == "prodist_m8_bt@220/380"
+    assert p_line["params"]["nominal_pair"] == [220, 380]
+    assert "prodist_m8_bt@220/380" in p_line["_html"] and "prodist_m8_bt@220/380" not in p_neutral["_html"]
+    # the band handed to the criteria check differs on the lower edge and agrees on the upper one
+    assert float(line["v_min_pu"]) == pytest.approx(350 / 380) and float(neutral["v_min_pu"]) == 0.92
+    assert float(line["v_min_pu"]) != float(neutral["v_min_pu"])
+    assert float(line["v_max_pu"]) == float(neutral["v_max_pu"]) == pytest.approx(1.05)
+    # this feeder is bound by the shared upper edge, so the two capacities are equal here: the option moves
+    # the capacity only where the lower edge binds (or the baseline is infeasible)
+    assert neutral["binding_constraint"].startswith("overvoltage")
+    assert line["lambda_max"] == neutral["lambda_max"]
+
+
+def test_nominal_pair_choices_come_from_limits_and_are_validated(tmp_path, capsys) -> None:
+    from gridsense_sim.hosting_capacity.limits import PRODIST_M8_BT_BY_NOMINAL
+    assert set(study.NOMINAL_PAIRS) == {f"{a}/{b}" for a, b in PRODIST_M8_BT_BY_NOMINAL}
+    base = ["--network", "cigre_lv", "--nominal-pair", "220/380"]
+    for extra, msg in (([], "--framework prodist_m8_bt"),
+                       (["--framework", "en50160_envelope"], "--framework prodist_m8_bt"),
+                       (["--framework", "prodist_m8_bt", "--methods", "deterministic", "qsts"], "deterministic runs only")):
+        with pytest.raises(SystemExit) as exc:
+            study.parse_args([*base, *extra])
+        assert exc.value.code == 2 and msg in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        study.parse_args(["--network", "cigre_lv", "--framework", "prodist_m8_bt", "--nominal-pair", "110/190"])
+    args = study.parse_args([*base, "--framework", "prodist_m8_bt", "--methods", "deterministic"])
+    assert args.nominal_pair == "220/380"
+
+
+def test_nominal_pair_works_with_the_trafo_limit_override() -> None:
+    kw = dict(network_name="cigre_lv", methods=["deterministic"], run_id="r", run_timestamp="t",
+              stochastic_kwargs={}, qsts_kwargs={}, context_info={"max_trafo_loading_percent": 140.0},
+              deterministic_kwargs={"framework": "prodist_m8_bt", "nominal_pair": (220, 380), "load_scale": 0.25,
+                                    "tolerance": 0.05})
+    payload = json.loads(study.build_records(**kw)[0]["raw_value"])
+    assert payload["conditions"]["framework"] == "prodist_m8_bt@220/380"
+    assert payload["conditions"]["max_trafo_loading_percent"] == 140.0
+
+
+def test_v6_skeleton_group_q_uses_the_option_in_its_line_line_run_only() -> None:
+    root = Path(__file__).resolve().parents[2]
+    sk = json.loads((root / "protocol" / "protocol-v6.skeleton.json").read_text(encoding="utf-8"))
+    (group,) = [g for g in sk["groups"] if g["group"] == "Q_br_voltage_base"]
+    pairs = {r["name_template"]: r["args_template"] for r in group["runs"]}
+    assert "--nominal-pair" not in pairs["Q-{feeder}-m8-phase-neutral"]
+    line = pairs["Q-{feeder}-m8-line-line"]
+    assert line[line.index("--nominal-pair") + 1] in study.NOMINAL_PAIRS

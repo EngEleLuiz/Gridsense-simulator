@@ -76,6 +76,7 @@ def find_hosting_capacity(
     pv_scale: float = 1.0,
     load_multipliers=None,
     pv_power_factor: float = 1.0,
+    nominal_pair: tuple[int, int] | None = None,
 ) -> DeterministicHCResult:
     """Deterministic HC by monotone bisection on ``lambda_``.
 
@@ -92,13 +93,16 @@ def find_hosting_capacity(
             Pass ``1.0`` to reproduce the old nominal-load number.
         pv_power_factor: Fixed inductive power factor of the PV (1.0 = unity,
             the default). See :func:`.allocation.reactive_per_active`.
+        nominal_pair: (phase-neutral V, line-line V) of the PRODIST Module 8
+            band, see :func:`.limits.limits_for`; only with ``prodist_m8_bt``.
+            ``None`` keeps the framework's own band.
         tolerance, max_expansions, max_bisections: Search controls.
 
     Raises:
         BaselineInfeasibleError: the network violates at PV = 0.
         ValueError: empty allocation or invalid arguments.
     """
-    limits = limits_for(network_name, framework)
+    limits = limits_for(network_name, framework, nominal_pair)
     q_per_p = reactive_per_active(pv_power_factor)
     work = copy.deepcopy(net)
     allocation = allocation or proportional_to_load(work)  # nominal basis
