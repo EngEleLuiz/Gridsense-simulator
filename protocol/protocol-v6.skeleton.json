@@ -1,0 +1,745 @@
+{
+ "base_protocols": [
+  {
+   "id": "protocol-v2",
+   "sha256": "69847fe8ee12de8e7a1893e152ca30f3b576c7cb20da398168573da0fbf51303",
+   "used_for": "conventions of the deterministic and stochastic runs (framework, tolerance, scenarios)"
+  },
+  {
+   "id": "protocol-v3",
+   "sha256": "244a3d762b1aab4a0ef98ea75c0452f631ec0cb9f8e7a46f6b704a3da582c911",
+   "used_for": "adoption ranges (group J), source voltage levels (group H), power factors (group G)"
+  },
+  {
+   "id": "protocol-v5",
+   "sha256": "bf1a29fe19f7d8c222e1abbef68ec9b8e52131eccd45c9f1964bacf5010e61c9",
+   "used_for": "transformer limit levels (group N), operating point levels (group O), source voltage 1.05 pu (group P)"
+  }
+ ],
+ "description": "Skeleton for checklist item A1 (option a): named run groups for the frozen H-BR hypotheses, written before any protocol v6 run exists. It is not protocol-v6.json and cannot be run: feeder identities, BDGD paths and a few feeder-dependent values are placeholders written as <OWNER: ...>, listed in open_parameters. Not frozen: no frozen hash, no results. docs/PROTOCOL_V6_PLAN.md states the freeze procedure.",
+ "feeders": {
+  "count": "<OWNER: number of feeders the rule selects; fewer than three withdraws the H-BR section>",
+  "exclusions": "<OWNER: feeders excluded by the rule because their quality report shows an island, a null node or a flagged transformer impedance, each with its name>",
+  "expansion": "run templates are expanded once per entry of list; group Q only for entries whose secondary is 380/220 V",
+  "list": [
+   {
+    "bdgd_source": "<OWNER: BDGD source path 1>",
+    "label": "<OWNER: feeder label 1>",
+    "lv_kv": "<OWNER: secondary kV 1>",
+    "mv_kv": "<OWNER: primary kV 1>",
+    "source_label": "<OWNER: distributor and release 1>",
+    "transformer_id": "<OWNER: COD_ID 1>"
+   },
+   {
+    "bdgd_source": "<OWNER: BDGD source path 2>",
+    "label": "<OWNER: feeder label 2>",
+    "lv_kv": "<OWNER: secondary kV 2>",
+    "mv_kv": "<OWNER: primary kV 2>",
+    "source_label": "<OWNER: distributor and release 2>",
+    "transformer_id": "<OWNER: COD_ID 2>"
+   },
+   {
+    "bdgd_source": "<OWNER: BDGD source path 3>",
+    "label": "<OWNER: feeder label 3>",
+    "lv_kv": "<OWNER: secondary kV 3>",
+    "mv_kv": "<OWNER: primary kV 3>",
+    "source_label": "<OWNER: distributor and release 3>",
+    "transformer_id": "<OWNER: COD_ID 3>"
+   }
+  ],
+  "selection_rule": "<OWNER: deterministic selection rule of checklist item A8b, with the commit that fixes it>"
+ },
+ "fixed_parameters": {
+  "adoption_fraction": [
+   0.3,
+   1.0
+  ],
+  "bdgd_converter": "balanced positive-sequence equivalent (docs/BDGD.md); nothing here says anything about unbalance",
+  "critical_point_pv_fraction": 0.9,
+  "critical_point_rule": "min_load_high_pv",
+  "existing_pv": "remove",
+  "literature_load_scale": 0.25,
+  "normalize": "source_peak",
+  "seed": 42,
+  "seed_source": "runner default of run_hosting_capacity_study.py; protocol-v4 group L passes it explicitly",
+  "stochastic_alpha": 0.1,
+  "stochastic_scenarios": 60,
+  "tolerance": 0.01,
+  "voltage_framework": "prodist_m8_bt"
+ },
+ "freeze_checklist": [
+  "replace every <OWNER: ...> value with the owner's value (open_parameters lists them)",
+  "expand the run templates into a runs list with name, group, args, estimate_min, backend and, for sweeps, factor and baseline, as in protocol-v5.json",
+  "resolve or accept each runner gap of docs/PROTOCOL_V6_PLAN.md before freezing",
+  "save the result as protocol/protocol-v6.json, commit it alone, and record its SHA-256 and the group mapping in a new deviation-log row of docs/HYPOTHESES.md"
+ ],
+ "frozen": false,
+ "groups": [
+  {
+   "compares": "capacity under prodist_m8_drp_drc (220 V phase-neutral reading) against prodist_m8_drp_drc_380v (380 V line-line reading), per 380/220 V feeder",
+   "decision_rule": "supported if the difference exceeds the resolution in every 380/220 V feeder; reported with its sign",
+   "dependency_in_frozen_text": "assignment of the Table 5 columns to line-line and phase-neutral is inferred from the nominal designation, the tables do not label them (DEV-08)",
+   "feeder_subset": "380/220 V feeders only",
+   "group": "Q_br_voltage_base",
+   "hypothesis": "H-BR1",
+   "metric": "difference of the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`, per feeder",
+   "runnable_with_current_runner": false,
+   "runner_gap": "The duration criteria (--qsts-criterion, --qsts-criterion-file) enter QSTS runs only. A deterministic run reads the voltage band of --framework and ignores them, so the two runs below would return the same capacity. See docs/PROTOCOL_V6_PLAN.md, gap 1.",
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--qsts-criterion",
+      "prodist_m8_drp_drc"
+     ],
+     "criterion": "prodist_m8_drp_drc",
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "Q-{feeder}-m8-phase-neutral",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    },
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--qsts-criterion-file",
+      "protocol/criteria/prodist_m8_380v.json",
+      "--qsts-criterion",
+      "prodist_m8_drp_drc_380v"
+     ],
+     "criterion": "prodist_m8_drp_drc_380v",
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "Q-{feeder}-m8-line-line",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  },
+  {
+   "compares": "QSTS capacity under prodist_m8_drp_drc against prodist_m8_zero_tolerance, per feeder, on the documented series",
+   "decision_rule": "supported if g exceeds the resolution in every feeder; if in some feeders only, those are named",
+   "group": "R_br_qsts_duration",
+   "hypothesis": "H-BR2",
+   "metric": "g as defined in H1 (relative difference of the two capacities), per feeder, on the documented series",
+   "runnable_with_current_runner": false,
+   "runner_gap": "Needs a documented per-consumer series built from the typical curves; that construction is not implemented (frozen text). Without it the group is reported as untested, with the reason. See docs/PROTOCOL_V6_PLAN.md, gap 2.",
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "qsts",
+      "--framework",
+      "prodist_m8_bt",
+      "--qsts-series",
+      "<OWNER: path of the documented per-consumer series>",
+      "--qsts-criterion",
+      "prodist_m8_drp_drc"
+     ],
+     "criterion": "prodist_m8_drp_drc",
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "R-{feeder}-drp-drc",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    },
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "qsts",
+      "--framework",
+      "prodist_m8_bt",
+      "--qsts-series",
+      "<OWNER: path of the documented per-consumer series>",
+      "--qsts-criterion",
+      "prodist_m8_zero_tolerance"
+     ],
+     "criterion": "prodist_m8_zero_tolerance",
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "R-{feeder}-tau0",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  },
+  {
+   "compares": "kind of binding constraint of the deterministic run against transformer rating, per feeder",
+   "decision_rule": "supported only if both ends of the ordering hold (smallest transformer thermally bound, largest voltage bound); any other pattern is reported as not supported, with the rating and constraint of every feeder",
+   "group": "S_br_binding_constraint",
+   "hypothesis": "H-BR3",
+   "metric": "kind of binding constraint of the deterministic run, against transformer rating, per feeder",
+   "runnable_with_current_runner": true,
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>"
+     ],
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "S-{feeder}-prodist",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ],
+   "voltage_base": "line-line (the bus per-unit scale of the converted network; docs/BDGD.md)"
+  },
+  {
+   "adoption_check": {
+    "levels": [
+     {
+      "adoption_fraction": [
+       0.1,
+       0.4
+      ]
+     },
+     {
+      "adoption_fraction": [
+       0.7,
+       1.0
+      ]
+     },
+     {
+      "n_scenarios": 200
+     }
+    ],
+    "source_group": "J_adoption",
+    "source_protocol": "protocol-v3"
+   },
+   "compares": "stochastic capacity at alpha equal to the H3 value against the deterministic capacity at the same operating point, per feeder; adoption-range check of group J of v3 repeated",
+   "decision_rule": "supported if the stochastic capacity is lower by more than the resolution and the upper end of its interval is below the deterministic capacity, in every feeder",
+   "group": "T_br_allocation",
+   "hypothesis": "H-BR4",
+   "metric": "as H3: relative difference of both rows, and the upper end of the 95 % interval of the stochastic one",
+   "runnable_with_current_runner": true,
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>"
+     ],
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "T-{feeder}-prodist-det",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    },
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "stochastic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--mc-n-scenarios",
+      "60"
+     ],
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "T-{feeder}-prodist-stoch",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    },
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "stochastic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--mc-n-scenarios",
+      "60",
+      "--mc-adoption-min",
+      "0.1",
+      "--mc-adoption-max",
+      "0.4"
+     ],
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "T-{feeder}-prodist-adopt0.1-0.4",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    },
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "stochastic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--mc-n-scenarios",
+      "60",
+      "--mc-adoption-min",
+      "0.7",
+      "--mc-adoption-max",
+      "1.0"
+     ],
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "T-{feeder}-prodist-adopt0.7-1.0",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    },
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "stochastic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--mc-n-scenarios",
+      "200"
+     ],
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "T-{feeder}-prodist-n200",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  },
+  {
+   "baseline_group": "S_br_binding_constraint",
+   "compares": "rank of each feeder by capacity at each level of max_trafo_loading_percent, against the rank at the base level (group S)",
+   "decision_rule": "the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption",
+   "factor": {
+    "base_level": 100,
+    "levels": [
+     120,
+     140,
+     160,
+     180
+    ],
+    "levels_from": "protocol-v5 group N (the base level 100 is the run of group S)",
+    "name": "max_trafo_loading_percent",
+    "option": "--max-trafo-loading-percent"
+   },
+   "group": "U_br_trafo_limit",
+   "hypothesis": "H-BR5",
+   "metric": "rank of each feeder under the sweep of max_trafo_loading_percent",
+   "runnable_with_current_runner": true,
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--max-trafo-loading-percent",
+      "{level}"
+     ],
+     "baseline": {
+      "method": "deterministic",
+      "protocol": "protocol-v6",
+      "run": "S-{feeder}-prodist"
+     },
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "U-{feeder}-prodist-{level}",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  },
+  {
+   "baseline_group": "S_br_binding_constraint",
+   "compares": "rank of each feeder by capacity at each level of load_scale, against the rank at the base level (group S)",
+   "decision_rule": "the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption",
+   "factor": {
+    "base_level": "<OWNER: operating point, load scale>",
+    "levels": [
+     0.1,
+     0.15,
+     0.2,
+     0.3,
+     0.35,
+     0.4,
+     0.45,
+     0.5
+    ],
+    "levels_from": "protocol-v5 group O (0.10 to 0.50 in steps of 0.05); the owner drops the level equal to the operating point of group S, which is the base level",
+    "name": "load_scale",
+    "option": "--load-scale"
+   },
+   "group": "V_br_operating_point",
+   "hypothesis": "H-BR5",
+   "metric": "rank of each feeder under the sweep of load_scale",
+   "runnable_with_current_runner": true,
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "{level}"
+     ],
+     "baseline": {
+      "method": "deterministic",
+      "protocol": "protocol-v6",
+      "run": "S-{feeder}-prodist"
+     },
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "V-{feeder}-prodist-x{level}",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  },
+  {
+   "baseline_group": "S_br_binding_constraint",
+   "compares": "rank of each feeder by capacity at each level of source_vm_pu, against the rank at the base level (group S)",
+   "decision_rule": "the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption",
+   "factor": {
+    "base_level": "network default",
+    "levels": [
+     0.98,
+     1.0,
+     1.02,
+     1.04,
+     1.05
+    ],
+    "levels_from": "protocol-v3 group H (0.98 to 1.04) and protocol-v5 group P (1.05)",
+    "name": "source_vm_pu",
+    "option": "--source-vm-pu"
+   },
+   "group": "W_br_source_voltage",
+   "hypothesis": "H-BR5",
+   "metric": "rank of each feeder under the sweep of source_vm_pu",
+   "runnable_with_current_runner": true,
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--source-vm-pu",
+      "{level}"
+     ],
+     "baseline": {
+      "method": "deterministic",
+      "protocol": "protocol-v6",
+      "run": "S-{feeder}-prodist"
+     },
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "W-{feeder}-prodist-{level}",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  },
+  {
+   "baseline_group": "S_br_binding_constraint",
+   "compares": "rank of each feeder by capacity at each level of pv_power_factor, against the rank at the base level (group S)",
+   "decision_rule": "the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption",
+   "factor": {
+    "base_level": 1.0,
+    "levels": [
+     0.92,
+     0.95
+    ],
+    "levels_from": "protocol-v3 group G",
+    "name": "pv_power_factor",
+    "option": "--pv-power-factor"
+   },
+   "group": "X_br_power_factor",
+   "hypothesis": "H-BR5",
+   "metric": "rank of each feeder under the sweep of pv_power_factor",
+   "runnable_with_current_runner": true,
+   "runs": [
+    {
+     "args_template": [
+      "--bdgd-source",
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>",
+      "--bdgd-transformer",
+      "<OWNER: transformer id (COD_ID) of this feeder>",
+      "--bdgd-mv-kv",
+      "<OWNER: primary voltage of this feeder, kV line-to-line>",
+      "--bdgd-lv-kv",
+      "<OWNER: secondary voltage of this feeder, kV line-to-line>",
+      "--bdgd-load-factor",
+      "<OWNER: load factor for --bdgd-load-factor>",
+      "--bdgd-vk-percent",
+      "<OWNER: short-circuit voltage for --bdgd-vk-percent>",
+      "--bdgd-source-label",
+      "<OWNER: origin text of this feeder: distributor, BDGD release, position date>",
+      "--methods",
+      "deterministic",
+      "--framework",
+      "prodist_m8_bt",
+      "--load-scale",
+      "<OWNER: operating point, load scale>",
+      "--pv-power-factor",
+      "{level}"
+     ],
+     "baseline": {
+      "method": "deterministic",
+      "protocol": "protocol-v6",
+      "run": "S-{feeder}-prodist"
+     },
+     "estimate_min": "<OWNER: estimate_min from a timing run>",
+     "name_template": "X-{feeder}-prodist-{level}",
+     "per_feeder": true,
+     "requires": [
+      "<OWNER: path of the BDGD source of this feeder's distributor (.gdb, .gpkg or layer directory) under data/>"
+     ]
+    }
+   ]
+  }
+ ],
+ "hypotheses": {
+  "deviation_log_row": "DEV-18",
+  "file": "docs/HYPOTHESES.md",
+  "freeze_commit": "2994650",
+  "section": "H-BR, the Brazilian BDGD case"
+ },
+ "id": "protocol-v6",
+ "open_parameters": [
+  "<OWNER: deterministic selection rule of checklist item A8b> (feeders.selection_rule)",
+  "<OWNER: number of feeders selected> (feeders.count)",
+  "<OWNER: label, transformer id (COD_ID), primary kV, secondary kV, BDGD source path and origin text of every feeder; the sources may differ because checklist A8b asks for at least two distributors or regions> (feeders.list)",
+  "<OWNER: feeders excluded by the quality-report conditions, with names> (feeders.exclusions)",
+  "<OWNER: load factor> (--bdgd-load-factor, no default)",
+  "<OWNER: short-circuit voltage> (--bdgd-vk-percent, used when the data has none)",
+  "<OWNER: operating point, load scale shared by groups S, T and the sweeps> (--load-scale)",
+  "<OWNER: keep BDGD ids or not> (--bdgd-keep-ids; without it feeders are named by a hash and the label-to-id map stays off the repository)",
+  "<OWNER: estimate_min of each run, from a timing run> (estimate_min)",
+  "<OWNER: documented per-consumer series for group R, if one is ever built> (--qsts-series)"
+ ],
+ "output_dir": "data/protocol-v6",
+ "status": "skeleton / not frozen",
+ "untested": [
+  {
+   "hypothesis": "H-BR6",
+   "reason": "capacity of an unbalanced build against the balanced equivalent needs an unbalanced BDGD build, which does not exist; kept so that it is not added after seeing a result",
+   "runs": [],
+   "status": "untested, not runnable with the balanced-equivalent loader"
+  }
+ ]
+}
