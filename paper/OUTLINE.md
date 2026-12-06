@@ -147,10 +147,19 @@ Evidence:
 
 Evidence:
 - Checklist: A3 (criteria fidelity), A6 (statistical reporting).
-- Runs (column `run`): A-cigre_lv-prodist_m8_bt (deterministic), C-cigre_lv-prodist (stochastic),
-  D-simbench_lv_rural1-drp-drc (QSTS, DRP/DRC).
-- Provisional counterpart, not headline: A-cigre_lv-en50160_envelope (`to_verify` = true).
-- Criteria files: `protocol/criteria/prodist_m8_380v.json`, `protocol/criteria/prodist_m8_127v.json`.
+- Method and criterion shown by the row itself (`provenance/results-summary.csv`, columns `method` and
+  `framework`): A-cigre_lv-prodist_m8_bt (deterministic, prodist_m8_bt) and C-cigre_lv-prodist
+  (stochastic, prodist_m8_bt).
+- DRP/DRC on a QSTS run: the row D-simbench_lv_rural1-drp-drc shows `method` = qsts but an empty
+  `framework`, so provenance/results-summary.csv alone does not show the duration criterion (unverified
+  from provenance). It is shown by the definition of the run in `protocol/protocol-v2.json` (group
+  D_simbench_annual, field `args`: `--qsts-criterion prodist_m8_drp_drc`).
+- Provisional counterpart, not headline: A-cigre_lv-en50160_envelope (`framework` = en50160_envelope in
+  the row). That the criterion is `to_verify` = true is not shown by the row (unverified from provenance);
+  it is the flag of the criterion definitions in `simulator/gridsense_sim/hosting_capacity/duration.py`
+  and `limits.py`.
+- Source and `to_verify` flag of the criteria as data: `simulator/gridsense_sim/hosting_capacity/limits.py`
+  (frameworks) and `duration.py` (duration criteria), fields `reference`, `to_verify`, `verification`.
 - Brazilian-feeder application of these criteria: **[pending]** (A8b, A8c, A9 not claimed).
 
 ### C3. Every reported number resolves to a result row under a hashed protocol file, and the sensitivity of the dominant assumptions is reported with its post hoc status.
