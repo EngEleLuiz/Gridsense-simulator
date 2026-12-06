@@ -41,6 +41,14 @@ Run with::
 
     python scripts/run_hosting_capacity_study.py --network cigre_lv \\
         --framework prodist_m8_bt --methods deterministic stochastic -v
+
+One call from a BDGD export to a report (no separate ``gridsense-bdgd build``): each
+``--bdgd-transformer`` (default: every transformer of the export) is converted in
+process, studied, and written as one feeder to a single ``report.csv`` / ``report.html``::
+
+    python scripts/run_hosting_capacity_study.py --bdgd-source data/raw/bdgd \\
+        --bdgd-transformer 123456 --bdgd-transformer 654321 --bdgd-mv-kv 13.8 \\
+        --bdgd-load-factor 0.45 --bdgd-vk-percent 4.5 --report-dir data/reports/bdgd
 """
 
 from __future__ import annotations
@@ -54,6 +62,7 @@ import json
 import logging
 import math
 import sys
+import tempfile
 import uuid
 from dataclasses import asdict
 from datetime import datetime, timezone
@@ -65,6 +74,7 @@ import pandapower as pp
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_transformers, read_tables, save_network
 from gridsense_sim.hosting_capacity import (
     DEFAULT_CRITICAL_LOAD_SCALE,
     limits_for,
@@ -90,7 +100,13 @@ from gridsense_sim.hosting_capacity.unbalanced import (
     find_hosting_capacity_unbalanced,
     is_unbalanced_network,
 )
-from gridsense_sim.networks import EXISTING_PV_POLICIES, NETWORKS, make_network, register_network_file
+from gridsense_sim.networks import (
+    EXISTING_PV_POLICIES,
+    NETWORKS,
+    make_network,
+    register_network_file,
+    unregister_network,
+)
 from gridsense_sim.provenance import collect_provenance
 
 logger = logging.getLogger("gridsense_sim.run_hosting_capacity_study")
@@ -671,10 +687,14 @@ def _register_plugins(argv: list[str] | None) -> None:
     pre = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     pre.add_argument("--network")
     pre.add_argument("--network-file")
+    pre.add_argument("--bdgd-source")
     pre.add_argument("--network-default-framework")
     pre.add_argument("--network-voltage-kv", type=float, nargs="+")
     pre.add_argument("--qsts-criterion-file", action="append", default=[])
     known, _ = pre.parse_known_args(argv)
+    if known.bdgd_source and (known.network or known.network_file):
+        pre.error("--bdgd-source cannot be combined with --network or --network-file: use one source, "
+                  "a built-in/registered network or a BDGD export")
     for path in known.qsts_criterion_file:
         load_criterion_file(path)
     if known.network_file:
@@ -693,10 +713,29 @@ def _register_plugins(argv: list[str] | None) -> None:
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     _register_plugins(argv)
     p = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    p.add_argument("--network", required=True, choices=sorted(SUPPORTED_NETWORKS))
+    p.add_argument("--network", default=None, choices=sorted(SUPPORTED_NETWORKS),
+                   help="Network to study (required unless --bdgd-source is given).")
     p.add_argument("--network-file", default=None, metavar="PATH",
                    help="pandapower JSON file registered under --network for this run (e.g. a feeder "
                         "converted with 'gridsense-bdgd build'). Its SHA-256 is recorded with the result.")
+    p.add_argument("--bdgd-source", default=None, metavar="PATH",
+                   help="BDGD export (directory of CSV/Parquet layers, or .gdb/.gpkg): build the LV network of "
+                        "each --bdgd-transformer in process and study them all. Excludes --network/--network-file.")
+    p.add_argument("--bdgd-transformer", action="append", default=[], metavar="ID",
+                   help="With --bdgd-source: transformer id (COD_ID); repeatable. Default: every transformer.")
+    p.add_argument("--bdgd-mv-kv", type=float, default=None,
+                   help="With --bdgd-source (required): primary voltage, kV line-to-line.")
+    p.add_argument("--bdgd-lv-kv", type=float, default=0.38,
+                   help="With --bdgd-source: secondary voltage, kV line-to-line.")
+    p.add_argument("--bdgd-load-factor", type=float, default=None,
+                   help="With --bdgd-source: mean / peak demand when no typical curve applies.")
+    p.add_argument("--bdgd-vk-percent", type=float, default=None,
+                   help="With --bdgd-source: transformer short-circuit voltage when the data has none.")
+    p.add_argument("--bdgd-source-label", default="BDGD export",
+                   help="With --bdgd-source: origin text stored in the network citation.")
+    p.add_argument("--bdgd-keep-ids", action="store_true",
+                   help="With --bdgd-source: name feeders and buses by their BDGD ids instead of a hash "
+                        "(local use only).")
     p.add_argument("--network-default-framework", default=None, choices=sorted(FRAMEWORKS),
                    help="With --network-file and no sidecar metadata: default voltage framework.")
     p.add_argument("--network-voltage-kv", type=float, nargs="+", default=None,
@@ -805,6 +844,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     """Reject invalid arguments before any power flow runs (finding R09)."""
+    if args.bdgd_source and (args.network or args.network_file):
+        parser.error("--bdgd-source cannot be combined with --network or --network-file")
+    if not args.bdgd_source and not args.network:
+        parser.error("one of --network or --bdgd-source is required")
+    if args.bdgd_source and args.bdgd_mv_kv is None:
+        parser.error("--bdgd-source needs --bdgd-mv-kv (primary voltage, kV line-to-line)")
+    if args.bdgd_source and not Path(args.bdgd_source).exists():
+        parser.error(f"--bdgd-source {args.bdgd_source} does not exist")
+    if not args.bdgd_source and (args.bdgd_transformer or args.bdgd_mv_kv is not None):
+        parser.error("--bdgd-transformer and --bdgd-mv-kv only apply with --bdgd-source")
     checks = [
         (args.load_scale is None or args.load_scale > 0, "--load-scale must be > 0"),
         (args.tolerance > 0, "--tolerance must be > 0"),
@@ -829,7 +878,7 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
         (0 < args.critical_point_pv_fraction <= 1, "--critical-point-pv-fraction must be in (0, 1]"),
         (not args.qsts_aggregate_load or args.qsts_network_profiles,
          "--qsts-aggregate-load only applies with --qsts-network-profiles"),
-        (not args.qsts_network_profiles or args.network.startswith("simbench_"),
+        (not args.qsts_network_profiles or (args.network or "").startswith("simbench_"),
          "--qsts-network-profiles only applies to SimBench networks"),
         (not args.qsts_network_profiles or args.qsts_criterion != "zero_tolerance",
          "--qsts-network-profiles needs a duration --qsts-criterion (prodist_m8_zero_tolerance for tau = 0)"),
@@ -874,6 +923,54 @@ def main(argv: list[str] | None = None) -> None:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
     _warn_underpowered(args)
+    records = _bdgd_records(args) if args.bdgd_source else _study_records(args)
+    write_records_to_parquet(records, args.output_dir)
+    if args.report_dir:
+        write_report(records, args.report_dir)
+    failed = [r["method"] for r in records if json.loads(r["raw_value"])["status"] == "error"]
+    if failed:
+        logger.error("Method(s) %s failed with an unexpected error (rows written).", failed)
+        sys.exit(1)
+
+
+def _bdgd_records(args: argparse.Namespace) -> list[dict]:
+    """Build the LV network of each selected BDGD transformer and run the study on it, in process.
+
+    The networks go through the same file registration as ``--network-file`` (a temporary
+    pandapower JSON plus sidecar written by ``save_network``), so the SHA-256 recorded with
+    each result is that of the converted network. Feeders are named ``bdgd_<id>``, where
+    ``<id>`` is the builder's anonymised transformer id unless ``--bdgd-keep-ids``.
+    """
+    schema = BdgdSchema()
+    options = BuildOptions(mv_kv=args.bdgd_mv_kv, lv_kv=args.bdgd_lv_kv, load_factor=args.bdgd_load_factor,
+                           vk_percent=args.bdgd_vk_percent, keep_ids=args.bdgd_keep_ids)
+    try:
+        tables = read_tables(args.bdgd_source, schema)
+    except ValueError as exc:
+        raise SystemExit(f"--bdgd-source {args.bdgd_source}: {exc}") from None
+    ids = args.bdgd_transformer or [str(t) for t in list_transformers(tables, schema)["transformer_id"]]
+    ids = list(dict.fromkeys(ids))
+    records: list[dict] = []
+    with tempfile.TemporaryDirectory(prefix="gridsense_bdgd_") as tmp:
+        for tid in ids:
+            try:
+                net, built = build_lv_network(tables, tid, options, schema)
+            except ValueError as exc:
+                raise SystemExit(f"BDGD transformer {tid!r}: {exc} (choose transformers with "
+                                 "--bdgd-transformer, see 'gridsense-bdgd list')") from None
+            name = f"bdgd_{built.transformer_id}"
+            path = Path(tmp) / f"{name}.json"
+            save_network(net, built, path, source_label=args.bdgd_source_label)
+            register_network_file(name, path)
+            try:
+                records += _study_records(argparse.Namespace(**{**vars(args), "network": name}))
+            finally:
+                unregister_network(name)
+    return records
+
+
+def _study_records(args: argparse.Namespace) -> list[dict]:
+    """Run the selected methods on ``args.network`` and return the Bronze records."""
     common = {"framework": args.framework, "tolerance": args.tolerance}
     if args.pv_power_factor != 1.0:  # unity is every estimator's default: old rows keep their params
         common["pv_power_factor"] = args.pv_power_factor
@@ -990,7 +1087,7 @@ def main(argv: list[str] | None = None) -> None:
             net.ext_grid["vm_pu"] = args.source_vm_pu
         return net
 
-    records = build_records(
+    return build_records(
         network_name=args.network,
         network_factory=network_factory,
         methods=args.methods,
@@ -1018,13 +1115,6 @@ def main(argv: list[str] | None = None) -> None:
                       "network_country": NETWORKS[args.network].country,
                       "network_source": NETWORKS[args.network].source},
     )
-    write_records_to_parquet(records, args.output_dir)
-    if args.report_dir:
-        write_report(records, args.report_dir)
-    failed = [r["method"] for r in records if json.loads(r["raw_value"])["status"] == "error"]
-    if failed:
-        logger.error("Method(s) %s failed with an unexpected error (rows written).", failed)
-        sys.exit(1)
 
 
 if __name__ == "__main__":
