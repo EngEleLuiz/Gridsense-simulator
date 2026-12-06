@@ -3,7 +3,7 @@
 # Jobs (all must pass for the single required check "ci-ok"):
 #   hygiene      merge-conflict markers, CRLF, JSON/YAML, docker compose config
 #   lint         ruff: syntax errors / undefined names block; the rest is advisory
-#   simulator    pytest + coverage (global line floor 80%; per-package branch floors on Ubuntu) on Ubuntu (Py 3.10, 3.12) and Windows (Py 3.12),
+#   simulator    pytest + coverage (global line floor 80%; per-package line and branch floors on every OS) on Ubuntu (Py 3.10, 3.12) and Windows (Py 3.12),
 #                with the CPU build of PyTorch for the batched solver
 #   ingestion    pytest (Kafka mocked)
 #   api          pytest (DB session mocked)
