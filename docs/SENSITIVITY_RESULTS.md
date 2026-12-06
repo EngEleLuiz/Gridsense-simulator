@@ -20,6 +20,14 @@ dominate the capacity (transformer limit, operating point, source voltage, PV po
   are **derived by us** from those rows (tau-b of the two orders, n networks per level, networks with an
   infeasible baseline at that level left out of both orders). They are not result rows and carry no trace
   tag; the `lambda_max` values they come from are tagged in section 3.
+* Like for like: every level is compared with the baseline that the protocol names for that run
+  (`baseline` field of `protocol/protocol-v3.json`), and only runs of the same method are ranked together.
+  This is what `scripts/analyze_protocol.py` does (its level key contains the method of the baseline).
+  For N, O, P and for the deterministic series of G and H, the baseline is the v2 group A deterministic
+  `prodist_m8_bt` run. For the annual (`qsts`) runs that protocol v3 adds for the three SimBench networks at
+  some levels of G and H, the named baseline is the v2 group D annual run (`-drp-drc`), a different method and
+  criterion; those runs form their own series of 3 networks (section 2.1) and are never ranked together with
+  the deterministic rows of the other networks.
 * The base ranking is the v2 group A order at each network's default source voltage. In group H the base is
   therefore not the 1.00 pu row: a network whose default source voltage is not 1.00 pu (`lv_schutterwald`
   0.965 pu, the three SimBench grids 1.025 pu, per the v5 rows) changes capacity between the base and the
@@ -48,12 +56,12 @@ marker below. Rank changes read "rank in base to rank at the level".
 | Operating point (load scale) | O | protocol-v5 | x0.40 | 7 | 1.00 | none |
 | Operating point (load scale) | O | protocol-v5 | x0.45 | 6 | 1.00 | none |
 | Operating point (load scale) | O | protocol-v5 | x0.50 | 6 | 1.00 | none |
-| PV power factor | G | protocol-v3 | 0.92 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
-| PV power factor | G | protocol-v3 | 0.95 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
-| Source voltage | H | protocol-v3 | 0.98 pu | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
-| Source voltage | H | protocol-v3 | 1.00 pu | 7 | 0.81 | simbench_lv_semiurb4 4 to 3; simbench_lv_urban6 3 to 4; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
-| Source voltage | H | protocol-v3 | 1.02 pu | 7 | 0.81 | simbench_lv_rural1 2 to 1; kerber_vorstadt 1 to 2; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
-| Source voltage | H | protocol-v3 | 1.04 pu | 7 | 0.14 | lv_schutterwald 6 to 1; kerber_vorstadt 1 to 5; cigre_lv 7 to 6; kerber_landnetz 5 to 7 |
+| PV power factor | G | protocol-v3, deterministic | 0.92 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
+| PV power factor | G | protocol-v3, deterministic | 0.95 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
+| Source voltage | H | protocol-v3, deterministic | 0.98 pu | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
+| Source voltage | H | protocol-v3, deterministic | 1.00 pu | 7 | 0.81 | simbench_lv_semiurb4 4 to 3; simbench_lv_urban6 3 to 4; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
+| Source voltage | H | protocol-v3, deterministic | 1.02 pu | 7 | 0.81 | simbench_lv_rural1 2 to 1; kerber_vorstadt 1 to 2; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
+| Source voltage | H | protocol-v3, deterministic | 1.04 pu | 7 | 0.14 | lv_schutterwald 6 to 1; kerber_vorstadt 1 to 5; cigre_lv 7 to 6; kerber_landnetz 5 to 7 |
 | Source voltage | P | protocol-v5 | 1.05 pu | 7 | -0.24 | lv_schutterwald 6 to 1; simbench_lv_urban6 3 to 2; simbench_lv_semiurb4 4 to 3; simbench_lv_rural1 2 to 4; cigre_lv 7 to 5; kerber_landnetz 5 to 6; kerber_vorstadt 1 to 7 |
 
 Reading, without a threshold:
@@ -70,11 +78,69 @@ Reading, without a threshold:
   from rank 6 in the base to rank 4 at 120 % and rank 3 from 140 %. The other rank changes in the table
   (`simbench_lv_urban6`, `simbench_lv_semiurb4`, `kerber_landnetz`) are the one-place shifts that
   follow from `lv_schutterwald` passing them. The transformer limit matters for 2 of 7 networks.
-* **Power factor (G): moderate change.** tau-b 0.71 at 0.92 and at 0.95, with the same rank changes.
-* **Source voltage (H and P): not stable.** tau-b 0.71 at 0.98 pu, 0.81 at 1.00 and 1.02 pu, 0.14 at
-  1.04 pu and -0.24 at 1.05 pu (group P). At 1.05 pu every one of the seven networks changes rank.
-  `kerber_vorstadt` goes from first to last and `lv_schutterwald` from sixth to first. Cross-network
-  statements about capacity hold only at a stated source voltage.
+* **Power factor (G, deterministic series): moderate change.** tau-b 0.71 at 0.92 and at 0.95, with the same
+  rank changes.
+* **Source voltage (H deterministic series and P): not stable.** tau-b 0.71 at 0.98 pu, 0.81 at 1.00 and
+  1.02 pu, 0.14 at 1.04 pu and -0.24 at 1.05 pu (group P). At 1.05 pu every one of the seven networks
+  changes rank. `kerber_vorstadt` goes from first to last and `lv_schutterwald` from sixth to first.
+  Cross-network statements about capacity hold only at a stated source voltage.
+
+### 2.1 Methods mix in groups G and H
+
+Protocol v3 runs, for the three SimBench networks, an annual (`qsts`, `-drp-drc`) run at some levels in
+addition to the deterministic run, and names the v2 group D annual run as its baseline. The method of each
+level run and of its named baseline, from `protocol/protocol-v3.json` and the method column of the committed
+provenance rows (every deterministic run of G and H has the v2 group A deterministic run as its baseline):
+
+<!-- trace: parameters -->
+
+| Group | Level | Deterministic level runs (baseline: v2 A, deterministic) | Annual level runs (baseline: v2 D `-drp-drc`, annual) |
+|---|---|---|---|
+| G | 0.92 | 7 networks | 3 (simbench_lv_rural1, simbench_lv_semiurb4, simbench_lv_urban6) |
+| G | 0.95 | 7 networks | none |
+| H | 0.98 pu | 7 networks | 3 (same three) |
+| H | 1.00 pu | 7 networks | none |
+| H | 1.02 pu | 7 networks | 3 (same three) |
+| H | 1.04 pu | 7 networks | none |
+
+Decision: the like-for-like comparison is each level against its own named baseline, in a series of one
+method. The tau-b of section 2 for G and H are those of the deterministic series (n = 7, all runs
+deterministic `prodist_m8_bt`, baseline v2 A). The annual runs give a separate series of n = 3:
+
+<!-- trace: parameters -->
+
+| Group | Level | n networks | tau-b (annual series) | Networks that change rank |
+|---|---|---|---|---|
+| G | 0.92 | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 |
+| H | 0.98 pu | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 |
+| H | 1.02 pu | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 |
+
+With three networks one swap is tau-b 0.33 (1 of 3 pairs), and the swapped pair is a near-tie in the base:
+the two annual baselines `D-simbench_lv_semiurb4-drp-drc` and `D-simbench_lv_urban6-drp-drc` differ by less
+than the 0.01 resolution. This series is not evidence of instability; it is too small to say anything.
+
+A third variant, not used in section 2, replaces for the three SimBench networks the deterministic pair
+(level, baseline) with its annual pair wherever one exists, and ranks the resulting seven networks together.
+It gives tau-b 0.81 at G 0.92 (instead of 0.71) and 0.81 at H 0.98 (instead of 0.71). At H 1.02 it also
+gives 0.81, the same as section 2, and the levels without annual runs (G 0.95, H 1.00, H 1.04) are the same by
+construction. It is not like for like across networks: the annual lambda of a SimBench network (drp-drc criterion, annual
+time series) is ranked against the deterministic `prodist_m8_bt` lambda of the four other networks, two
+different quantities. Every network is compared with its own baseline of the same method, but the order
+between networks mixes methods. It is listed only so a reader who computes it this way can see why the
+number differs.
+
+<!-- trace: parameters -->
+
+| Group | Level | Variant | n | tau-b |
+|---|---|---|---|---|
+| G | 0.92 | deterministic series (used) | 7 | 0.71 |
+| G | 0.92 | mixed-method ranking (not used) | 7 | 0.81 |
+| H | 0.98 pu | deterministic series (used) | 7 | 0.71 |
+| H | 0.98 pu | mixed-method ranking (not used) | 7 | 0.81 |
+| H | 1.02 pu | deterministic series (used) | 7 | 0.81 |
+| H | 1.02 pu | mixed-method ranking (not used) | 7 | 0.81 |
+
+Computed with `scipy.stats.kendalltau(variant="b")` from the committed provenance rows, by us.
 
 ## 3. Per-network values at the extreme levels
 
@@ -156,6 +222,12 @@ row), which the v2 row ran at.
   change that rests only on such a pair is not meaningful. The "one-place shifts" of
   `kerber_landnetz` in group N do not rest on this pair alone, but this was not checked for every row of
   G and H.
+* Methods mix. Within groups G and H the three SimBench networks have an annual run at G 0.92, H 0.98 and
+  H 1.02 and only the deterministic run at G 0.95, H 1.00 and H 1.04 (section 2.1). The annual series
+  exists only at those three levels and has n = 3, so it cannot be read as a series across levels or as a
+  statement about the seven networks; the n = 7 series of G and H are deterministic at every level and are
+  comparable across levels. Mixing the two methods in one ranking changes tau-b at G 0.92 and H 0.98
+  (section 2.1) and is not done here.
 * Group H at 1.04 pu and group P at 1.05 pu sit at or next to the upper band edge, 1.05 pu of
   `prodist_m8_bt`. At a source voltage of 1.05 pu the base voltage is already at the limit, so capacities of
   a few tenths of lambda mean that little PV can be added; the P ranking is a ranking of small headroom and
