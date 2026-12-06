@@ -289,6 +289,7 @@ python scripts/run_hosting_capacity_study.py --network cigre_lv \
 | `--qsts-series` | Run QSTS on a real-data series from `gridsense-data build-series` (Phase 7). The file is integrity-checked; its manifest SHA-256 is recorded with the result. Replaces the synthetic-profile options. |
 | `--qsts-backend`, `--device` | Duration criteria only: `torch` runs the batched solver (`--device auto`/`cpu`/`cuda`); balanced networks; capacities agree with pandapower within `--tolerance`. See [`docs/ACCELERATION.md`](docs/ACCELERATION.md). |
 | `--network-file` | Run on a pandapower JSON file registered under `--network NAME` (e.g. a feeder from `gridsense-bdgd build`); its SHA-256 is recorded. See [`docs/BDGD.md`](docs/BDGD.md). |
+| `--report-dir` | Also write `report.csv` and `report.html` in this directory: hosting capacity per method, the limiting criterion and binding constraint, and the assumptions of the run. Works for any network, including one from `--network-file`; deterministic bytes, no timestamp. |
 | `--qsts-criterion-file` | Register duration criteria from JSON (see [`protocol/criteria/`](protocol/criteria/README.md)), then select one with `--qsts-criterion`. |
 
 **Reading the results.** Compare only rows with `is_comparable = true`,
