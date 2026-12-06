@@ -7,17 +7,20 @@
 What is measured
 ----------------
 * **pandapower**: mean wall time of ``runpp`` on random operating points of
-  the network (the cost the pandapower backend pays per power flow). Whether
+  the network (the cost the pandapower backend pays per power flow). The reported value is the
+  median of ``--runs`` such means (default 3, each after its own warm-up solve). Whether
   numba is installed is recorded, because it changes this number a lot.
-* **OpenDSS**: mean wall time per power flow of the OpenDSS engine (``opendssdirect``) on the
-  same operating points. The circuit is translated once (``to_opendss``); each point then
+* **OpenDSS**: the same measurement (mean over the points, median of ``--runs``) for the OpenDSS
+  engine (``opendssdirect``) on the same operating points. The circuit is translated once (``to_opendss``); each point then
   sets the load and PV kW through the OpenDSS interface, solves and reads the voltages of
   the scope buses, which mirrors what the pandapower column pays. Translation is not
   counted. ``--no-opendss`` skips it.
 * **batched solver**: wall time per operating point for each batch size,
   device and precision (median of ``--repeats`` runs after one warm-up run;
   the GPU is synchronised before the clock stops). Transfers to and from the
-  device are included, since a study pays for them too.
+  device are included, since a study pays for them too. It needs PyTorch: without it the
+  script still times pandapower and OpenDSS and reports the batched solver as "not measured"
+  (``batched_not_measured`` in the JSON).
 * **accuracy**: largest voltage difference to pandapower on the same points (batched solver
   and OpenDSS).
 
@@ -75,6 +78,9 @@ from gridsense_sim.validation import opendss as od
 
 DEFAULT_NETWORKS = ["cigre_lv", "kerber_landnetz", "kerber_vorstadt", "simbench_lv_rural1",
                     "simbench_lv_semiurb4", "simbench_lv_urban6", "lv_schutterwald"]
+
+
+NO_TORCH_REASON = 'PyTorch not installed: pip install -e "simulator[gpu]"'
 
 
 def operating_points(n: int, seed: int):
@@ -149,6 +155,20 @@ def time_opendss(key: str, alloc, scope, points: int, seed: int):
     return (time.perf_counter() - start) / points, vm
 
 
+def median_of_runs(measure, runs: int):
+    """Call ``measure()`` ``runs`` times; return ``(median of the first item, first run's result)``.
+
+    ``measure`` returns a tuple whose first item is the timing in seconds. The operating points
+    are seeded, so the voltages of every run are identical and the first run's are kept for the
+    accuracy check. ``runs`` must be at least 1.
+    """
+    if runs < 1:
+        raise ValueError(f"runs must be at least 1, got {runs}.")
+    first = measure()
+    seconds = [first[0]] + [measure()[0] for _ in range(runs - 1)]
+    return statistics.median(seconds), first
+
+
 def time_batched(solver: BatchedSolver, batch: int, repeats: int, seed: int) -> float:
     load, pv, lam = operating_points(batch, seed)
     solver.solve(load, pv, lam)                     # warm-up
@@ -169,15 +189,23 @@ def bench_network(key: str, args, devices: list[str]) -> dict:
     scope = voltage_scope_buses(net, limits_for(key))
     alloc = proportional_to_load(net)
     row: dict = {"network": key, "buses": len(net.bus), "loads": len(net.load)}
-    pp_time, pp_vm, (load, pv, lam) = time_pandapower(key, alloc, scope, args.pandapower_points, args.seed)
+    runs = getattr(args, "runs", 1)                   # absent when a caller builds args by hand
+    pp_time, (_, pp_vm, (load, pv, lam)) = median_of_runs(
+        lambda: time_pandapower(key, alloc, scope, args.pandapower_points, args.seed), runs)
     row["pandapower_ms_per_pf"] = pp_time * 1e3
+    row["runs"] = runs
     if getattr(args, "opendss", False):               # absent when a caller builds args by hand
         try:
-            od_time, od_vm = time_opendss(key, alloc, scope, args.pandapower_points, args.seed)
+            od_time, (_, od_vm) = median_of_runs(
+                lambda: time_opendss(key, alloc, scope, args.pandapower_points, args.seed), runs)
             row["opendss_ms_per_pf"] = od_time * 1e3
             row["opendss_max_abs_dv_pu"] = float(np.nanmax(np.abs(od_vm - pp_vm)))
         except od.UnsupportedForOpenDss as exc:       # e.g. several external grids: say so, do not guess
             row["opendss_unsupported"] = str(exc)
+    if not devices:                                   # no PyTorch: the batched solver is not measured
+        row["batched"] = []
+        row["batched_not_measured"] = NO_TORCH_REASON
+        return row
     try:
         t0 = time.perf_counter()
         model = build_model(net, scope, alloc.base_mw_per_bus)
@@ -240,6 +268,14 @@ def flat_rows(report: dict, batch: int) -> list[dict]:
     for r in report["per_power_flow"]:
         if "unsupported" in r:
             continue
+        if "batched_not_measured" in r:                  # engines timed, batched solver absent
+            rows.append({**common, "network": r["network"], "criterion": "per_power_flow_engines",
+                         "buses": r["buses"], "runs": r.get("runs"),
+                         "pandapower_ms_per_pf": r["pandapower_ms_per_pf"],
+                         "batched_not_measured": r["batched_not_measured"],
+                         **({"opendss_ms_per_pf": r["opendss_ms_per_pf"],
+                             "opendss_max_abs_dv_pu": r["opendss_max_abs_dv_pu"]} if "opendss_ms_per_pf" in r else {})})
+            continue
         for b in r["batched"]:
             if b["batch"] != batch:
                 continue
@@ -281,6 +317,10 @@ def markdown(rows: list[dict], batch: int) -> str:
             lines.append(f"| {row['network']} | {row['buses']} | {row['pandapower_ms_per_pf']:.1f} | {od_ms} | "
                          "- | - | not supported | - | - |")
             continue
+        if "batched_not_measured" in row:
+            lines.append(f"| {row['network']} | {row['buses']} | {row['pandapower_ms_per_pf']:.1f} | {od_ms} | "
+                         "- | - | not measured | - | - |")
+            continue
         for b in row["batched"]:
             if b["batch"] != batch:
                 continue
@@ -308,23 +348,31 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--devices", nargs="+", default=None, help="Default: cpu, plus cuda when available.")
     p.add_argument("--dtypes", nargs="+", default=["float64"], choices=["float64", "float32"])
     p.add_argument("--pandapower-points", type=int, default=30)
-    p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--repeats", type=int, default=5, help="Timed repeats of each batched solve (median).")
+    p.add_argument("--runs", type=int, default=3,
+                   help="Independent timing runs of pandapower and of OpenDSS; the median is reported.")
     p.add_argument("--no-opendss", dest="opendss", action="store_false",
                    help="Do not time OpenDSS (needs opendssdirect.py: pip install -e \"simulator[validation]\").")
     p.add_argument("--memory-mb", type=int, default=1024)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--end-to-end", nargs="*", default=None, metavar="NETWORK",
-                   help="Also time one PRODIST week per given network with both backends (slow: minutes).")
+                   help="Also time one PRODIST week per given network with both backends (slow: minutes; needs PyTorch).")
     p.add_argument("--output-dir", default="data/benchmarks")
     p.add_argument("--validation-dir", default="data/validation",
                    help="Where the flat, citable report benchmark-<UTC date>.json is written.")
     args = p.parse_args(argv)
-    if not torch_available():
-        p.error('PyTorch is not installed: pip install -e "simulator[gpu]"')
+    if args.runs < 1:
+        p.error("--runs must be at least 1.")
+    if args.end_to_end and not torch_available():
+        p.error("--end-to-end compares the two backends and needs " + NO_TORCH_REASON)
     if args.opendss and not od.opendss_available():
         p.error(od.INSTALL_HINT + " Or pass --no-opendss.")
     warnings.filterwarnings("ignore")
-    devices = args.devices or (["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"])
+    if not torch_available():
+        print(f"{NO_TORCH_REASON}; the batched solver will be reported as not measured.", flush=True)
+        devices: list[str] = []
+    else:
+        devices = args.devices or (["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"])
     report = {
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "machine": {"platform": platform.platform(), "processor": platform.processor(),

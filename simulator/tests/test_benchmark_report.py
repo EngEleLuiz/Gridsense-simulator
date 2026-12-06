@@ -179,3 +179,73 @@ def test_bench_network_reports_networks_opendss_cannot_translate(monkeypatch) ->
     row = bench.bench_network("lv_schutterwald", args, ["cpu"])
     assert "external grid" in row["opendss_unsupported"] and "opendss_ms_per_pf" not in row
     assert row["batched"]                                  # the other engines are still timed
+
+
+# --- median of runs, and running without PyTorch (M4 rework) ---------------------------------------------
+
+def test_median_of_runs_takes_the_median_and_keeps_the_first_result() -> None:
+    values = iter([5.0, 1.0, 3.0])
+    seconds, first = bench.median_of_runs(lambda: (next(values), "vm"), 3)
+    assert seconds == 3.0 and first == (5.0, "vm")
+    import pytest
+
+    with pytest.raises(ValueError, match="at least 1"):
+        bench.median_of_runs(lambda: (1.0,), 0)
+
+
+def test_bench_network_reports_the_median_of_the_runs(monkeypatch) -> None:
+    net = SimpleNamespace(bus=[0, 1], load=[0])
+    times = iter([0.003, 0.001, 0.002])
+    monkeypatch.setattr(bench, "make_network", lambda key: net)
+    monkeypatch.setattr(bench, "voltage_scope_buses", lambda n, limits: [0, 1])
+    monkeypatch.setattr(bench, "limits_for", lambda key: None)
+    monkeypatch.setattr(bench, "proportional_to_load", lambda n: SimpleNamespace(base_mw_per_bus={0: 1.0}))
+    monkeypatch.setattr(bench, "time_pandapower", lambda *a: (
+        next(times), np.zeros((3, 2)), (np.ones(3), np.ones(3), np.ones(3))))
+    args = Namespace(pandapower_points=3, seed=0, runs=3)
+    row = bench.bench_network("cigre_lv", args, [])
+    assert row["pandapower_ms_per_pf"] == 2.0 and row["runs"] == 3
+
+
+def test_without_torch_the_engines_are_timed_and_the_batched_solver_is_not_measured(monkeypatch) -> None:
+    net = SimpleNamespace(bus=[0, 1], load=[0])
+    monkeypatch.setattr(bench, "make_network", lambda key: net)
+    monkeypatch.setattr(bench, "voltage_scope_buses", lambda n, limits: [0, 1])
+    monkeypatch.setattr(bench, "limits_for", lambda key: None)
+    monkeypatch.setattr(bench, "proportional_to_load", lambda n: SimpleNamespace(base_mw_per_bus={0: 1.0}))
+    monkeypatch.setattr(bench, "time_pandapower", lambda *a: (
+        0.03, np.zeros((3, 2)), (np.ones(3), np.ones(3), np.ones(3))))
+    monkeypatch.setattr(bench, "time_opendss", lambda *a: (0.001, np.zeros((3, 2))))
+    monkeypatch.setattr(bench, "build_model", lambda *a: (_ for _ in ()).throw(AssertionError("needs torch")))
+    args = Namespace(pandapower_points=3, seed=0, runs=1, opendss=True)
+    row = bench.bench_network("cigre_lv", args, [])
+    assert row["batched"] == [] and "PyTorch" in row["batched_not_measured"]
+    assert row["pandapower_ms_per_pf"] == 30.0 and row["opendss_ms_per_pf"] == 1.0
+    table = bench.markdown([row], 1008)
+    assert "| cigre_lv | 2 | 30.0 | 1.0 | - | - | not measured |" in table
+    flat = bench.flat_rows({**REPORT, "per_power_flow": [row], "end_to_end": []}, 1008)
+    assert [r["criterion"] for r in flat] == ["per_power_flow_engines"]
+    assert flat[0]["opendss_ms_per_pf"] == 1.0 and "batched_us_per_pf" not in flat[0]
+
+
+def test_main_runs_without_torch(monkeypatch, tmp_path, capsys) -> None:
+    monkeypatch.setattr(bench, "torch_available", lambda: False)
+    monkeypatch.setattr(bench, "time_pandapower", lambda *a: (
+        0.03, np.zeros((2, 2)), (np.ones(2), np.ones(2), np.ones(2))))
+    monkeypatch.setattr(bench, "time_opendss", lambda *a: (0.001, np.zeros((2, 2))))
+    monkeypatch.setattr(bench.od, "opendss_available", lambda: True)
+    code = bench.main(["--networks", "cigre_lv", "--runs", "2", "--pandapower-points", "2",
+                       "--output-dir", str(tmp_path / "out"), "--validation-dir", str(tmp_path / "val")])
+    assert code == 0 and "not measured" in capsys.readouterr().out
+    report = json.loads(next((tmp_path / "out").glob("power_flow_*.json")).read_text(encoding="utf-8"))
+    assert report["devices"] == {} and report["per_power_flow"][0]["runs"] == 2
+    assert report["per_power_flow"][0]["batched_not_measured"]
+
+
+def test_end_to_end_without_torch_stops_with_an_install_hint(monkeypatch, capsys) -> None:
+    import pytest
+
+    monkeypatch.setattr(bench, "torch_available", lambda: False)
+    with pytest.raises(SystemExit):
+        bench.main(["--networks", "cigre_lv", "--end-to-end", "cigre_lv"])
+    assert "simulator[gpu]" in capsys.readouterr().err
