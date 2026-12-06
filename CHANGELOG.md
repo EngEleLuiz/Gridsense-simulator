@@ -33,6 +33,7 @@ commit) and pushes it.
 ## [Unreleased]
 
 ### Added
+- Protocol v6 skeleton (A1): `protocol/protocol-v6.skeleton.json` names the run groups Q to X for the frozen hypotheses H-BR1 to H-BR5 (H-BR6 listed as untested), with the feeder-dependent values as `<OWNER: ...>` placeholders, and `docs/PROTOCOL_V6_PLAN.md` gives the mapping, the open parameters, the freeze procedure and the runner gaps; it is a draft, nothing is frozen and no protocol v6 run or file exists.
 - Ranking-stability wording (A5, DEV-19): `docs/SENSITIVITY_RESULTS.md` section 6 now states, per sweep and per level, whether the ranking is "stable" or "not stable" under the post hoc threshold 0.8, as an exploratory reading (DEV-16, DEV-17); wording only, no number or threshold changed, and `docs/HYPOTHESES.md` gained the deviation-log row DEV-19.
 - H-BR freeze (A1, DEV-18): the hypotheses H-BR1 to H-BR6 were frozen on 2026-12-06 in `docs/HYPOTHESES.md` (commits 2994650 and 9bcd29a) before any protocol v6 file or Brazilian result exists; the v2 and v3 post hoc status (DEV-04) and the v5 post hoc rules (DEV-14 to DEV-17) are unchanged.
 - CI coverage (M10): the simulator job collects branch data and, on every OS of the matrix, fails when either the line or the branch coverage of `gridsense_sim.hosting_capacity`, `gridsense_sim.bdgd` or `gridsense_sim.datasets` is below 80%, printing both figures per package to the log and the job summary; the global floor stays at 80% line coverage. New tests cover the validation, CLI and input-rejection paths that kept those packages under the branch floor.
