@@ -9,7 +9,7 @@ below is listed by development phase under `Unreleased`. Dates are commit dates.
 details live in `docs/CHANGES_*.md`.
 
 Frozen artefacts (`protocol/protocol-v1.json`, `protocol-v2.json`, `protocol-v3.json`,
-`protocol-v4.json`, `docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
+`protocol-v4.json`, `protocol-v5.json`, `docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
 
 ## Release plan
 
