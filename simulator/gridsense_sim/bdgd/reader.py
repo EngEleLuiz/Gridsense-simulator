@@ -70,6 +70,18 @@ def _missing_geometry(source: Path, layer: str) -> np.ndarray | None:
     return np.asarray(flags, dtype=bool)
 
 
+def _read_ogr_attributes(source: Path, layer: str) -> pd.DataFrame:
+    """Attribute table of one OGR layer, without geometry.
+
+    ``pyogrio.raw.read`` is used instead of the DataFrame helper of pyogrio because that one imports geopandas,
+    which is not a dependency. Columns keep the layer's field order; dtypes follow the field types.
+    """
+    from pyogrio.raw import read
+
+    meta, _, _, field_data = read(source, layer=layer, read_geometry=False)
+    return pd.DataFrame(dict(zip((str(f) for f in meta["fields"]), field_data)))
+
+
 def _read_csv(path: Path) -> pd.DataFrame:
     with open(path, encoding="utf-8-sig", errors="replace") as fh:
         head = fh.readline()
@@ -103,7 +115,7 @@ def read_layer(source: Path, layer: str) -> pd.DataFrame | None:
         layers = {name.lower(): name for name, _ in pyogrio.list_layers(source)}
         if layer.lower() not in layers:
             return None
-        df = pyogrio.read_dataframe(source, layer=layers[layer.lower()], read_geometry=False)
+        df = _read_ogr_attributes(source, layers[layer.lower()])
         missing_geometry = _missing_geometry(source, layers[layer.lower()])
     df = df.drop(columns=[c for c in df.columns if c.lower() in ("geometry", "shape", "geom")], errors="ignore")
     df.columns = [str(c).strip().upper() for c in df.columns]
