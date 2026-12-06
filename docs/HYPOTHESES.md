@@ -294,3 +294,5 @@ documented typical curves.
 feeders, nothing about measured field behaviour (BDGD holds registers and
 typical curves, not measurements), and no validation of the capacities against
 field data.
+
+rank_tau_threshold: 0.8
