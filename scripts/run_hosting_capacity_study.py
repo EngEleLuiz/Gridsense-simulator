@@ -47,7 +47,9 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import csv
 import dataclasses
+import html
 import json
 import logging
 import math
@@ -557,6 +559,110 @@ def write_records_to_parquet(records: list[dict], output_dir: str | Path) -> Pat
     return last_path
 
 
+REPORT_COLUMNS = (
+    "network", "method", "status", "lambda_max", "total_pv_mw", "bounded", "criterion_framework",
+    "criterion_kind", "v_min_pu", "v_max_pu", "binding_constraint", "binding_constraint_note",
+    "load_scale", "tolerance", "existing_pv", "pv_power_factor", "source_vm_pu", "max_trafo_loading_percent",
+    "n_scenarios", "alpha", "seed", "network_source", "git_commit", "error",
+)
+_NO_BINDING = "none reached (no limit violated within the search range)"
+
+
+def _binding_text(payload: dict) -> tuple[str, str]:
+    """Binding constraint of one row and a note saying where it comes from."""
+    binding = payload.get("binding_constraint")
+    if binding:
+        return str(binding), ""
+    counts = payload.get("binding_constraint_counts") or {}
+    if counts:  # Monte Carlo: no single failure point, report the most frequent one
+        top, n = max(sorted(counts.items()), key=lambda kv: kv[1])
+        total = sum(counts.values())
+        return str(top), f"most frequent across scenarios ({n} of {total} failing)"
+    if payload.get("status") != "ok":
+        return "", f"no result: {payload.get('status')}"
+    return _NO_BINDING, ""
+
+
+def report_rows(records: list[dict]) -> list[dict[str, Any]]:
+    """One flat, deterministic report row per Bronze record (no run id, no timestamp)."""
+    rows: list[dict[str, Any]] = []
+    for rec in records:
+        payload = json.loads(rec["raw_value"])
+        params = payload.get("params") or {}
+        cond = payload.get("conditions") or {}
+        binding, note = _binding_text(payload)
+        commit = (payload.get("provenance") or {}).get("git_commit")
+        rows.append({
+            "network": rec["network"], "method": rec["method"], "status": payload.get("status"),
+            "lambda_max": payload.get("lambda_max"), "total_pv_mw": payload.get("total_pv_mw"),
+            "bounded": payload.get("bounded"),
+            "criterion_framework": cond.get("framework") or params.get("framework"),
+            "criterion_kind": cond.get("criterion_kind"),
+            "v_min_pu": cond.get("v_min_pu"), "v_max_pu": cond.get("v_max_pu"),
+            "binding_constraint": binding, "binding_constraint_note": note,
+            "load_scale": cond.get("load_scale", params.get("load_scale")),
+            "tolerance": params.get("tolerance"), "existing_pv": params.get("existing_pv"),
+            "pv_power_factor": cond.get("pv_power_factor", params.get("pv_power_factor")),
+            "source_vm_pu": payload.get("source_vm_pu", params.get("source_vm_pu")),
+            "max_trafo_loading_percent": cond.get("max_trafo_loading_percent"),
+            "n_scenarios": params.get("n_scenarios"), "alpha": params.get("alpha"), "seed": params.get("seed"),
+            "network_source": params.get("network_source"), "git_commit": commit,
+            "error": payload.get("error"),
+        })
+    return rows
+
+
+def _cell(value: Any) -> str:
+    return "" if value is None else str(value)
+
+
+def write_report(records: list[dict], report_dir: str | Path) -> tuple[Path, Path]:
+    """Write ``report.csv`` and ``report.html`` for one study run.
+
+    The CSV has one row per method (``REPORT_COLUMNS``). The HTML repeats the table and adds
+    the assumptions of the run, so the capacity is never read without its criterion and
+    operating point. Both files are overwritten, UTF-8, LF, with no timestamp: the same
+    records give the same bytes.
+    """
+    out = Path(report_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    rows = report_rows(records)
+    csv_path, html_path = out / "report.csv", out / "report.html"
+    with csv_path.open("w", newline="", encoding="utf-8") as fh:
+        writer = csv.DictWriter(fh, fieldnames=REPORT_COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows({k: _cell(v) for k, v in row.items()} for row in rows)
+
+    head = ("network", "method", "status", "lambda_max", "total_pv_mw", "criterion_framework",
+            "criterion_kind", "binding_constraint", "binding_constraint_note")
+    table = ["<table>", "<tr>" + "".join(f"<th>{html.escape(c)}</th>" for c in head) + "</tr>"]
+    for row in rows:
+        table.append("<tr>" + "".join(f"<td>{html.escape(_cell(row[c]))}</td>" for c in head) + "</tr>")
+    table.append("</table>")
+    assumed = ("load_scale", "tolerance", "existing_pv", "pv_power_factor", "source_vm_pu",
+               "max_trafo_loading_percent", "v_min_pu", "v_max_pu", "n_scenarios", "alpha", "seed",
+               "network_source", "git_commit")
+    assumptions = []
+    for row in rows:
+        items = "".join(f"<li>{html.escape(k)} = {html.escape(_cell(row[k]))}</li>"
+                        for k in assumed if row[k] is not None)
+        assumptions.append(f"<h3>{html.escape(row['network'])} / {html.escape(row['method'])}</h3><ul>{items}</ul>")
+    doc = "\n".join([
+        "<!DOCTYPE html>", '<html lang="en">',
+        '<head><meta charset="utf-8"><title>GridSense hosting-capacity report</title>',
+        "<style>body{font-family:sans-serif}table{border-collapse:collapse}"
+        "th,td{border:1px solid #999;padding:2px 6px;text-align:left}</style></head>",
+        "<body>", "<h1>Hosting-capacity report</h1>",
+        "<p>lambda_max is the largest PV scale factor that violates no limit; total_pv_mw is the "
+        "installed PV at that point. The binding constraint is the element that fails first just "
+        "beyond it. Compare capacities only under the same criterion and operating point.</p>",
+        "<h2>Hosting capacity and binding constraint</h2>", *table,
+        "<h2>Assumptions</h2>", *assumptions, "</body></html>", ""])
+    html_path.write_text(doc, encoding="utf-8", newline="\n")
+    logger.info("Wrote report to %s and %s", csv_path, html_path)
+    return csv_path, html_path
+
+
 def _register_plugins(argv: list[str] | None) -> None:
     """Register a network file and criterion files named on the command line.
 
@@ -639,6 +745,10 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                         "on an empty network (default, comparable across networks); 'keep' = "
                         "additional capacity on top of it.")
     p.add_argument("--output-dir", default="data/hosting_capacity")
+    p.add_argument("--report-dir", default=None, metavar="DIR",
+                   help="Also write report.csv and report.html here: hosting capacity per method, the "
+                        "limiting criterion, the binding constraint and the assumptions of the run. "
+                        "Works for any network, including one from --network-file.")
     p.add_argument("--tolerance", type=float, default=0.01)
     p.add_argument("--mc-n-scenarios", type=int, default=60)
     p.add_argument("--mc-alpha", type=float, default=0.10,
@@ -910,6 +1020,8 @@ def main(argv: list[str] | None = None) -> None:
                       "network_source": NETWORKS[args.network].source},
     )
     write_records_to_parquet(records, args.output_dir)
+    if args.report_dir:
+        write_report(records, args.report_dir)
     failed = [r["method"] for r in records if json.loads(r["raw_value"])["status"] == "error"]
     if failed:
         logger.error("Method(s) %s failed with an unexpected error (rows written).", failed)
