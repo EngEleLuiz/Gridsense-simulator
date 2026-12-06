@@ -67,6 +67,7 @@ Short form: PRODIST Module 8 v13 is "M8 v13"; Module 3 v8 is "M3 v8".
 The legacy framework `prodist_m8_bt` (0.92-1.05 pu) is unchanged because the frozen protocols v2 to v5 use it; its
 lower edge is a rounding of 202/220 = 0.9182. The per-nominal bands are reached only with
 `limits_for(..., nominal_pair=...)`, which refuses any pair not in the table above.
+<!-- trace: parameters -->
 | DRP and DRC counting | M8 v13 | Items 26.1-26.7, 28, 87 | 1,008 valid 10-min readings (168 h); worst phase; DRP limit 3 %, DRC limit 0.5 % (compliance is "<="); purge rule | yes (v13). Departures of the simulator from the counting rule: see the A3 notes |
 | DRP and DRC limits in the service rules | REN 1.000 (compiled, snapshot 2026-01-15) | Art. 437 (Title I, Chapter XV, Section II), pars. 1-2; par. 3 on compensation | Voltage conformity is per Module 8; the consumer is entitled to adequate voltage, with up to 3 % precarious and 0.5 % critical readings tolerated | yes |
 | Voltage reference for generator connection | M3 v8 | Section 3.1 item 16 | Reference values for steady voltage, power factor, harmonics, unbalance, flicker and frequency are those of Module 8 | yes (v8; v9 not read; REN 1.076 adds item 16.1 on ride-through limits) |
