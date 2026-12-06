@@ -31,6 +31,14 @@ def test_declared_requirements_rejects_unknown_extra() -> None:
         fe.declared_requirements(REPO / "simulator" / "pyproject.toml", ("nope",))
 
 
+def test_declared_requirements_falls_back_to_tomli(monkeypatch: pytest.MonkeyPatch) -> None:
+    pytest.importorskip("tomli")
+    pyproject = REPO / "simulator" / "pyproject.toml"
+    expected = fe.declared_requirements(pyproject, ("dev",))
+    monkeypatch.setitem(sys.modules, "tomllib", None)  # `import tomllib` now raises, as on Python 3.10
+    assert fe.declared_requirements(pyproject, ("dev",)) == expected
+
+
 def test_render_is_sorted_pinned_and_without_paths() -> None:
     text = fe.render({"zeta": "1.0", "alpha": "2.1.3", fe.OWN_PACKAGE: "0.1.0"}, ("dev",))
     lines = [ln for ln in text.splitlines() if not ln.startswith("#")]

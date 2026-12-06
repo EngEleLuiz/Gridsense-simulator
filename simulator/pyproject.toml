@@ -15,6 +15,7 @@ dev = [
     "pytest>=7.0",
     "pyarrow>=14",
     "pyogrio>=0.7",   # the .gdb tests of the BDGD loader (tests/_bdgd_fixtures.py)
+    "tomli>=1.1; python_version < '3.11'",  # scripts/freeze_environment.py; tomllib is stdlib from 3.11
 ]
 # Read a BDGD .gdb / .gpkg directly (gridsense-bdgd); CSV/Parquet exports need nothing extra.
 bdgd = [
