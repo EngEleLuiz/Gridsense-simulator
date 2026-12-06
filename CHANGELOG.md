@@ -17,17 +17,6 @@ Proposed tag: `v0.1.0`, matching `version = "0.1.0"` in `simulator/pyproject.tom
 `version: "0.1.0"` in `CITATION.cff` (proposed, unreleased). Nothing is tagged yet apart from
 `protocol-v1`, which marks a frozen protocol, not a software release.
 
-Proposed results tags (each sha resolves with `git cat-file -e`; they mark the commits that produced the
-committed results, as recorded in `provenance/results-summary.csv` and `provenance/validation-summary.csv`):
-- `results-protocol-v2-v3` -> `f37d749a6a8c1537c4a089bb0e44b7b10029db37` (protocol-v2 and protocol-v3 rows)
-- `results-protocol-v4` -> `a8b1731810a6c22e9da6dbd85624793ba8eba029` (protocol-v4 rows)
-- `results-validation-2026-12-05` -> `c7a089cc04a522a122294b52aefe3b6505ee7780` (OpenDSS cross-check report)
-
-The owner creates these tags, and `v0.1.0`; agents do not. Reproduction of one headline table from a fresh
-clone is described in the README ("Reproduce one headline table"); the owner records each outcome here as a
-dated line (date, commit, pass or fail against the stated tolerance). torch is not pinned, so torch-backend
-runs are outside that reproduction.
-
 Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
 - Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
   licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
@@ -36,7 +25,7 @@ Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
   exits 0.
 - A4 (solver validation current) and M7 (release engineering) are PASS.
 - This changelog has its `Unreleased` entries moved under a `## [0.1.0] - <date>` heading, and
-  the `CITATION.cff` DOI and release metadata are filled in by the owner after the release is archived.
+  the `CITATION.cff` author and release metadata are filled in by the owner.
 
 The owner creates the tag (for example `git tag -a v0.1.0 -m "GridSense 0.1.0"` on the verified
 commit) and pushes it. Agents never create tags or push.
