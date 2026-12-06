@@ -179,8 +179,9 @@ urban6 0.693 {{trace protocol=protocol-v2 run=A-simbench_lv_urban6-prodist_m8_bt
 Against the lower end 0.6, Schutterwald is +361 %.
 Explanation for the deviations above 30 %: (a) source voltage: the ENWL transformer secondary is 1.05 pu while
 the GridSense default is 1.0 pu, and the GridSense group H sweep on cigre_lv shows lambda falling from 1.164 {{trace protocol=protocol-v3 run=H-cigre_lv-prodist-src1.00 method=deterministic field=lambda_max}} at 1.00 pu to 0.477 {{trace protocol=protocol-v3 run=H-cigre_lv-prodist-src1.04 method=deterministic field=lambda_max}} at 1.04 pu, a fall of 59 % on the same network.
-A 1.05 pu source is a plausible driver of most of the gap, but the sweep was not run to 1.05 pu and no number is
-claimed (the unfrozen protocol-v5 skeleton has a group for it; it has no results). (b) Vorstadt is bound by
+A 1.05 pu source is a plausible driver of most of the gap, but group H stops at 1.04 pu and no number is
+claimed from it for the ENWL case (group P of the frozen `protocol/protocol-v5.json` covers 1.05 pu, see
+`docs/SENSITIVITY_RESULTS.md`; its results are not used in this comparison). (b) Vorstadt is bound by
 transformer loading, not by voltage (section 5), and the other panel networks are whole LV networks, whereas the
 ENWL feeder is a long (2.2 km) voltage-limited feeder. (c) The published value comes from random PV size and
 location (Monte Carlo) and is the point where problems "always" occur, whereas GridSense gives the last
