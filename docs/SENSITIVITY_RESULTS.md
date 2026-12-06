@@ -1,11 +1,12 @@
 # Sensitivity of the network ranking (checklist A5)
 
-**Status: indicative, post hoc, n = 7 networks (CAVEAT n = 7, below 30). A5 is NOT satisfied yet:** the
-analyzer report on the protocol-v5 results, with the ranking-stability threshold, has not been
-regenerated on this machine. The owner set the threshold 0.8 post hoc, after the tau-b values below had
-been seen (`docs/HYPOTHESES.md`, deviation-log row DEV-16; the qualification rules of groups N, O, P are
-post hoc as well, DEV-14). This file still calls no level stable or unstable: it records what the committed
-result rows say about the ranking and what they do not say.
+**Status: indicative, post hoc, n = 7 networks (CAVEAT n = 7, below 30). The verdicts are exploratory:**
+next to each tau-b the tables carry a verdict, "meets" or "does not meet" the post hoc threshold, which the
+owner set after the tau-b values below had been seen (`docs/HYPOTHESES.md`, deviation-log rows DEV-16 and
+DEV-17; the qualification rules of groups N, O, P are post hoc as well, DEV-14). The analyzer reports behind
+the verdicts are not committed and were not regenerated on the machine that wrote this text (section 6).
+This file still calls no level stable or unstable: it records what the committed result rows say about the
+ranking and what they do not say.
 
 ## 1. What was computed
 
@@ -34,39 +35,55 @@ dominate the capacity (transformer limit, operating point, source voltage, PV po
   0.965 pu, the three SimBench grids 1.025 pu, per the v5 rows) changes capacity between the base and the
   H row at 1.00 pu, and that is part of the 1.00 pu line below.
 * The comparison rule is post hoc (DEV-14), and so is the threshold 0.8 (DEV-16), chosen after these tau-b
-  values had been seen. This file does not apply the threshold: it calls no level "stable" or "unstable"
-  by a number; it reports tau-b and which networks change rank.
+  values had been seen. The verdict column of section 2 compares each tau-b with that threshold (DEV-17) and
+  is exploratory: this file calls no level "stable" or "unstable"; it reports tau-b, the verdict wording and
+  which networks change rank.
 
 ## 2. Result: tau-b of the ranking against the base ranking, by level
 
 The table holds levels and derived values (rank changes and tau-b computed by us, not result rows), hence the
 marker below. Rank changes read "rank in base to rank at the level".
 
+Legend of the verdict column (exploratory, post hoc): "meets" means the tau-b of the row is at or above the
+post hoc threshold (0.8, DEV-16, DEV-17), "does not meet" means it is below, and "undefined (n = 1)" means a
+ranking of fewer than two networks has no tau-b. The threshold was chosen after the tau-b values had been
+seen, and so was the wording; neither is a test of any rule. "Meets" does not say that the ranking is stable
+and "does not meet" does not say that it is unstable: this file uses neither word for a level. The verdicts
+are the owner's reading of the analyzer run on the machine that holds `data/protocol-v3` and
+`data/protocol-v5` (section 6); each verdict in a table row agrees with the tau-b printed in the same row.
+
 <!-- trace: parameters -->
 
-| Sweep | Group | Protocol | Level | n networks | tau-b | Networks that change rank |
-|---|---|---|---|---|---|---|
-| Transformer limit | N | protocol-v5 | 120 % | 7 | 0.81 | lv_schutterwald 6 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
-| Transformer limit | N | protocol-v5 | 140 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
-| Transformer limit | N | protocol-v5 | 160 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
-| Transformer limit | N | protocol-v5 | 180 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 |
-| Operating point (load scale) | O | protocol-v5 | x0.10 | 7 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.15 | 7 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.20 | 7 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.30 | 7 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.35 | 7 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.40 | 7 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.45 | 6 | 1.00 | none |
-| Operating point (load scale) | O | protocol-v5 | x0.50 | 6 | 1.00 | none |
-| PV power factor | G | protocol-v3, deterministic | 0.92 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
-| PV power factor | G | protocol-v3, deterministic | 0.95 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
-| Source voltage | H | protocol-v3, deterministic | 0.98 pu | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 |
-| Source voltage | H | protocol-v3, deterministic | 1.00 pu | 7 | 0.81 | simbench_lv_semiurb4 4 to 3; simbench_lv_urban6 3 to 4; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
-| Source voltage | H | protocol-v3, deterministic | 1.02 pu | 7 | 0.81 | simbench_lv_rural1 2 to 1; kerber_vorstadt 1 to 2; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 |
-| Source voltage | H | protocol-v3, deterministic | 1.04 pu | 7 | 0.14 | lv_schutterwald 6 to 1; kerber_vorstadt 1 to 5; cigre_lv 7 to 6; kerber_landnetz 5 to 7 |
-| Source voltage | P | protocol-v5 | 1.05 pu | 7 | -0.24 | lv_schutterwald 6 to 1; simbench_lv_urban6 3 to 2; simbench_lv_semiurb4 4 to 3; simbench_lv_rural1 2 to 4; cigre_lv 7 to 5; kerber_landnetz 5 to 6; kerber_vorstadt 1 to 7 |
+| Sweep | Group | Protocol | Level | n networks | tau-b | Networks that change rank | Exploratory verdict |
+|---|---|---|---|---|---|---|---|
+| Transformer limit | N | protocol-v5 | 120 % | 7 | 0.81 | lv_schutterwald 6 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 | meets |
+| Transformer limit | N | protocol-v5 | 140 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 | does not meet |
+| Transformer limit | N | protocol-v5 | 160 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 | does not meet |
+| Transformer limit | N | protocol-v5 | 180 % | 7 | 0.71 | lv_schutterwald 6 to 3; simbench_lv_urban6 3 to 4; simbench_lv_semiurb4 4 to 5; kerber_landnetz 5 to 6 | does not meet |
+| Operating point (load scale) | O | protocol-v5 | x0.10 | 7 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.15 | 7 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.20 | 7 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.30 | 7 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.35 | 7 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.40 | 7 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.45 | 6 | 1.00 | none | meets |
+| Operating point (load scale) | O | protocol-v5 | x0.50 | 6 | 1.00 | none | meets |
+| PV power factor | G | protocol-v3, deterministic | 0.92 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 | does not meet |
+| PV power factor | G | protocol-v3, deterministic | 0.95 | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 | does not meet |
+| Source voltage | H | protocol-v3, deterministic | 0.98 pu | 7 | 0.71 | simbench_lv_semiurb4 4 to 3; kerber_landnetz 5 to 4; simbench_lv_urban6 3 to 5; cigre_lv 7 to 6; lv_schutterwald 6 to 7 | does not meet |
+| Source voltage | H | protocol-v3, deterministic | 1.00 pu | 7 | 0.81 | simbench_lv_semiurb4 4 to 3; simbench_lv_urban6 3 to 4; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 | meets |
+| Source voltage | H | protocol-v3, deterministic | 1.02 pu | 7 | 0.81 | simbench_lv_rural1 2 to 1; kerber_vorstadt 1 to 2; lv_schutterwald 6 to 5; kerber_landnetz 5 to 6 | meets |
+| Source voltage | H | protocol-v3, deterministic | 1.04 pu | 7 | 0.14 | lv_schutterwald 6 to 1; kerber_vorstadt 1 to 5; cigre_lv 7 to 6; kerber_landnetz 5 to 7 | does not meet |
+| Source voltage | P | protocol-v5 | 1.05 pu | 7 | -0.24 | lv_schutterwald 6 to 1; simbench_lv_urban6 3 to 2; simbench_lv_semiurb4 4 to 3; simbench_lv_rural1 2 to 4; cigre_lv 7 to 5; kerber_landnetz 5 to 6; kerber_vorstadt 1 to 7 | does not meet |
 
-Reading, without applying the threshold (DEV-16):
+Small-n caveat for the verdicts: with seven networks there are 21 pairs and, without ties, tau-b falls by
+2 / 21 for each swapped pair. Two swapped pairs still meet the threshold, by a small margin, and three
+swapped pairs do not. With n = 3 there are three pairs and any swap does not meet it. With n = 1 the verdict
+is undefined. The verdicts for group O at x0.45 and x0.50 are on six networks (`lv_schutterwald` is missing
+there), not seven.
+
+Reading of the tau-b values (the verdicts are in the last column of the tables). The words "ranking unchanged"
+and "change of ranking" below describe tau-b values (tau-b equal to 1, or not); they are not verdicts.
 
 * **Operating point (O): ranking unchanged** at every level from 0.10 to 0.50 (tau-b 1.00). At 0.45 and
   0.50 the comparison has n = 6 because `lv_schutterwald` is `baseline_infeasible` there (its baseline
@@ -86,6 +103,13 @@ Reading, without applying the threshold (DEV-16):
   1.02 pu, 0.14 at 1.04 pu and -0.24 at 1.05 pu (group P). At 1.05 pu every one of the seven networks
   changes rank. `kerber_vorstadt` goes from first to last and `lv_schutterwald` from sixth to first.
   Cross-network statements about capacity hold only at a stated source voltage.
+
+Verdicts for levels whose tau-b is not reported in this file (exploratory; the owner's reading of the
+analyzer run, so they cannot be checked against this document, and these groups are not in the tables above):
+
+* v3 group I (resolution, annual `qsts` runs): 15 min undefined (n = 1), 30 min meets, 60 min undefined
+  (n = 1).
+* v3 group J (adoption, stochastic): both adoption ranges meet; n_scenarios 200 meets.
 
 ### 2.1 Methods mix in groups G and H
 
@@ -107,15 +131,16 @@ provenance rows (every deterministic run of G and H has the v2 group A determini
 
 Decision: the like-for-like comparison is each level against its own named baseline, in a series of one
 method. The tau-b of section 2 for G and H are those of the deterministic series (n = 7, all runs
-deterministic `prodist_m8_bt`, baseline v2 A). The annual runs give a separate series of n = 3:
+deterministic `prodist_m8_bt`, baseline v2 A). The annual runs give a separate series of n = 3 (verdict wording as in the legend of section 2; with n = 3
+any swap does not meet the threshold):
 
 <!-- trace: parameters -->
 
-| Group | Level | n networks | tau-b (annual series) | Networks that change rank |
-|---|---|---|---|---|
-| G | 0.92 | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 |
-| H | 0.98 pu | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 |
-| H | 1.02 pu | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 |
+| Group | Level | n networks | tau-b (annual series) | Networks that change rank | Exploratory verdict |
+|---|---|---|---|---|---|
+| G | 0.92 | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 | does not meet |
+| H | 0.98 pu | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 | does not meet |
+| H | 1.02 pu | 3 | 0.33 | simbench_lv_semiurb4 3 to 2; simbench_lv_urban6 2 to 3 | does not meet |
 
 With three networks one swap is tau-b 0.33 (1 of 3 pairs), and the swapped pair is a near-tie in the base:
 the two annual baselines `D-simbench_lv_semiurb4-drp-drc` and `D-simbench_lv_urban6-drp-drc` differ by less
@@ -213,9 +238,9 @@ row), which the v2 row ran at.
 * The ranking is **unchanged under the operating point (load scale)**, tau-b 1.00 at every level from 0.10
   to 0.50, for the networks that stay feasible. This concerns the order, not the level: every network changes capacity with the load
   scale (section 3.2).
-* None of this is a verdict by a threshold: the threshold 0.8 was set post hoc (DEV-16) after these values
-  were seen and is not applied here, so the words used are "ranking unchanged" and "change of ranking",
-  each with its tau-b.
+* The words "ranking unchanged" and "change of ranking" describe tau-b values (tau-b equal to 1, or not);
+  they are not a verdict. The verdict is the separate "meets" / "does not meet" wording of section 2, by the
+  threshold 0.8 set post hoc (DEV-16, DEV-17). It is exploratory and calls no level stable or unstable.
 
 ## 5. Limits
 
@@ -259,9 +284,13 @@ row), which the v2 row ran at.
 
 A5 asks that sweeps exist for the transformer limit (100 to 180 %), the operating point (0.10 to 0.50), the
 source voltage (1.00 to 1.05 pu) and the power factor, and that the report says whether the ranking of the
-networks is stable. The sweeps exist (v5 groups N, O, P and v3 groups G, H, with the v2 group A base). The
-statement "stable or not" by a rule is not in this file. The owner has set the threshold 0.8 post hoc
-(DEV-16), after the tau-b values above had been seen, so a verdict by it is exploratory. The analyzer report
-with the threshold has not been regenerated on this machine. **A5 is not satisfied until the analyzer report
-with the threshold exists.** The owner regenerates the report on `data/protocol-v5`, and only then can this
-file be updated.
+networks is stable. The sweeps exist (v5 groups N, O, P and v3 groups G, H, with the v2 group A base). This file gives, per
+level, the tau-b and an exploratory verdict, not a statement "stable or not".
+
+The owner set the threshold 0.8 post hoc (DEV-16), after the tau-b values above had been seen, and chose the
+verdict wording post hoc as well (DEV-17). The verdicts of section 2, including the levels of v3 groups I and
+J that have no tau-b in this file, are the owner's reading of the analyzer run on the machine that holds
+`data/protocol-v3` and `data/protocol-v5`. The analyzer reports are not committed and were not regenerated on
+the machine that wrote this text, so the verdicts themselves cannot be traced from this checkout; where this
+file holds a tau-b, each verdict was compared with it by hand and agrees. The verdicts are exploratory, and
+this file still calls no level stable or unstable.
