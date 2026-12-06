@@ -155,9 +155,27 @@ jobs:
         run: >
           python -m pytest simulator/tests -q -ra --durations=15
           --junitxml=reports/simulator-junit.xml
-          --cov=gridsense_sim --cov-report=term-missing:skip-covered
+          --cov=gridsense_sim --cov-branch --cov-report=term-missing:skip-covered
           --cov-report=xml:reports/simulator-coverage.xml
           --cov-fail-under=80
+      # Per-package floors (checklist M10): line + branch coverage of the three
+      # packages that carry the scientific claims, 80% each, on the Ubuntu runs.
+      # Windows keeps the global floor only (a few platform skips differ there).
+      # `coverage report` reads the .coverage file the Test step just wrote.
+      - name: Per-package coverage floors (branch, 80%)
+        if: runner.os == 'Linux'
+        run: |
+          set -o pipefail
+          status=0
+          for pkg in hosting_capacity bdgd datasets; do
+            echo "::group::gridsense_sim.$pkg (line + branch)"
+            { echo "### gridsense_sim.$pkg (line + branch coverage, floor 80%)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            python -m coverage report --include="*/gridsense_sim/$pkg/*" --fail-under=80 \
+              | tee -a "$GITHUB_STEP_SUMMARY" || status=1
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "::endgroup::"
+          done
+          exit $status
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v7
