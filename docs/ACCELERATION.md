@@ -158,6 +158,40 @@ here only with a `source=validation` trace tag to that report.
 The ratio falls from thousands on the small feeders to about 30 on the 2940-bus
 network: there the dense products are the cost, which is the case a GPU is for.
 
+### Three engines on three network sizes
+
+The script also times OpenDSS (`opendssdirect`) on the same operating points. The
+circuit is translated once; each point sets the load and PV kW, solves and reads the
+voltages of the scope buses, so the per-power-flow cost is comparable with the
+pandapower column (translation is not counted). `--no-opendss` skips it. The largest
+voltage difference to pandapower is 3.7e-5 pu or less on these three networks (the two
+engines model the transformer magnetising branch slightly differently, see
+`gridsense_sim/validation/opendss.py`). `lv_schutterwald` (14 external grids) is not
+translated by that module and is reported as "not supported", not timed.
+
+Measured on one machine in one session (machine-dependent, no frozen protocol, no trace tag):
+
+* hardware: 13th Gen Intel Core i5-1335U (12 logical CPUs), WSL2 (Linux 6.18.58.1-microsoft-standard-WSL2), no GPU;
+* software: Python 3.14.4, numpy 2.4.6, scipy 1.18.1, pandapower 3.5.6 with numba 0.68.1,
+  opendssdirect.py 0.9.4 on dss-python 0.15.7 (DSS C-API backend 0.14.5);
+* method: mean wall time per power flow over 30 random operating points (seed 0, after one
+  warm-up solve); the value is the median of 3 such runs.
+
+<!-- trace: timing -->
+
+| network | buses | pandapower (ms / power flow) | OpenDSS (ms / power flow) | batched solver, torch CPU, batch 1008 |
+|---|---:|---:|---:|---:|
+| `kerber_landnetz` | 15 | 32.5 | 0.24 | not measured here (PyTorch not installed in this session) |
+| `simbench_lv_urban6` | 59 | 39.2 | 1.14 | not measured here (PyTorch not installed in this session) |
+| `kerber_vorstadt` | 294 | 36.6 | 3.53 | not measured here (PyTorch not installed in this session) |
+
+On networks of this size OpenDSS is one to two orders of magnitude faster per power
+flow than a pandapower `runpp`, and its cost grows with the network. The batched-solver column is filled by running, on a machine with PyTorch,
+`python scripts/benchmark_power_flow.py --networks kerber_landnetz simbench_lv_urban6 kerber_vorstadt --batch-sizes 1008`
+and taking the "batched us/PF" column of the table it prints; the earlier table above
+has the CPU batched times of an earlier session and must not be mixed with the
+numbers of this one.
+
 <!-- trace: timing -->
 
 | study | pandapower backend | torch backend (CPU) |

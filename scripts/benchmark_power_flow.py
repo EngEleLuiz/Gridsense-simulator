@@ -9,11 +9,17 @@ What is measured
 * **pandapower**: mean wall time of ``runpp`` on random operating points of
   the network (the cost the pandapower backend pays per power flow). Whether
   numba is installed is recorded, because it changes this number a lot.
+* **OpenDSS**: mean wall time per power flow of the OpenDSS engine (``opendssdirect``) on the
+  same operating points. The circuit is translated once (``to_opendss``); each point then
+  sets the load and PV kW through the OpenDSS interface, solves and reads the voltages of
+  the scope buses, which mirrors what the pandapower column pays. Translation is not
+  counted. ``--no-opendss`` skips it.
 * **batched solver**: wall time per operating point for each batch size,
   device and precision (median of ``--repeats`` runs after one warm-up run;
   the GPU is synchronised before the clock stops). Transfers to and from the
   device are included, since a study pays for them too.
-* **accuracy**: largest voltage difference to pandapower on the same points.
+* **accuracy**: largest voltage difference to pandapower on the same points (batched solver
+  and OpenDSS).
 
 How to read it
 --------------
@@ -36,8 +42,10 @@ machine-dependent figures, not results (``timing_is_result`` is false).
 from __future__ import annotations
 
 import argparse
+import importlib.metadata
 import importlib.util
 import json
+import os
 import platform
 import statistics
 import time
@@ -60,9 +68,10 @@ from gridsense_sim.hosting_capacity import (
     proportional_to_load,
     voltage_scope_buses,
 )
-from gridsense_sim.hosting_capacity.allocation import apply_allocation
+from gridsense_sim.hosting_capacity.allocation import HC_SGEN_PREFIX, apply_allocation
 from gridsense_sim.networks import NETWORKS, make_network
 from gridsense_sim.provenance import collect_provenance
+from gridsense_sim.validation import opendss as od
 
 DEFAULT_NETWORKS = ["cigre_lv", "kerber_landnetz", "kerber_vorstadt", "simbench_lv_rural1",
                     "simbench_lv_semiurb4", "simbench_lv_urban6", "lv_schutterwald"]
@@ -89,6 +98,57 @@ def time_pandapower(key: str, alloc, scope, points: int, seed: int):
     return (time.perf_counter() - start) / points, vm, (load, pv, lam)
 
 
+def time_opendss(key: str, alloc, scope, points: int, seed: int):
+    """Mean seconds per power flow of OpenDSS on the operating points of :func:`time_pandapower`.
+
+    Returns ``(seconds_per_pf, vm)`` with ``vm`` in pu of the bus nominal voltage, shape
+    ``(points, len(scope))``, comparable with the pandapower voltages.
+    """
+    if not od.opendss_available():
+        raise ImportError(od.INSTALL_HINT)
+    dss = od.dss
+    load, pv, lam = operating_points(points, seed)
+    net = make_network(key)
+    base_p, base_q = net.load["p_mw"].to_numpy(copy=True), net.load["q_mvar"].to_numpy(copy=True)
+    scaling = net.load["scaling"].to_numpy(copy=True) if "scaling" in net.load else np.ones(len(net.load))
+    apply_allocation(net, alloc, 0.0)                 # creates the HC sgens, so they exist in the circuit
+    sgen_of = {int(net.sgen.at[i, "bus"]): int(i) for i in net.sgen.index
+               if str(net.sgen.at[i, "name"]).startswith(HC_SGEN_PREFIX)}
+    group = od._bus_groups(net)
+    load_names = [f"ld{i}" for i in net.load.index]
+    for cmd in od.to_opendss(net):
+        dss.Text.Command(cmd)
+    scope = list(scope)
+    scale = [od.SQRT3 / (float(net.bus.at[b, "vn_kv"]) * 1000.0) for b in scope]
+
+    def one_point(i: int) -> list[float]:
+        for name, p_mw, q_mvar, s in zip(load_names, base_p, base_q, scaling):
+            dss.Loads.Name(name)
+            dss.Loads.kW(1000.0 * p_mw * load[i] * s)
+            dss.Loads.kvar(1000.0 * q_mvar * load[i] * s)
+        for bus, mw in alloc.mw_at(lam[i] * pv[i]).items():
+            dss.Loads.Name(f"sg{sgen_of[bus]}")
+            dss.Loads.kW(-1000.0 * mw)
+            dss.Loads.kvar(0.0)
+        dss.Solution.Solve()
+        out = []
+        for b, k in zip(scope, scale):
+            dss.Circuit.SetActiveBus(f"b{group[b]}")
+            mags = dss.Bus.VMagAngle()[0::2]
+            out.append(float(np.mean(mags)) * k)
+        return out
+
+    one_point(0)                                      # warm-up
+    vm = np.empty((points, len(scope)))
+    start = time.perf_counter()
+    for i in range(points):
+        vm[i] = one_point(i)
+        if not dss.Solution.Converged():
+            raise RuntimeError(f"OpenDSS did not converge on {key}, point {i}: check the translation "
+                               "with scripts/validate_against_opendss.py or pass --no-opendss.")
+    return (time.perf_counter() - start) / points, vm
+
+
 def time_batched(solver: BatchedSolver, batch: int, repeats: int, seed: int) -> float:
     load, pv, lam = operating_points(batch, seed)
     solver.solve(load, pv, lam)                     # warm-up
@@ -111,6 +171,13 @@ def bench_network(key: str, args, devices: list[str]) -> dict:
     row: dict = {"network": key, "buses": len(net.bus), "loads": len(net.load)}
     pp_time, pp_vm, (load, pv, lam) = time_pandapower(key, alloc, scope, args.pandapower_points, args.seed)
     row["pandapower_ms_per_pf"] = pp_time * 1e3
+    if getattr(args, "opendss", False):               # absent when a caller builds args by hand
+        try:
+            od_time, od_vm = time_opendss(key, alloc, scope, args.pandapower_points, args.seed)
+            row["opendss_ms_per_pf"] = od_time * 1e3
+            row["opendss_max_abs_dv_pu"] = float(np.nanmax(np.abs(od_vm - pp_vm)))
+        except od.UnsupportedForOpenDss as exc:       # e.g. several external grids: say so, do not guess
+            row["opendss_unsupported"] = str(exc)
     try:
         t0 = time.perf_counter()
         model = build_model(net, scope, alloc.base_mw_per_bus)
@@ -180,7 +247,9 @@ def flat_rows(report: dict, batch: int) -> list[dict]:
             rows.append({**common, "network": r["network"], "criterion": crit,
                          "device": b["device"], "dtype": b["dtype"], "batch": batch, "buses": r["buses"],
                          "max_abs_dv_pu": b["max_abs_dv_pu"], "pandapower_ms_per_pf": r["pandapower_ms_per_pf"],
-                         "batched_us_per_pf": b["us_per_pf"], "speedup_vs_pandapower": b["speedup_vs_pandapower"]})
+                         "batched_us_per_pf": b["us_per_pf"], "speedup_vs_pandapower": b["speedup_vs_pandapower"],
+                         **({"opendss_ms_per_pf": r["opendss_ms_per_pf"],
+                             "opendss_max_abs_dv_pu": r["opendss_max_abs_dv_pu"]} if "opendss_ms_per_pf" in r else {})})
     for e in report["end_to_end"]:
         for r in e["runs"]:
             backend, _, dev = r["backend"].partition("/")
@@ -203,20 +272,33 @@ def write_validation_report(report: dict, batch: int, directory: Path) -> Path:
 
 
 def markdown(rows: list[dict], batch: int) -> str:
-    lines = ["| network | buses | pandapower ms/PF | device | dtype | batched us/PF | speed-up | max dV (pu) |",
-             "|---|---:|---:|---|---|---:|---:|---:|"]
+    lines = ["| network | buses | pandapower ms/PF | OpenDSS ms/PF | device | dtype | batched us/PF | speed-up | max dV (pu) |",
+             "|---|---:|---:|---:|---|---|---:|---:|---:|"]
     for row in rows:
+        od_ms = (f"{row['opendss_ms_per_pf']:.1f}" if "opendss_ms_per_pf" in row
+                 else "not supported" if "opendss_unsupported" in row else "-")
         if "unsupported" in row:
-            lines.append(f"| {row['network']} | {row['buses']} | {row['pandapower_ms_per_pf']:.1f} | "
+            lines.append(f"| {row['network']} | {row['buses']} | {row['pandapower_ms_per_pf']:.1f} | {od_ms} | "
                          "- | - | not supported | - | - |")
             continue
         for b in row["batched"]:
             if b["batch"] != batch:
                 continue
-            lines.append(f"| {row['network']} | {row['buses']} | {row['pandapower_ms_per_pf']:.1f} | {b['device']} | "
-                         f"{b['dtype']} | {b['us_per_pf']:.1f} | {b['speedup_vs_pandapower']:.0f}x | "
-                         f"{b['max_abs_dv_pu']:.1e} |")
+            lines.append(f"| {row['network']} | {row['buses']} | {row['pandapower_ms_per_pf']:.1f} | {od_ms} | "
+                         f"{b['device']} | {b['dtype']} | {b['us_per_pf']:.1f} | "
+                         f"{b['speedup_vs_pandapower']:.0f}x | {b['max_abs_dv_pu']:.1e} |")
     return "\n".join(lines)
+
+
+def software_versions() -> dict[str, str | None]:
+    """Installed versions of the engines being compared (``None`` when not installed)."""
+    out: dict[str, str | None] = {}
+    for dist in ("numpy", "scipy", "pandapower", "numba", "torch", "opendssdirect.py", "dss-python"):
+        try:
+            out[dist] = importlib.metadata.version(dist)
+        except importlib.metadata.PackageNotFoundError:
+            out[dist] = None
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -227,6 +309,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--dtypes", nargs="+", default=["float64"], choices=["float64", "float32"])
     p.add_argument("--pandapower-points", type=int, default=30)
     p.add_argument("--repeats", type=int, default=5)
+    p.add_argument("--no-opendss", dest="opendss", action="store_false",
+                   help="Do not time OpenDSS (needs opendssdirect.py: pip install -e \"simulator[validation]\").")
     p.add_argument("--memory-mb", type=int, default=1024)
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--end-to-end", nargs="*", default=None, metavar="NETWORK",
@@ -237,12 +321,15 @@ def main(argv: list[str] | None = None) -> int:
     args = p.parse_args(argv)
     if not torch_available():
         p.error('PyTorch is not installed: pip install -e "simulator[gpu]"')
+    if args.opendss and not od.opendss_available():
+        p.error(od.INSTALL_HINT + " Or pass --no-opendss.")
     warnings.filterwarnings("ignore")
     devices = args.devices or (["cpu", "cuda"] if torch.cuda.is_available() else ["cpu"])
     report = {
         "created_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "machine": {"platform": platform.platform(), "processor": platform.processor(),
-                    "python": platform.python_version()},
+                    "python": platform.python_version(), "cpu_count": os.cpu_count(),
+                    "versions": software_versions()},
         "numba": importlib.util.find_spec("numba") is not None,
         "devices": {d: device_info(d) for d in devices},
         "provenance": collect_provenance().to_dict(),
