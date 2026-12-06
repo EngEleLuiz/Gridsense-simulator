@@ -1,10 +1,12 @@
 # Code Review — Phase 6 after the bug fixes (`main` @ `0063514`)
 
+> **Archived:** the numbers in this document are historical measurements taken during the review of that commit, not protocol results.
+
 > **Date:** 2026-10-06 · **Scope:** the whole diff `49fb13b..0063514` (42 files) plus the files it touches indirectly (loaders, Silver, Grafana, compose).
 > **Method:** line-by-line reading **and** execution. Every finding below has a command or a measured number that reproduces it.
 > **Verification environment:** Python 3.12 and 3.10, pandapower 3.5.5, numpy 2.4, dbt-core 1.12.5, real PostgreSQL 16.
 >
-> **Resolution status (updated):** R01–R03 fixed in `22b70cf`; R04–R22 fixed in the `phase-6.1-review-fixes` series (see §6 and [`CHANGES_phase6.1-review-fixes.md`](CHANGES_phase6.1-review-fixes.md)). Every fix is locked by a regression test that fails on the old code.
+> **Resolution status (updated):** R01–R03 fixed in `22b70cf`; R04–R22 fixed in the `phase-6.1-review-fixes` series (see §6 and [`CHANGES_phase6.1-review-fixes.md`](../CHANGES_phase6.1-review-fixes.md)). Every fix is locked by a regression test that fails on the old code.
 
 ---
 

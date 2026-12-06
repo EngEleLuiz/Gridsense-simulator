@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 import pyarrow.parquet as pq
+import pytest
 
 import _bdgd_fixtures as fx
 from gridsense_sim.bdgd import BuildOptions, build_lv_network, read_tables, save_network
@@ -94,3 +95,57 @@ def test_no_report_without_the_option(tmp_path) -> None:
     study.main(["--network", "cigre_lv", *FAST, "--output-dir", str(tmp_path / "bronze")])
     assert not (tmp_path / "report").exists()
 
+
+
+BDGD_OPTS = ["--bdgd-mv-kv", "13.8", "--bdgd-load-factor", "0.5", "--bdgd-vk-percent", "4.5"]
+
+
+def test_bdgd_source_writes_one_report_with_one_row_per_feeder(tmp_path) -> None:
+    source = fx.write(tmp_path / "bdgd")
+    csv_path, html_path = _run(tmp_path, ["--bdgd-source", str(source), *BDGD_OPTS,
+                                          "--bdgd-transformer", "T1", "--bdgd-transformer", "T2"])
+    rows = list(csv.DictReader(csv_path.open(encoding="utf-8")))
+    assert csv_path.read_text(encoding="utf-8").splitlines()[0].split(",") == list(study.REPORT_COLUMNS)
+    assert len(rows) == 2 and len({r["network"] for r in rows}) == 2
+    assert all(r["network"].startswith("bdgd_") and r["method"] == "deterministic" for r in rows)
+    assert all(r["status"] == "ok" and r["binding_constraint"] for r in rows)
+    assert all(r["network_source"].startswith("file:") for r in rows)
+    assert "T1" not in csv_path.read_text(encoding="utf-8")          # ids are hashed unless --bdgd-keep-ids
+    page = html_path.read_text(encoding="utf-8")
+    assert all(r["network"] in page and r["binding_constraint"] in page for r in rows)
+    assert not [k for k in NETWORKS if k.startswith("bdgd_")]         # nothing stays registered
+    assert len(list((tmp_path / "bronze").glob("network=bdgd_*"))) == 2
+
+
+def test_bdgd_source_is_deterministic_and_keeps_ids_on_request(tmp_path) -> None:
+    source = fx.write(tmp_path / "bdgd")
+    args = ["--bdgd-source", str(source), *BDGD_OPTS, "--bdgd-transformer", "T1"]
+    first, _ = _run(tmp_path / "a", [*args, "--bdgd-keep-ids"])
+    second, _ = _run(tmp_path / "b", [*args, "--bdgd-keep-ids"])
+    (row,) = csv.DictReader(first.open(encoding="utf-8"))
+    assert row["network"] == "bdgd_T1"
+    assert first.read_bytes() == second.read_bytes()
+
+
+def test_bdgd_source_excludes_network_and_network_file(tmp_path, capsys) -> None:
+    source = fx.write(tmp_path / "bdgd")
+    for extra in (["--network", "cigre_lv"], ["--network-file", str(tmp_path / "x.json")],
+                  ["--network", "n", "--network-file", str(tmp_path / "x.json")]):
+        with pytest.raises(SystemExit) as exc:
+            study.parse_args(["--bdgd-source", str(source), *BDGD_OPTS, *extra])
+        assert exc.value.code == 2
+        assert "--bdgd-source cannot be combined" in capsys.readouterr().err
+
+
+def test_bdgd_source_needs_mv_kv_and_a_known_transformer(tmp_path, capsys) -> None:
+    source = fx.write(tmp_path / "bdgd")
+    with pytest.raises(SystemExit):
+        study.parse_args(["--bdgd-source", str(source)])
+    assert "--bdgd-mv-kv" in capsys.readouterr().err
+    with pytest.raises(SystemExit):
+        study.parse_args(["--network", "cigre_lv", "--bdgd-transformer", "T1"])
+    assert "only apply with --bdgd-source" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exc:
+        study.main(["--bdgd-source", str(source), *BDGD_OPTS, "--bdgd-transformer", "NOPE", *FAST,
+                    "--output-dir", str(tmp_path / "bronze")])
+    assert "NOPE" in str(exc.value) and "not found" in str(exc.value)

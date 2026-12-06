@@ -133,6 +133,8 @@ build report.
 Two nominal systems are handled; each is selected by `--lv-kv` (line-line) and checked
 against the transformer's own `UNTRMT.TEN_LIN_SE`:
 
+<!-- trace: parameters -->
+
 | system | `--lv-kv` | Annex 8.A table | line-line base (default) | phase-neutral base (explicit option) | `TEN_FORN` codes (phase-neutral, line-line) |
 |---|---|---|---|---|---|
 | 380/220 V | 0.38 | Table 5 | 350-399 V adequate, 331-403 V precarious (outer edge; critical outside): `protocol/criteria/prodist_m8_380v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 10, 15 (seen in the file inspected) |
@@ -179,6 +181,8 @@ non-converged step counts as critical; thresholds carry a 1e-6 pu tolerance.
 `gridsense_sim.datasets.quality.QualityReport` (code, severity, detail, count; the same
 class the dataset loaders use). It is printed by `gridsense-bdgd build` and stored in the
 sidecar metadata under `build_report.quality`. It never contains identifiers or coordinates.
+
+<!-- trace: parameters -->
 
 | code | severity | meaning |
 |---|---|---|

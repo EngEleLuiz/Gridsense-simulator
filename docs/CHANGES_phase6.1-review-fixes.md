@@ -1,6 +1,6 @@
 # Phase 6.1 — post-merge review fixes (R04–R22)
 
-> Base: `main` @ `bc6b39c`. Findings: [`CODE_REVIEW_phase6-bugfix.md`](CODE_REVIEW_phase6-bugfix.md).
+> Base: `main` @ `bc6b39c`. Findings: [`archive/CODE_REVIEW_phase6-bugfix.md`](archive/CODE_REVIEW_phase6-bugfix.md).
 > Every fix ships with a regression test that **fails on the old code** and passes on the new one.
 
 ## Commits
