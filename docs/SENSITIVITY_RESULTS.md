@@ -1,10 +1,11 @@
 # Sensitivity of the network ranking (checklist A5)
 
 **Status: indicative, post hoc, n = 7 networks (CAVEAT n = 7, below 30). A5 is NOT satisfied yet:** the
-analyzer report on the protocol-v5 results, with a ranking-stability threshold, does not exist (no
-threshold is set, see `docs/HYPOTHESES.md`, section "POST HOC: Sweep qualification rules for groups N, O,
-P", and DEV-14). This file records what the committed result rows say about the ranking and what they do
-not say.
+analyzer report on the protocol-v5 results, with the ranking-stability threshold, has not been
+regenerated on this machine. The owner set the threshold 0.8 post hoc, after the tau-b values below had
+been seen (`docs/HYPOTHESES.md`, deviation-log row DEV-16; the qualification rules of groups N, O, P are
+post hoc as well, DEV-14). This file still calls no level stable or unstable: it records what the committed
+result rows say about the ranking and what they do not say.
 
 ## 1. What was computed
 
@@ -32,8 +33,9 @@ dominate the capacity (transformer limit, operating point, source voltage, PV po
   therefore not the 1.00 pu row: a network whose default source voltage is not 1.00 pu (`lv_schutterwald`
   0.965 pu, the three SimBench grids 1.025 pu, per the v5 rows) changes capacity between the base and the
   H row at 1.00 pu, and that is part of the 1.00 pu line below.
-* The comparison rule is post hoc (DEV-14). No stability threshold is applied, so this file calls no level
-  "stable" or "unstable" by a number; it reports tau-b and which networks change rank.
+* The comparison rule is post hoc (DEV-14), and so is the threshold 0.8 (DEV-16), chosen after these tau-b
+  values had been seen. This file does not apply the threshold: it calls no level "stable" or "unstable"
+  by a number; it reports tau-b and which networks change rank.
 
 ## 2. Result: tau-b of the ranking against the base ranking, by level
 
@@ -64,7 +66,7 @@ marker below. Rank changes read "rank in base to rank at the level".
 | Source voltage | H | protocol-v3, deterministic | 1.04 pu | 7 | 0.14 | lv_schutterwald 6 to 1; kerber_vorstadt 1 to 5; cigre_lv 7 to 6; kerber_landnetz 5 to 7 |
 | Source voltage | P | protocol-v5 | 1.05 pu | 7 | -0.24 | lv_schutterwald 6 to 1; simbench_lv_urban6 3 to 2; simbench_lv_semiurb4 4 to 3; simbench_lv_rural1 2 to 4; cigre_lv 7 to 5; kerber_landnetz 5 to 6; kerber_vorstadt 1 to 7 |
 
-Reading, without a threshold:
+Reading, without applying the threshold (DEV-16):
 
 * **Operating point (O): ranking unchanged** at every level from 0.10 to 0.50 (tau-b 1.00). At 0.45 and
   0.50 the comparison has n = 6 because `lv_schutterwald` is `baseline_infeasible` there (its baseline
@@ -211,8 +213,9 @@ row), which the v2 row ran at.
 * The ranking is **unchanged under the operating point (load scale)**, tau-b 1.00 at every level from 0.10
   to 0.50, for the networks that stay feasible. This concerns the order, not the level: every network changes capacity with the load
   scale (section 3.2).
-* None of this is a verdict by a threshold: no threshold exists yet, so the words used are "ranking
-  unchanged" and "change of ranking", each with its tau-b.
+* None of this is a verdict by a threshold: the threshold 0.8 was set post hoc (DEV-16) after these values
+  were seen and is not applied here, so the words used are "ranking unchanged" and "change of ranking",
+  each with its tau-b.
 
 ## 5. Limits
 
@@ -257,7 +260,8 @@ row), which the v2 row ran at.
 A5 asks that sweeps exist for the transformer limit (100 to 180 %), the operating point (0.10 to 0.50), the
 source voltage (1.00 to 1.05 pu) and the power factor, and that the report says whether the ranking of the
 networks is stable. The sweeps exist (v5 groups N, O, P and v3 groups G, H, with the v2 group A base). The
-statement "stable or not" by a rule does not: no threshold is set, so the analyzer report prints "stability
-rule not frozen". **A5 is not satisfied until the analyzer report with a threshold exists.** The owner
-sets the threshold (a post hoc decision, to be logged), regenerates the report on `data/protocol-v5`, and
-only then can this file be updated.
+statement "stable or not" by a rule is not in this file. The owner has set the threshold 0.8 post hoc
+(DEV-16), after the tau-b values above had been seen, so a verdict by it is exploratory. The analyzer report
+with the threshold has not been regenerated on this machine. **A5 is not satisfied until the analyzer report
+with the threshold exists.** The owner regenerates the report on `data/protocol-v5`, and only then can this
+file be updated.

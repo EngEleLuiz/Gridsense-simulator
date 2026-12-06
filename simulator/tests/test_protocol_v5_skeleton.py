@@ -33,7 +33,15 @@ def test_skeleton_is_marked_not_frozen_and_has_no_results_or_hash_claim() -> Non
     assert sk["frozen"] is False
     for forbidden in ("results", "sha256", "frozen_sha256", "derived_from"):
         assert forbidden not in sk
-    assert not (PROTOCOL_DIR / "protocol-v5.json").exists()          # freezing is the owner's step
+
+
+def test_frozen_v5_exists_is_marked_frozen_and_keeps_groups_n_o_p() -> None:
+    path = PROTOCOL_DIR / "protocol-v5.json"
+    assert path.exists(), "protocol/protocol-v5.json is the frozen protocol; it must stay in the repository"
+    v5 = json.loads(path.read_text(encoding="utf-8"))
+    assert v5["frozen"] is True and v5["status"] == "frozen"
+    assert {r["group"] for r in v5["runs"]} == {"N_trafo_limit", "O_operating_point", "P_source_voltage_gap"}
+    assert set(v5["a5_sweeps"]) >= {"transformer_limit_percent", "operating_point_load_scale", "source_voltage_pu"}
 
 
 def test_skeleton_is_the_committed_output_of_the_generator_and_deterministic() -> None:
