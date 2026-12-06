@@ -194,7 +194,7 @@ Evidence:
 - Comparison with the literature is apples-to-oranges and gives no validation of any absolute capacity.
 - **[pending] BDGD:** no run on any real Brazilian feeder; the converter is not cross-validated (not against
   ANEEL's loss calculation, not against bdgd2opendss); the BDGD manual and the Module 10 text were not read;
-  hypotheses H-BR1 to H-BR6 are a draft, not frozen (`docs/HYPOTHESES.md`); checklist A4 (a Brazilian
+  hypotheses H-BR1 to H-BR6 were frozen on 2026-12-06 (DEV-18, `docs/HYPOTHESES.md`) and no protocol v6 run exists yet; checklist A4 (a Brazilian
   feeder in the cross-check), A8b, A8c and A9 remain open; the comparison with bdgd2opendss,
   bdgd-tools and bdgdcase is a scope comparison from READMEs and code search, not a behaviour test.
 - Unverified in the state of the field: the UFAM hosting-capacity script, the bdgdcase code, the SBAI article

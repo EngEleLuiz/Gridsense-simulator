@@ -87,6 +87,16 @@ def test_reader_keeps_nulls_as_empty_strings_not_the_text_none(gdb, src) -> None
     pd.testing.assert_frame_equal(t["UCBT_tab"], read_tables(src)["UCBT_tab"])
 
 
+def test_gdb_is_read_without_geopandas(gdb, src, monkeypatch) -> None:
+    monkeypatch.setitem(sys.modules, "geopandas", None)                          # import geopandas -> ImportError
+    t = read_tables(gdb)
+    expected = read_tables(src)
+    assert set(t) == set(expected)
+    for layer, df in expected.items():
+        got = t[layer].drop(columns=[GEOMETRY_MISSING], errors="ignore")
+        pd.testing.assert_frame_equal(got, df, obj=layer)                        # same columns, order and values
+
+
 def test_reader_keeps_nulls_of_a_parquet_export_empty(tmp_path) -> None:
     pytest.importorskip("pyarrow")
     d = fx.write(tmp_path / "pq", fmt="parquet")
