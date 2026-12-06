@@ -1,10 +1,14 @@
 # Hypotheses and decision rules
 
-**Status: frozen (post hoc for protocols v2 and v3; see "Freeze date" below).**
+**Status: frozen (post hoc for protocols v2 and v3; see "Freeze date" below).
+The Brazilian BDGD hypotheses H-BR1 to H-BR6 are frozen separately, on
+2026-12-06, before any run of a protocol v6 (see "H-BR, the Brazilian BDGD case
+(frozen 2026-12-06)" at the end of the file).**
 Hypotheses H1 to H5 and the sensitivity rules of protocol v3 are frozen from the
 date below. A change to a rule is a new, dated entry in the deviation log at the
-end of the file, never an edit of the rule. The draft section for the Brazilian
-case (H-BR) at the very end is **not** frozen.
+end of the file, never an edit of the rule. The same holds for H-BR from its own
+freeze date: any change to H-BR after the commit that froze it is a new dated
+row of the deviation log, never an edit of the section.
 
 ## Freeze date
 
@@ -24,8 +28,9 @@ would be frozen before v2 and v3 ran on a clean tree; that did not happen
 git history, the way each one is checked is stated, and any later change is
 logged with its reason. It does not turn the v2 and v3 results into
 confirmatory tests. Only a hypothesis written after the freeze date and before
-the runs that test it is confirmatory; today that can only be the H-BR section,
-once it is frozen in its own dated entry.
+the runs that test it is confirmatory; that can only be the H-BR section, which
+is frozen in its own dated entry (2026-12-06, at the end of the file), before
+any protocol v6 file or result exists.
 
 No result files are committed in this repository at the freeze (`data/` is not
 tracked), so "committed before the first results commit" holds only in the sense
@@ -56,8 +61,12 @@ them.
 
 ## Hypothesis to protocol run group
 
-Run groups are those of `protocol/protocol-v2.json`, `protocol-v3.json` and
-`protocol-v4.json`; the run names are in the Response of each hypothesis.
+Run groups of H1 to H5 are those of `protocol/protocol-v2.json`,
+`protocol-v3.json` and `protocol-v4.json`; the run names are in the Response of
+each hypothesis. The run groups of H-BR1 to H-BR6 come from protocol v6, which
+does not exist yet: it will be written and frozen in its own commit before its
+first run, and the group letters will be named there. The kind of run that would
+test each H-BR hypothesis is listed below, taken from the H-BR section.
 
 | Hypothesis | Protocol | Run groups |
 |---|---|---|
@@ -68,7 +77,12 @@ Run groups are those of `protocol/protocol-v2.json`, `protocol-v3.json` and
 | H5 binding constraint | v2 | A (`prodist_m8_bt` and `en50160_envelope`) |
 | Sensitivity G, H, I, J | v3 | G, H, I, J as listed in the sensitivities table |
 | none | v4 | K, L, M (README cases; no hypothesis) |
-| H-BR1 to H-BR6 (draft) | not yet written | a future BDGD protocol, see the draft section |
+| H-BR1 (frozen 2026-12-06) | v6, not yet written | deterministic runs, both criteria (`prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`), per 380/220 V feeder |
+| H-BR2 (frozen 2026-12-06) | v6, not yet written | QSTS runs with `prodist_m8_drp_drc` and `prodist_m8_zero_tolerance`, per feeder; needs a documented series, which is not implemented |
+| H-BR3 (frozen 2026-12-06) | v6, not yet written | deterministic runs under the Module 8 framework on the right base, per feeder |
+| H-BR4 (frozen 2026-12-06) | v6, not yet written | deterministic and stochastic runs at one operating point, per feeder, with the adoption-range check of group J of v3 repeated |
+| H-BR5 (frozen 2026-12-06) | v6, not yet written | sweeps added to the protocol, one factor per group as in v3 (transformer limit, operating point, source voltage, power factor) |
+| H-BR6 (frozen 2026-12-06) | none | no run until an unbalanced BDGD build exists; stays frozen and is reported as untested |
 
 ## Measurement resolution
 
@@ -250,13 +264,33 @@ Until then a level is reported with its tau-b, its number of networks and the ne
 level with tau-b equal to 1 is reported as "ranking unchanged"; any other value is reported as a change of
 ranking, which is what the existing rule of group G above (qualify when the ranking changes) already reads.
 
-## DRAFT: H-BR, the Brazilian BDGD case (not frozen)
+## H-BR, the Brazilian BDGD case (frozen 2026-12-06)
 
-**Status: DRAFT. Not frozen. No hypothesis in this section is confirmatory yet.**
-It may be edited freely until a dated "Frozen on" entry is added below it, in a
-commit made before any run of the Brazilian protocol. No Brazilian result has
-been produced for this draft, and none is quoted here. The statements are
-written so that each can be wrong.
+**Status: FROZEN on 2026-12-06, before any run of a protocol v6. This section
+pre-registers H-BR only.**
+The statements, metrics and thresholds of H-BR1 to H-BR6 below are the text of
+the draft of this section, unchanged by the freeze. The commit that froze them
+is recorded in the deviation log (DEV-18), because a commit cannot contain its
+own sha. This freeze does not touch anything else: the post hoc status of the
+v2 and v3 results (DEV-04) and the post hoc rules written after the v5 results
+(DEV-14 to DEV-17) are unchanged, and A1 for v2 and v3 remains a documented post
+hoc limitation. No protocol v6 file and no Brazilian result exists at this
+freeze, and none is quoted here. The statements are written so that each can be
+wrong.
+
+*Rule from this freeze.* Any change to H-BR after the commit that froze it (a
+statement, a metric, a threshold, the feeder selection rule, an added or removed
+hypothesis) is a new dated row of the deviation log. The text of this section is
+never edited after the freeze commit. Protocol v6 will be written and frozen in
+its own commit, before its first run.
+
+*An untestable hypothesis stays frozen.* H-BR2 needs a per-consumer series that
+is not implemented, and H-BR6 is not testable with the current loader (both
+limits are stated below and are not changed). Where the text below says such a
+statement is "dropped" or the section "withdrawn", read it as: the statement is
+not replaced by a weaker claim and is not counted as support, but it is not
+removed from this file either. It is reported as untested, with the reason, in
+the results and in any text that cites this section.
 
 *Protocol.* The runs belong to a new protocol file, not yet written, built the
 way v3 and v4 are (it records the SHA-256 of its base). It cannot be an edit of
