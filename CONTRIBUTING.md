@@ -20,8 +20,7 @@ change pass: if a test looks wrong, say so in the pull request and fix it in its
 
 ## The gate
 
-A change is ready when all of these hold (the local script `.claude/scripts/gate.py BASE full` checks
-them when it is present):
+A change is ready when all of these hold:
 
 1. the whole simulator test suite passes (`tests/test_validation_opendss.py` needs the `validation`
    extra and may be left out when OpenDSS is not installed);
@@ -29,7 +28,9 @@ them when it is present):
 3. no raw or licensed data is added (nothing under `data/`, no file over 1 MB outside `docs/`);
 4. added lines are ASCII English (see below);
 5. `ruff check` is clean on the Python files you changed;
-6. you are not on `main`, the tree is clean and nothing is tagged.
+6. `python scripts/check_traceability.py ... --require-tags` reports no problem (command below);
+7. `python scripts/build_results_summary.py --check` and `python scripts/freeze_environment.py --check` pass;
+8. you are not on `main`, the tree is clean and nothing is tagged.
 
 ## Traceability tags
 
