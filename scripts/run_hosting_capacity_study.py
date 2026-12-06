@@ -62,7 +62,6 @@ from typing import Any, Callable
 
 import numpy as np
 import pandapower as pp
-import pandapower.networks as pn
 import pyarrow as pa
 import pyarrow.parquet as pq
 
