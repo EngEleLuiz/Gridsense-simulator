@@ -28,7 +28,7 @@ What should change? Name the files, scripts or protocol groups you expect to be 
 ## Frozen protocols
 
 A new experiment is a new protocol file and a new results directory; frozen protocol files are not
-edited. Say if the proposal would need a new protocol file (for example `protocol-v5.json`).
+edited. Say if the proposal would need a new protocol file (for example `protocol-v6.json`).
 
 ## Alternatives considered
 

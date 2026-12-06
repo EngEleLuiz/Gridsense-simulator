@@ -37,7 +37,7 @@ GPU or timings):
 
 ## Frozen protocols
 
-- [ ] This touches a frozen protocol (`protocol/protocol-v1.json` to `protocol-v4.json`, a frozen
+- [ ] This touches a frozen protocol (`protocol/protocol-v1.json` to `protocol-v5.json`, a frozen
       `docs/HYPOTHESES.md`) or its committed results.
 - [ ] It does not.
 
