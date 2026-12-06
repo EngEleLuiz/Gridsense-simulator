@@ -6,8 +6,9 @@ owner set after the tau-b values below had been seen (`docs/HYPOTHESES.md`, devi
 DEV-17; the qualification rules of groups N, O, P are post hoc as well, DEV-14). The verdicts are the
 `ranking_stability.levels[].verdict` of the committed analyzer reports `provenance/analysis/a5-v3-analysis.json`
 and `provenance/analysis/a5-v5-analysis.json` (commit 13b5e86), read with the threshold 0.8 (section 6).
-This file still calls no level stable or unstable: it records what the committed result rows say about the
-ranking and what they do not say.
+Section 6 states, per sweep and per level, whether the ranking is "stable" or "not stable" under that threshold
+(DEV-19); the reading is exploratory and post hoc, and nothing in this file is a confirmatory test. The file
+also records what the committed result rows say about the ranking and what they do not say.
 
 ## 1. What was computed
 
@@ -37,8 +38,8 @@ dominate the capacity (transformer limit, operating point, source voltage, PV po
   H row at 1.00 pu, and that is part of the 1.00 pu line below.
 * The comparison rule is post hoc (DEV-14), and so is the threshold 0.8 (DEV-16), chosen after these tau-b
   values had been seen. The verdict column of section 2 compares each tau-b with that threshold (DEV-17) and
-  is exploratory: this file calls no level "stable" or "unstable"; it reports tau-b, the verdict wording and
-  which networks change rank.
+  is exploratory: it is the reading that section 6 words "stable" or "not stable" (DEV-19). This file reports
+  tau-b, the verdict wording and which networks change rank.
 
 ## 2. Result: tau-b of the ranking against the base ranking, by level
 
@@ -48,8 +49,9 @@ marker below. Rank changes read "rank in base to rank at the level".
 Legend of the verdict column (exploratory, post hoc): "meets" means the tau-b of the row is at or above the
 post hoc threshold (0.8, DEV-16, DEV-17), "does not meet" means it is below, and "undefined (n = 1)" means a
 ranking of fewer than two networks has no tau-b. The threshold was chosen after the tau-b values had been
-seen, and so was the wording; neither is a test of any rule. "Meets" does not say that the ranking is stable
-and "does not meet" does not say that it is unstable: this file uses neither word for a level. The verdicts
+seen, and so was the wording; neither is a test of any rule. "Meets" is the analyzer's `stable` and "does not
+meet" is its `not stable`; section 6 uses those two words per sweep and level as an exploratory reading
+(DEV-19), not as a confirmatory conclusion. The verdicts
 are the owner's reading of the analyzer run on the machine that holds `data/protocol-v3` and
 `data/protocol-v5` (section 6); each verdict in a table row agrees with the tau-b printed in the same row.
 
@@ -241,7 +243,8 @@ row), which the v2 row ran at.
   scale (section 3.2).
 * The words "ranking unchanged" and "change of ranking" describe tau-b values (tau-b equal to 1, or not);
   they are not a verdict. The verdict is the separate "meets" / "does not meet" wording of section 2, by the
-  threshold 0.8 set post hoc (DEV-16, DEV-17). It is exploratory and calls no level stable or unstable.
+  threshold 0.8 set post hoc (DEV-16, DEV-17). It is exploratory; section 6 words it as "stable" or "not
+  stable" per level (DEV-19).
 
 ## 5. Limits
 
@@ -287,7 +290,7 @@ row), which the v2 row ran at.
 A5 asks that sweeps exist for the transformer limit (100 to 180 %), the operating point (0.10 to 0.50), the
 source voltage (1.00 to 1.05 pu) and the power factor, and that the report says whether the ranking of the
 networks is stable. The sweeps exist (v5 groups N, O, P and v3 groups G, H, with the v2 group A base). This file gives, per
-level, the tau-b and an exploratory verdict, not a statement "stable or not".
+level, the tau-b and an exploratory verdict, and below it states per sweep whether the ranking is stable.
 
 The owner set the threshold 0.8 post hoc (DEV-16), after the tau-b values above had been seen, and chose the
 verdict wording post hoc as well (DEV-17). The verdicts of section 2, including the levels of v3 groups I and
@@ -295,5 +298,27 @@ J that have no tau-b in this file, are the analyzer's `ranking_stability.levels[
 0.8, as committed in `provenance/analysis/a5-v3-analysis.json` and `provenance/analysis/a5-v5-analysis.json`
 (commit 13b5e86). The wording maps one to one: "meets" is the analyzer's `stable` (tau-b at or above 0.8) and
 "does not meet" is its `not stable` (tau-b below 0.8). Where this file holds a tau-b, each verdict was also
-compared with it by hand and agrees. The verdicts are exploratory, and this file still calls no level stable
-or unstable.
+compared with it by hand and agrees. The verdicts are exploratory.
+
+Reading per sweep (exploratory, post hoc; DEV-16, DEV-17, DEV-19). "Stable" and "not stable" below are the
+analyzer's words for tau-b at or above 0.8 and below 0.8, copied from `ranking_stability.levels[].verdict` of
+the two committed reports; the threshold was set after the tau-b values had been seen (DEV-16) and the sweeps
+were run before the rule (DEV-14). Each series has n = 7 networks unless stated; the series with n = 3 or n = 6
+carry the small-n caveat of section 5, and a verdict on so few networks is weak. None of this is a confirmatory
+test.
+
+* Group N, transformer limit (v5): exploratory reading, the ranking is stable at the 120 % level and not stable
+  at the 140 %, 160 % and 180 % levels, against the 100 % base.
+* Group O, operating point (v5): exploratory reading, the ranking is stable at every level from 0.10 to 0.50;
+  the 0.45 and 0.50 levels rank 6 networks, the others 7.
+* Group P, source voltage 1.05 pu (v5): exploratory reading, the ranking is not stable at that level.
+* Group H, source voltage 0.98 to 1.04 pu (v3), deterministic series of 7 networks: exploratory reading, stable
+  at 1.00 and 1.02 pu and not stable at 0.98 and 1.04 pu. The base is each network's default source voltage
+  (section 1). The annual (`qsts`) series of 3 networks is not stable at 0.98 and 1.02 pu (n = 3).
+* Group G, power factor 0.92 and 0.95 (v3), deterministic series of 7 networks: exploratory reading, not stable
+  at either level. The annual (`qsts`) series of 3 networks, which has a 0.92 level only, is not stable (n = 3).
+* Group I, resolution (v3), annual series: the analyzer verdict is undefined at the 15 and 60 minute levels
+  (one network, no tau-b) and stable at the 30 minute level (4 networks, against the 15 minute base). Exploratory;
+  a reading from 4 networks is weak.
+* Group J, adoption (v3), stochastic series: the analyzer verdict is stable at all three levels (two adoption
+  ranges and 200 scenarios), each on 4 networks. Exploratory; a reading from 4 networks is weak.
