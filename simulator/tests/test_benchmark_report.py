@@ -125,3 +125,57 @@ def test_end_to_end_records_the_resolved_device(monkeypatch) -> None:
     monkeypatch.setattr(bench, "resolve_device", lambda d: "cpu" if d == "auto" else d)
     e2e = bench.end_to_end("cigre_lv", Namespace(seed=0), ["auto"])
     assert [r["backend"] for r in e2e["runs"]] == ["pandapower", "torch/cpu"]       # not torch/auto
+
+
+# --- OpenDSS next to pandapower and the batched solver (M4) ----------------------------------------------
+
+def test_opendss_time_is_in_the_table_and_the_flat_rows() -> None:
+    report = json.loads(json.dumps(REPORT))
+    report["per_power_flow"][0].update({"opendss_ms_per_pf": 0.4, "opendss_max_abs_dv_pu": 2.0e-08})
+    report["per_power_flow"][1]["opendss_unsupported"] = "Exactly one external grid in service is supported."
+    table = bench.markdown(report["per_power_flow"], 1008)
+    assert "OpenDSS ms/PF" in table
+    assert "| cigre_lv | 44 | 27.1 | 0.4 | cpu |" in table
+    assert "| odd_net | 3 | 1.0 | not supported |" in table
+    row = next(r for r in bench.flat_rows(report, 1008) if r["criterion"] == "per_power_flow_cpu_float64_batch1008")
+    assert row["opendss_ms_per_pf"] == 0.4 and row["opendss_max_abs_dv_pu"] == 2.0e-08
+    plain = next(r for r in bench.flat_rows(REPORT, 1008) if r["criterion"] == "per_power_flow_cpu_float64_batch1008")
+    assert "opendss_ms_per_pf" not in plain                 # reports made without OpenDSS keep their shape
+
+
+def test_time_opendss_agrees_with_pandapower_on_the_same_points() -> None:
+    import pytest
+
+    pytest.importorskip("opendssdirect")
+    from gridsense_sim.hosting_capacity import limits_for, proportional_to_load, voltage_scope_buses
+
+    net = bench.make_network("cigre_lv")
+    scope = voltage_scope_buses(net, limits_for("cigre_lv"))
+    alloc = proportional_to_load(net)
+    _, pp_vm, _ = bench.time_pandapower("cigre_lv", alloc, scope, 4, 0)
+    seconds, od_vm = bench.time_opendss("cigre_lv", alloc, scope, 4, 0)
+    assert seconds > 0.0 and od_vm.shape == pp_vm.shape
+    assert float(np.max(np.abs(od_vm - pp_vm))) < 1e-6
+
+
+def test_bench_network_reports_networks_opendss_cannot_translate(monkeypatch) -> None:
+    net = SimpleNamespace(bus=[0, 1], load=[0])
+    monkeypatch.setattr(bench, "make_network", lambda key: net)
+    monkeypatch.setattr(bench, "voltage_scope_buses", lambda n, limits: [0, 1])
+    monkeypatch.setattr(bench, "limits_for", lambda key: None)
+    monkeypatch.setattr(bench, "proportional_to_load", lambda n: SimpleNamespace(base_mw_per_bus={0: 1.0}))
+    monkeypatch.setattr(bench, "time_pandapower",
+                        lambda *a: (0.001, np.zeros((3, 2)), (np.ones(3), np.ones(3), np.ones(3))))
+
+    def refuse(*a):
+        raise bench.od.UnsupportedForOpenDss("Exactly one external grid in service is supported.")
+
+    monkeypatch.setattr(bench, "time_opendss", refuse)
+    monkeypatch.setattr(bench, "build_model", lambda *a: SimpleNamespace(n_inj=1))
+    monkeypatch.setattr(bench, "BatchedSolver", _FakeSolver)
+    monkeypatch.setattr(bench, "time_batched", lambda *a: 1e-6)
+    args = Namespace(pandapower_points=3, seed=0, dtypes=["float64"], batch_sizes=[8], repeats=1, memory_mb=1,
+                     opendss=True)
+    row = bench.bench_network("lv_schutterwald", args, ["cpu"])
+    assert "external grid" in row["opendss_unsupported"] and "opendss_ms_per_pf" not in row
+    assert row["batched"]                                  # the other engines are still timed
