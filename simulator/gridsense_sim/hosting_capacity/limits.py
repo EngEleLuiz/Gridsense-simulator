@@ -11,7 +11,8 @@ pair of numbers, because the frameworks are not interchangeable:
 ``prodist_m8_bt`` (0.92-1.05 pu)
     ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021),
     Table 4/5, "adequada" range for LV (202-231 V on a 220 V base; read in
-    the REN 956/2021 text on 2026-12-05, v14 of REN 1.137/2025 not read).
+    the REN 956/2021 text on 2026-12-05; REN 1.137/2025 read on 2026-12-06, it does not
+    touch Annex 8.A; per-nominal bands: :data:`PRODIST_M8_BT_BY_NOMINAL`).
     **Known deviation, kept for continuity of frozen results:** the upper
     edge 1.05 = 231/220 is exact, but the lower edge 0.92 is a rounding of
     the regulation's 202/220 = 0.9182 (117/127 = 0.9213 and 350/380 =
@@ -126,12 +127,13 @@ FRAMEWORKS: dict[str, VoltageFramework] = {
         "prodist_m8_bt", 0.92, 1.05, CriterionKind.INSTANTANEOUS,
         "ANEEL PRODIST Modulo 8, Annex 8.A (Annex VIII of REN 956/2021), Tables 4/5, faixa adequada BT "
         "202-231 V on 220 V = 0.9182-1.05 pu; lower edge kept at 0.92 (known deviation, frozen results); "
-        "v14 (REN 1.137/2025) not read",
+        "REN 1.137/2025 (21 Oct 2025, in force 30 Oct 2025) does not amend Annex 8.A",
         to_verify=False,
         verification=(
             "Annex 8.A (Annex VIII of REN 956/2021), Tables 4 and 5, read in the Module 8 v13 PDF "
-            "(Internet Archive snapshot of the ANEEL file, 2025-09-24) on 2026-12-05; v14 "
-            "(REN 1.137/2025) not read, inferred unchanged. Lower edge 0.92 vs 202/220 = 0.9182 "
+            "(Internet Archive snapshot of the ANEEL file, 2025-09-24) on 2026-12-05; REN 1.137/2025 "
+            "Art. 5 read on 2026-12-06: it rewrites other Module 8 items and the Annex 8.B tables, not "
+            "Annex 8.A (no consolidated v14 PDF found). Lower edge 0.92 vs 202/220 = 0.9182 "
             "is a known deviation kept for continuity of frozen results"
         ),
     ),
@@ -147,6 +149,58 @@ FRAMEWORKS: dict[str, VoltageFramework] = {
         ),
     ),
 }
+
+@dataclass(frozen=True)
+class NominalBand:
+    """PRODIST Module 8 adequate band of one LV nominal pair, from volts.
+
+    Annex 8.A prints two unlabelled columns separated by "/". Reading them as
+    phase-neutral / line-line follows the nominal designation (inferred, not
+    printed). The per-unit band for the simulated buses uses the **line-line**
+    column, since the networks carry a line-line ``vn_kv``. Edges are computed
+    from volts, never rounded.
+    """
+
+    nominal_pair_v: tuple[int, int]      # (phase-neutral, line-line)
+    line_adequate_v: tuple[float, float]  # adequate band, line-line column
+    neutral_adequate_v: tuple[float, float]  # adequate band, phase-neutral column
+    source: str
+    regulatory: bool = True
+
+    @property
+    def v_min_pu(self) -> float:
+        return self.line_adequate_v[0] / self.nominal_pair_v[1]
+
+    @property
+    def v_max_pu(self) -> float:
+        return self.line_adequate_v[1] / self.nominal_pair_v[1]
+
+
+# Adequate band per nominal pair, Module 8 Annex 8.A (read in v13; REN 1.137/2025
+# does not amend the annex). Adequate is inclusive at both ends. The precarious
+# and critical bands are not used by the solver and are not stored here.
+PRODIST_M8_BT_BY_NOMINAL: dict[tuple[int, int], NominalBand] = {
+    (127, 220): NominalBand(
+        (127, 220), (202.0, 231.0), (117.0, 133.0),
+        "Annex 8.A Table 4 (220/127 V): 202-231 V and 117-133 V",
+    ),
+    (220, 380): NominalBand(
+        (220, 380), (350.0, 399.0), (202.0, 231.0),
+        "Annex 8.A Table 5 (380/220 V): 350-399 V and 202-231 V",
+    ),
+    # TRANSFER FRAMEWORK, NOT REGULATORY. 230/400 V is not listed in Annex 8.A
+    # (nearest: Table 5 380/220 and Table 9 230/115). The 220/380 relative band
+    # of the line-line column (350/380 to 399/380) is applied to 400 V. It is a
+    # modelling assumption for European 0.4 kV networks judged by a Brazilian
+    # criterion and must be reported as such.
+    (230, 400): NominalBand(
+        (230, 400), (400.0 * 350.0 / 380.0, 400.0 * 399.0 / 380.0),
+        (230.0 * 202.0 / 220.0, 230.0 * 231.0 / 220.0),
+        "transfer of Annex 8.A Table 5 (350/380, 399/380 pu) to 400 V; NOT in the regulation",
+        regulatory=False,
+    ),
+}
+
 
 NETWORK_DEFAULT_FRAMEWORK: dict[str, str] = {
     "case14": "ansi_c84_range_a",
@@ -178,16 +232,28 @@ NETWORK_VOLTAGE_LEVELS_KV: dict[str, tuple[float, ...] | None] = {
 }
 
 
-def limits_for(network_name: str, framework: str | None = None) -> NetworkLimits:
+def limits_for(
+    network_name: str,
+    framework: str | None = None,
+    nominal_pair: tuple[int, int] | None = None,
+) -> NetworkLimits:
     """Return the limits for ``network_name`` under ``framework``.
 
     Args:
         network_name: A registered network key.
         framework: A key of :data:`FRAMEWORKS`; ``None`` uses the
             network's default from :data:`NETWORK_DEFAULT_FRAMEWORK`.
+        nominal_pair: (phase-neutral V, line-line V), e.g. ``(220, 380)``.
+            Only with the ``prodist_m8_bt`` framework: the band is then the
+            one of that pair from :data:`PRODIST_M8_BT_BY_NOMINAL` (framework
+            name ``prodist_m8_bt@220/380``). Without it the legacy band
+            0.92-1.05 is returned, unchanged, so frozen protocols keep their
+            numbers.
 
     Raises:
-        ValueError: unknown network or framework. Deliberately no
+        ValueError: unknown network or framework, or a ``nominal_pair``
+            not in :data:`PRODIST_M8_BT_BY_NOMINAL` (or combined with another
+            framework). Deliberately no
             fallback -- judging a new network by the wrong band
             silently is the bug this module exists to prevent.
     """
@@ -198,6 +264,26 @@ def limits_for(network_name: str, framework: str | None = None) -> NetworkLimits
             f"(and to transform/seeds/network_voltage_limits.csv)."
         )
     key = framework or NETWORK_DEFAULT_FRAMEWORK[network_name]
+    if nominal_pair is not None:
+        if key != "prodist_m8_bt":
+            raise ValueError(
+                f"nominal_pair applies only to 'prodist_m8_bt', not '{key}'."
+            )
+        pair = tuple(nominal_pair)
+        band = PRODIST_M8_BT_BY_NOMINAL.get(pair)  # type: ignore[arg-type]
+        if band is None:
+            raise ValueError(
+                f"No PRODIST Module 8 band mapped for nominal pair {pair}. "
+                f"Mapped: {sorted(PRODIST_M8_BT_BY_NOMINAL)}."
+            )
+        suffix = "" if band.regulatory else "-transfer"
+        return NetworkLimits(
+            v_min_pu=band.v_min_pu,
+            v_max_pu=band.v_max_pu,
+            framework=f"prodist_m8_bt@{pair[0]}/{pair[1]}{suffix}",
+            kind=CriterionKind.INSTANTANEOUS,
+            voltage_levels_kv=NETWORK_VOLTAGE_LEVELS_KV.get(network_name),
+        )
     try:
         fw = FRAMEWORKS[key]
     except KeyError as exc:
