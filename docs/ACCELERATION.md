@@ -136,32 +136,11 @@ large networks (thousands of buses, where the dense products are the cost) and l
 batches. Report measured numbers from your machine, with the baseline stated
 (pandapower with numba), not the numbers of this page.
 
-Measured while developing this phase with `scripts/benchmark_power_flow.py` (2 CPU
-threads, no GPU, pandapower 3.5.6 with numba, PyTorch 2.15). The pandapower column is
-what the pandapower backend pays per operating point (setting the injections plus
-`runpp`). **The times below are measured on one machine in one session; they are
-machine-dependent, are not results of a frozen protocol and are marked `<!-- trace: timing -->`
-instead of carrying a `source=validation` tag.**
 The accuracy (largest voltage difference to pandapower, per network) and the
 capacities of the two backends are not quoted on this page: the script writes them,
 with the git commit and the device that ran, to `data/validation/benchmark-<UTC date>.json`
 (`python scripts/benchmark_power_flow.py --end-to-end cigre_lv`), and a number is cited
 here only with a `source=validation` trace tag to that report.
-
-<!-- trace: timing -->
-
-| network | buses | pandapower | torch, CPU, batch 1008 |
-|---|---:|---:|---:|
-| `cigre_lv` | 44 | 27 ms / power flow | 5.8 us / power flow |
-| `kerber_landnetz` | 15 | 25 ms | 4.3 us |
-| `kerber_vorstadt` | 294 | 29 ms | 70 us |
-| `simbench_lv_rural1` | 15 | 29 ms | 5.6 us |
-| `simbench_lv_semiurb4` | 44 | 32 ms | 11 us |
-| `simbench_lv_urban6` | 59 | 30 ms | 10 us |
-| `lv_schutterwald` | 2940 | 77 ms | 2.6 ms |
-
-The ratio falls from thousands on the small feeders to about 30 on the 2940-bus
-network: there the dense products are the cost, which is the case a GPU is for.
 
 ### Three engines on three network sizes
 
@@ -199,9 +178,7 @@ script still times pandapower and OpenDSS and prints the batched solver as "not 
 The table is the output of
 `python scripts/benchmark_power_flow.py --networks kerber_landnetz simbench_lv_urban6 kerber_vorstadt --batch-sizes 1008 --runs 3 --output-dir provenance/benchmarks`
 (the committed JSON above). The batched-solver column is filled by running the same command
-on a machine with PyTorch and taking the "batched us/PF" column of the table it prints; the earlier table above
-has the CPU batched times of an earlier session and must not be mixed with the
-numbers of this one.
+on a machine with PyTorch and taking the "batched us/PF" column of the table it prints.
 
 <!-- trace: timing -->
 
