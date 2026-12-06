@@ -3,7 +3,7 @@
 # Jobs (all must pass for the single required check "ci-ok"):
 #   hygiene      merge-conflict markers, CRLF, JSON/YAML, docker compose config
 #   lint         ruff: syntax errors / undefined names block; the rest is advisory
-#   simulator    pytest + coverage (floor 80%) on Ubuntu (Py 3.10, 3.12) and Windows (Py 3.12),
+#   simulator    pytest + coverage (global line floor 80%; per-package line and branch floors on every OS) on Ubuntu (Py 3.10, 3.12) and Windows (Py 3.12),
 #                with the CPU build of PyTorch for the batched solver
 #   ingestion    pytest (Kafka mocked)
 #   api          pytest (DB session mocked)
@@ -155,9 +155,66 @@ jobs:
         run: >
           python -m pytest simulator/tests -q -ra --durations=15
           --junitxml=reports/simulator-junit.xml
-          --cov=gridsense_sim --cov-report=term-missing:skip-covered
+          --cov=gridsense_sim --cov-branch --cov-report=term-missing:skip-covered
           --cov-report=xml:reports/simulator-coverage.xml
-          --cov-fail-under=80
+      # Global floor on LINE coverage only (branch data is collected for the
+      # per-package step below; --cov-fail-under would use line + branch).
+      - name: Global line-coverage floor (80%)
+        run: |
+          mkdir -p reports
+          python -m coverage json -o reports/simulator-coverage.json
+          python - <<'PY'
+          import json, sys
+          t = json.load(open("reports/simulator-coverage.json"))["totals"]
+          if t["num_statements"] == 0:
+              print("::error::No statements measured: coverage data is empty, the Test step did not record gridsense_sim")
+              sys.exit(1)
+          pct = 100.0 * t["covered_lines"] / t["num_statements"]
+          print(f"global line coverage: {pct:.2f}% ({t['covered_lines']}/{t['num_statements']}), floor 80%")
+          sys.exit(0 if pct >= 80.0 else 1)
+          PY
+      # Per-package floors (checklist M10): line AND branch coverage of the three
+      # packages that carry the scientific claims, each at least 80%. Both figures
+      # are printed (log and job summary); either one below the floor fails.
+      - name: Per-package coverage floors (line and branch, 80% each)
+        run: |
+          mkdir -p reports
+          python -m coverage json -o reports/simulator-coverage.json
+          python - <<'PY'
+          import json, os, sys
+          floor = 80.0
+          files = json.load(open("reports/simulator-coverage.json"))["files"]
+          rows, failed = [], False
+          for pkg in ("hosting_capacity", "bdgd", "datasets"):
+              marker = f"/gridsense_sim/{pkg}/"
+              sel = [v["summary"] for k, v in files.items() if marker in "/" + k.replace("\\", "/")]
+              stm = sum(x["num_statements"] for x in sel)
+              cov = sum(x["covered_lines"] for x in sel)
+              nbr = sum(x["num_branches"] for x in sel)
+              cbr = sum(x["covered_branches"] for x in sel)
+              if stm == 0:
+                  print(f"::error::gridsense_sim.{pkg}: no statements measured (package missing from coverage data)")
+                  rows.append(f"| gridsense_sim.{pkg} | n/a | n/a | FAIL (no data) |")
+                  failed = True
+                  continue
+              line = 100.0 * cov / stm
+              note = ""
+              if nbr == 0:
+                  branch, note = 100.0, " (no branches in package)"
+              else:
+                  branch = 100.0 * cbr / nbr
+              ok = line >= floor and branch >= floor
+              failed = failed or not ok
+              rows.append(f"| gridsense_sim.{pkg} | {line:.2f}% ({cov}/{stm}) | {branch:.2f}% ({cbr}/{nbr}){note} | {'ok' if ok else 'FAIL'} |")
+          nl = chr(10)
+          table = ["| package | line | branch | floor 80% |", "|---|---|---|---|"] + rows
+          print(nl.join(table))
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as fh:
+                  fh.write("### Per-package coverage (line and branch)" + nl + nl + nl.join(table) + nl)
+          sys.exit(1 if failed else 0)
+          PY
       - name: Upload reports
         if: always()
         uses: actions/upload-artifact@v7

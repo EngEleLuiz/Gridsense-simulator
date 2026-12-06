@@ -9,7 +9,7 @@ below is listed by development phase under `Unreleased`. Dates are commit dates.
 details live in `docs/CHANGES_*.md`.
 
 Frozen artefacts (`protocol/protocol-v1.json`, `protocol-v2.json`, `protocol-v3.json`,
-`protocol-v4.json`, `docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
+`protocol-v4.json`, `protocol-v5.json`, `docs/HYPOTHESES.md` once frozen) are never edited; new experiments get a new protocol version.
 
 ## Release plan
 
@@ -33,6 +33,7 @@ commit) and pushes it.
 ## [Unreleased]
 
 ### Added
+- CI coverage (M10): the simulator job collects branch data and, on every OS of the matrix, fails when either the line or the branch coverage of `gridsense_sim.hosting_capacity`, `gridsense_sim.bdgd` or `gridsense_sim.datasets` is below 80%, printing both figures per package to the log and the job summary; the global floor stays at 80% line coverage. New tests cover the validation, CLI and input-rejection paths that kept those packages under the branch floor.
 - Study report (M2): `scripts/run_hosting_capacity_study.py --report-dir DIR` writes `report.csv` (one row per method: capacity, criterion framework and band, binding constraint, operating point, tolerance, existing-PV policy, network file SHA-256, git commit) and `report.html` (the same table plus the assumptions of each row) for any network, including a BDGD feeder from `--network-file`. Stochastic rows name the most frequent binding constraint; a run that reached no limit says so; failed methods keep their status. Files are byte-identical for the same records. Tests in `simulator/tests/test_study_report.py`.
 - Ranking change under the sweeps (A5): `docs/SENSITIVITY_RESULTS.md` (Kendall tau-b of the network ranking by `lambda_max` against the v2 group A base, per level of groups N, O, P of protocol v5 and G, H of v3, from the committed provenance summary; tagged per-network values at the extreme levels; limits: n = 7, ties inside the 0.01 bisection tolerance, post hoc). Result: ranking unchanged under the operating point (tau-b 1.00 at every level), a change of ranking under the transformer limit (tau-b 0.71 to 0.81) and the power factor (0.71), and the largest change under the source voltage (tau-b from 0.81 down to -0.24). A5 is NOT satisfied. When this entry was written no ranking-stability threshold was set (the owner set one afterwards, post hoc: see the DEV-16 entry below), and the analyzer report on the protocol-v5 results has not been regenerated on this machine (the protocol-v5 result directory is absent here). `docs/HYPOTHESES.md` gained the deviation-log row DEV-14 and the section "POST HOC: Sweep qualification rules for groups N, O, P" (written after the v5 results were seen; no numeric threshold at that date; no old row edited). The v5 tags of the new file (79) cannot be resolved by `scripts/check_traceability.py` without the protocol-v5 result directory; they were compared by hand with the committed provenance rows and all match.
 - Protocol v5 hash (A5, DEV-14): the subject of the freeze commit f700c2c carries the placeholder `<paste the hash printed above>` instead of the hash. The SHA-256 of the committed `protocol/protocol-v5.json` is `bf1a29fe19f7d8c222e1abbef68ec9b8e52131eccd45c9f1964bacf5010e61c9`, the value recorded by every protocol-v5 result row. The commit message is not edited; this line and DEV-14 record the value.
@@ -94,7 +95,7 @@ commit) and pushes it.
   keeps the numbers as historical, untraced records. The Ausgrid input file is not available locally.
 - README "Current numbers", stochastic p10 row (`cigre_lv`, PRODIST M8 BT, x0.25, seed 42, n = 40):
   lambda 0.44 to 0.453, 95 % CI 0.28-0.53 to 0.305-0.547, total PV 0.30 to 0.311 MW. The old values
-  were taken from `docs/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
+  were taken from `docs/archive/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); the new ones are
   the stored protocol-v4 run `L-cigre_lv-prodist-n40` (tolerance 0.01; its marker records commit
   a8b1731). Probable cause, not stored: a local re-run with `--tolerance 0.05` gave 0.4375
   [0.28125; 0.53125] (grid 1/32 against 1/128), but the review document does not state its

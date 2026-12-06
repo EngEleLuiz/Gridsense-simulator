@@ -136,32 +136,13 @@ large networks (thousands of buses, where the dense products are the cost) and l
 batches. Report measured numbers from your machine, with the baseline stated
 (pandapower with numba), not the numbers of this page.
 
-Measured while developing this phase with `scripts/benchmark_power_flow.py` (2 CPU
-threads, no GPU, pandapower 3.5.6 with numba, PyTorch 2.15). The pandapower column is
-what the pandapower backend pays per operating point (setting the injections plus
-`runpp`). **The times below are measured on one machine in one session; they are
-machine-dependent, are not results of a frozen protocol and are marked `<!-- trace: timing -->`
-instead of carrying a `source=validation` tag.**
-The accuracy (largest voltage difference to pandapower, per network) and the
-capacities of the two backends are not quoted on this page: the script writes them,
-with the git commit and the device that ran, to `data/validation/benchmark-<UTC date>.json`
-(`python scripts/benchmark_power_flow.py --end-to-end cigre_lv`), and a number is cited
+The per-power-flow accuracy (largest voltage difference to pandapower, per network) is
+quoted below only from a committed benchmark report (see "Batched solver on a GPU
+machine"). The capacities of the two backends are not quoted on this page: the script
+writes them, with the git commit and the device that ran, to
+`data/validation/benchmark-<UTC date>.json`
+(`python scripts/benchmark_power_flow.py --end-to-end cigre_lv`), and a capacity is cited
 here only with a `source=validation` trace tag to that report.
-
-<!-- trace: timing -->
-
-| network | buses | pandapower | torch, CPU, batch 1008 |
-|---|---:|---:|---:|
-| `cigre_lv` | 44 | 27 ms / power flow | 5.8 us / power flow |
-| `kerber_landnetz` | 15 | 25 ms | 4.3 us |
-| `kerber_vorstadt` | 294 | 29 ms | 70 us |
-| `simbench_lv_rural1` | 15 | 29 ms | 5.6 us |
-| `simbench_lv_semiurb4` | 44 | 32 ms | 11 us |
-| `simbench_lv_urban6` | 59 | 30 ms | 10 us |
-| `lv_schutterwald` | 2940 | 77 ms | 2.6 ms |
-
-The ratio falls from thousands on the small feeders to about 30 on the 2940-bus
-network: there the dense products are the cost, which is the case a GPU is for.
 
 ### Three engines on three network sizes
 
@@ -198,10 +179,9 @@ flow than a pandapower `runpp`, and its cost grows with the network. Without PyT
 script still times pandapower and OpenDSS and prints the batched solver as "not measured".
 The table is the output of
 `python scripts/benchmark_power_flow.py --networks kerber_landnetz simbench_lv_urban6 kerber_vorstadt --batch-sizes 1008 --runs 3 --output-dir provenance/benchmarks`
-(the committed JSON above). The batched-solver column is filled by running the same command
-on a machine with PyTorch and taking the "batched us/PF" column of the table it prints; the earlier table above
-has the CPU batched times of an earlier session and must not be mixed with the
-numbers of this one.
+(the committed JSON above). The batched solver was not timed in that session; it was
+timed with the same command on a machine with PyTorch, see "Batched solver on a GPU
+machine" below.
 
 <!-- trace: timing -->
 
@@ -215,6 +195,38 @@ The torch backend runs *more* power flows (it bisects every event instead of a f
 steps) and is still faster. The last two rows include start-up (imports, reading the
 SimBench profiles), which is most of the torch time. The annual pandapower reference
 was not re-run during development, so that row has no measured agreement yet.
+
+### Batched solver on a GPU machine
+
+The same command was run on a second machine that has PyTorch (ROCm build) and a GPU. The
+machine-dependent timings below come from the committed report
+`provenance/benchmarks/power_flow_20261206T143543Z.json` (added in git commit `f90345c`;
+the report records the run at git commit `3b474d6`, clean tree, created 2026-12-06T14:34:53+00:00).
+Values are copied from its `per_power_flow` entries and rounded. The accuracy columns are
+the largest absolute voltage difference to pandapower (`opendss_max_abs_dv_pu` and the
+batched entries' `max_abs_dv_pu`).
+
+* hardware: Windows-11-10.0.26300-SP0, AMD64 Family 25 Model 33 Stepping 2 (AuthenticAMD),
+  16 logical CPUs, 8 torch CPU threads; GPU: AMD Radeon RX 9060 XT (torch device `cuda`,
+  ROCm/HIP backend, HIP 7.2.53211-158bd99533);
+* software: Python 3.12.10, numpy 2.4.6, scipy 1.18.1, pandapower 3.5.6 with numba 0.68.1,
+  torch 2.9.1+rocm7.2.1, opendssdirect.py 0.9.4 on dss-python 0.15.7, pandas 2.3.3,
+  simbench 1.6.3;
+* method: pandapower and OpenDSS as above (30 operating points, seed 0, median of 3 runs);
+  batched solver with batch 1008, float64, median of 5 timed repeats.
+
+<!-- trace: timing -->
+
+| network | buses | pandapower (ms / PF) | OpenDSS (ms / PF) | OpenDSS max dv vs pandapower (pu) | batched CPU (us / PF) | batched CPU max dv (pu) | batched GPU (us / PF) | batched GPU max dv (pu) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `kerber_landnetz` | 15 | 27.8 | 0.24 | 3.7e-5 | 4.8 | 3.4e-8 | 5.5 | 3.4e-8 |
+| `simbench_lv_urban6` | 59 | 32.6 | 1.14 | 2.0e-5 | 19.9 | 2.6e-9 | 6.5 | 2.6e-9 |
+| `kerber_vorstadt` | 294 | 32.8 | 3.50 | 1.1e-5 | 111.9 | 9.1e-9 | 18.0 | 9.1e-9 |
+
+These are not comparable with the first table: another machine, another operating system
+and another Python. Within this table the batched solver agrees with pandapower to 3.4e-8 pu
+or better on these three networks, and the GPU is faster than the CPU only on the two larger
+networks, as expected from the discussion above.
 
 ## Acceptance: protocol v2
 
