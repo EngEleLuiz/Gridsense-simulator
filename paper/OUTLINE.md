@@ -140,8 +140,8 @@ Evidence:
 - `provenance/results-summary.csv`, column `run`: A-kerber_landnetz-prodist_m8_bt,
   A-simbench_lv_urban6-prodist_m8_bt, A-kerber_vorstadt-prodist_m8_bt, A-cigre_lv-prodist_m8_bt.
 - `provenance/results-manifest.sha256` (checksums of the result files).
-- Note: the report file named in `validation-summary.csv` (column `report_file`) is dated 2026-12-06, while
-  the trace tags in `docs/VALIDATION.md` name the 2026-12-05 report; reconcile before submission.
+- Note: the report file named in `validation-summary.csv` (column `report_file`) and the trace tags in
+  `docs/VALIDATION.md` both name the 2026-12-06 report (`opendss-2026-12-06.json`).
 
 ### C2. Three hosting-capacity methods run under criteria that are data with a stated source and a `to_verify` flag, including the PRODIST Module 8 duration criterion.
 
