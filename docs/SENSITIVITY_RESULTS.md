@@ -119,7 +119,7 @@ deterministic `prodist_m8_bt`, baseline v2 A). The annual runs give a separate s
 
 With three networks one swap is tau-b 0.33 (1 of 3 pairs), and the swapped pair is a near-tie in the base:
 the two annual baselines `D-simbench_lv_semiurb4-drp-drc` and `D-simbench_lv_urban6-drp-drc` differ by less
-than the 0.01 resolution. This series is not evidence of instability; it is too small to say anything.
+than the 0.01 resolution. This series is not evidence of a change of ranking; it is too small to say anything.
 
 A third variant, not used in section 2, replaces for the three SimBench networks both the level value and
 the baseline value (the deterministic pair) with the annual pair wherever one exists, and ranks the
