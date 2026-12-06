@@ -70,7 +70,7 @@ Reading, without a threshold:
   0.50 the comparison has n = 6 because `lv_schutterwald` is `baseline_infeasible` there (its baseline
   already violates the lower voltage limit, undervoltage at bus_1354); the six remaining networks keep the
   base order.
-* **Transformer limit (N): moderate change.** tau-b 0.81 at 120 % and 0.71 at 140, 160 and 180 %. Only
+* **Transformer limit (N): ranking changes.** tau-b 0.81 at 120 % and 0.71 at 140, 160 and 180 %. Only
   `kerber_vorstadt` and `lv_schutterwald` are transformer-bound at 100 %. The other five networks are
   overvoltage-bound and their `lambda_max` is identical from 100 to 180 %. `kerber_vorstadt` is still
   transformer-bound at 120 % and overvoltage-bound from 140 % (its capacity does not change between 140 and
@@ -78,9 +78,9 @@ Reading, without a threshold:
   from rank 6 in the base to rank 4 at 120 % and rank 3 from 140 %. The other rank changes in the table
   (`simbench_lv_urban6`, `simbench_lv_semiurb4`, `kerber_landnetz`) are the one-place shifts that
   follow from `lv_schutterwald` passing them. The transformer limit matters for 2 of 7 networks.
-* **Power factor (G, deterministic series): moderate change.** tau-b 0.71 at 0.92 and at 0.95, with the same
+* **Power factor (G, deterministic series): ranking changes.** tau-b 0.71 at 0.92 and at 0.95, with the same
   rank changes.
-* **Source voltage (H deterministic series and P): not stable.** tau-b 0.71 at 0.98 pu, 0.81 at 1.00 and
+* **Source voltage (H deterministic series and P): the ranking changes most.** tau-b 0.71 at 0.98 pu, 0.81 at 1.00 and
   1.02 pu, 0.14 at 1.04 pu and -0.24 at 1.05 pu (group P). At 1.05 pu every one of the seven networks
   changes rank. `kerber_vorstadt` goes from first to last and `lv_schutterwald` from sixth to first.
   Cross-network statements about capacity hold only at a stated source voltage.
@@ -119,9 +119,10 @@ With three networks one swap is tau-b 0.33 (1 of 3 pairs), and the swapped pair 
 the two annual baselines `D-simbench_lv_semiurb4-drp-drc` and `D-simbench_lv_urban6-drp-drc` differ by less
 than the 0.01 resolution. This series is not evidence of instability; it is too small to say anything.
 
-A third variant, not used in section 2, replaces for the three SimBench networks the deterministic pair
-(level, baseline) with its annual pair wherever one exists, and ranks the resulting seven networks together.
-It gives tau-b 0.81 at G 0.92 (instead of 0.71) and 0.81 at H 0.98 (instead of 0.71). At H 1.02 it also
+A third variant, not used in section 2, replaces for the three SimBench networks both the level value and
+the baseline value (the deterministic pair) with the annual pair wherever one exists, and ranks the
+resulting seven networks together. Both replacements are needed: replacing only the level values and keeping
+the deterministic v2 A baseline gives 0.52 at each of G 0.92, H 0.98 and H 1.02. With both replaced it gives tau-b 0.81 at G 0.92 (instead of 0.71) and 0.81 at H 0.98 (instead of 0.71). At H 1.02 it also
 gives 0.81, the same as section 2, and the levels without annual runs (G 0.95, H 1.00, H 1.04) are the same by
 construction. It is not like for like across networks: the annual lambda of a SimBench network (drp-drc criterion, annual
 time series) is ranked against the deterministic `prodist_m8_bt` lambda of the four other networks, two
@@ -164,7 +165,12 @@ Binding constraint is read as printed in the row: kind, element, and the value a
 
 At x0.50 `lv_schutterwald` has no `lambda_max`: its baseline is infeasible and the row says so.
 
-| Network | Base (v2 A): lambda_max | Base binding constraint | x0.10 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=params.load_scale}}: lambda_max | Lowest-load binding constraint | x0.50 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=params.load_scale}}: lambda_max | Highest-load binding constraint | Rank base / lowest / highest (highest: 6 networks) |
+Rank column: the first number is the base rank among all 7 networks, the second the rank at the lowest
+load among 7, the third the rank at the highest load among the 6 networks that are feasible there. The
+number in parentheses is the base rank among those same 6 networks (without `lv_schutterwald`), which is
+what the highest-load rank is compared with; for `lv_schutterwald` the third entry is n/a.
+
+| Network | Base (v2 A): lambda_max | Base binding constraint | x0.10 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=params.load_scale}}: lambda_max | Lowest-load binding constraint | x0.50 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=params.load_scale}}: lambda_max | Highest-load binding constraint | Rank: base (7) / lowest load (7) / highest load (6; base rank among the 6 in parentheses) |
 |---|---|---|---|---|---|---|---|
 | cigre_lv | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 0.969 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0500 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 1.477 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0503 {{trace protocol=protocol-v5 run=O-cigre_lv-prodist-x0.50 method=deterministic field=binding_constraint}} pu) | 7 / 7 / 6 (base 6) |
 | kerber_landnetz | 1.297 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.148 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.10 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0503 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.10 method=deterministic field=binding_constraint}} pu) | 1.547 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.50 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v5 run=O-kerber_landnetz-prodist-x0.50 method=deterministic field=binding_constraint}} pu) | 5 / 5 / 5 (base 5) |
@@ -179,7 +185,7 @@ At x0.50 `lv_schutterwald` has no `lambda_max`: its baseline is infeasible and t
 The column "Default source voltage in base" is the network's own default (`source_vm_pu_default` of the P
 row), which the v2 row ran at.
 
-| Network | Base (v2 A): lambda_max | Base binding constraint | Default source voltage in base | P: source voltage {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=params.source_vm_pu}} pu: lambda_max | P binding constraint | Rank base / P |
+| Network | Base (v2 A): lambda_max | Base binding constraint | Default source voltage in base | P: source voltage 1.05 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=params.source_vm_pu}} pu: lambda_max | P binding constraint | Rank base / P |
 |---|---|---|---|---|---|---|
 | cigre_lv | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0504 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.0 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.305 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_16 (1.0502 {{trace protocol=protocol-v5 run=P-cigre_lv-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 7 / 5 |
 | kerber_landnetz | 1.297 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0502 {{trace protocol=protocol-v2 run=A-kerber_landnetz-prodist_m8_bt method=deterministic field=binding_constraint}} pu) | 1.0 {{trace protocol=protocol-v5 run=P-kerber_landnetz-prodist-src1.05 method=deterministic field=source_vm_pu_default}} pu | 0.250 {{trace protocol=protocol-v5 run=P-kerber_landnetz-prodist-src1.05 method=deterministic field=lambda_max}} | overvoltage@bus_14 (1.0503 {{trace protocol=protocol-v5 run=P-kerber_landnetz-prodist-src1.05 method=deterministic field=binding_constraint}} pu) | 5 / 6 |
@@ -191,20 +197,22 @@ row), which the v2 row ran at.
 
 ## 4. What the results mean
 
-* The ordering of the networks is **not stable under the source voltage**: it is already different at
-  1.04 pu and reverses at 1.05 pu. Capacity at a source voltage near the upper band edge is limited by the
+* The ranking of the networks **changes most under the source voltage**: tau-b is 0.71 at 0.98 pu, 0.81 at
+  1.00 and 1.02 pu, 0.14 at 1.04 pu and -0.24 at 1.05 pu, so the order is already different at 1.04 pu and
+  is reversed in part at 1.05 pu. Capacity at a source voltage near the upper band edge is limited by the
   voltage rise from a high starting voltage, which is a different problem from the one that sets the order
   at the defaults. A statement that one network hosts more PV than another needs the source voltage next to
   it.
-* It is **only moderately stable under the transformer limit and the PV power factor**: tau-b between 0.71
-  and 0.81, i.e. 2 to 3 of the 21 network pairs swap order (0.81 is 2 pairs, 0.71 is 3 pairs), with the
+* The ranking **changes less under the transformer limit and the PV power factor**: tau-b between 0.71
+  and 0.81 (a change of ranking), i.e. 2 to 3 of the 21 network pairs swap order (0.81 is 2 pairs, 0.71 is 3 pairs), with the
   first rank (`kerber_vorstadt`) and the last (`cigre_lv`) unchanged in group N. The transformer limit
   affects the capacity of only `kerber_vorstadt` and `lv_schutterwald`; for the other five the limit is
   irrelevant in the range tested.
-* It is **stable under the operating point (load scale)** in the range 0.10 to 0.50, for the networks that
-  stay feasible. This concerns the order, not the level: every network changes capacity with the load
+* The ranking is **unchanged under the operating point (load scale)**, tau-b 1.00 at every level from 0.10
+  to 0.50, for the networks that stay feasible. This concerns the order, not the level: every network changes capacity with the load
   scale (section 3.2).
-* None of this is a verdict by a threshold; no threshold exists yet.
+* None of this is a verdict by a threshold: no threshold exists yet, so the words used are "ranking
+  unchanged" and "change of ranking", each with its tau-b.
 
 ## 5. Limits
 
@@ -213,8 +221,9 @@ row), which the v2 row ran at.
   networks are a convenience panel, not a sample of feeders; nothing here is a statement about LV networks
   in general.
 * The rows are deterministic (one capacity per network and level). There is no interval. Each capacity is the
-  lower end of a bisection bracket of width 0.01 in lambda, and two capacities whose difference is at or
-  below 0.01 are a tie (`docs/HYPOTHESES.md`, "Measurement resolution"). The tau-b above treats every
+  lower end of a bisection bracket; in the committed deterministic rows lambda_fail minus lambda_max is
+  1/128 (about 0.0078). The tolerance stated in `docs/HYPOTHESES.md` ("Measurement resolution") is 0.01, and
+  two capacities whose difference is at or below 0.01 are a tie. The tau-b above treats every
   order as strict. At least one pair is inside that resolution: in the base ranking `kerber_landnetz` and
   `lv_schutterwald` (ranks 5 and 6) differ by 0.0078 in lambda, so their order is a tie, and the same pair
   is within 0.01 at O levels 0.15, 0.20, 0.30 and 0.40. Other near-ties: `lv_schutterwald` and
