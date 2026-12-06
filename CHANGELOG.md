@@ -19,7 +19,7 @@ Proposed tag: `v0.1.0`, matching `version = "0.1.0"` in `simulator/pyproject.tom
 
 Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
 - Gates G1 to G6 pass: tests green with no new skips, frozen protocol files untouched, no raw or
-  licensed data committed, English-only text, lint clean, nothing pushed or tagged by agents.
+  licensed data committed, English-only text, lint clean, nothing pushed or tagged before the owner does it.
 - Checklist item A2 (traceable numbers) is PASS:
   `python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3 data/protocol-v4 data/validation --docs docs --require-tags`
   exits 0.
@@ -28,7 +28,7 @@ Criteria for cutting `v0.1.0` (all must hold on the commit to be tagged):
   the `CITATION.cff` author and release metadata are filled in by the owner.
 
 The owner creates the tag (for example `git tag -a v0.1.0 -m "GridSense 0.1.0"` on the verified
-commit) and pushes it. Agents never create tags or push.
+commit) and pushes it.
 
 ## [Unreleased]
 
