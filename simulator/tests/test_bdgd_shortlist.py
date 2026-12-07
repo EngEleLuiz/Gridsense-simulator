@@ -9,6 +9,7 @@ import hashlib
 import json
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -244,6 +245,141 @@ def test_bad_sources_files_are_rejected_with_exit_2(tmp_path, capsys, entry, tex
     assert sl.main(["--sources", str(spec), "--out", str(tmp_path / "o"), *BASE]) == 2
     assert text in capsys.readouterr().err
     assert not (tmp_path / "o").exists()
+
+
+def test_a_rerun_with_a_stricter_threshold_leaves_no_old_feeder_manifests(tmp_path) -> None:
+    spec = _spec(tmp_path)
+    code, out = _run(tmp_path, spec)
+    assert code == 0 and list((out / "feeders").glob("*.json"))
+    code, out = _run(tmp_path, spec, "--min-consumers", "99")
+    assert code == 1 and _shortlist(out)["status"] == "no_valid_shortlist"
+    assert not list(out.rglob("feeders/*.json"))
+
+
+def test_bad_input_after_a_good_run_leaves_no_old_shortlist(tmp_path, capsys) -> None:
+    spec = _spec(tmp_path)
+    _, out = _run(tmp_path, spec)
+    assert _shortlist(out)["status"] == "ok"
+    bad = tmp_path / "bad.json"
+    bad.write_text(json.dumps([{"label": "a"}]), encoding="utf-8")
+    assert sl.main(["--sources", str(bad), "--out", str(out), *BASE]) == 2
+    assert "missing" in capsys.readouterr().err
+    assert not (out / "shortlist.json").exists()
+    assert not list(out.rglob("feeders/*.json"))
+
+
+def test_only_the_old_manifests_of_out_are_removed(tmp_path) -> None:
+    spec = _spec(tmp_path)
+    _, out = _run(tmp_path, spec)
+    (out / "notes.txt").write_text("keep", encoding="utf-8")
+    (out / "feeders" / "keep.txt").write_text("keep", encoding="utf-8")
+    other = tmp_path / "other"
+    (other / "feeders").mkdir(parents=True)
+    (other / "shortlist.json").write_text("{}", encoding="utf-8")
+    (other / "feeders" / "x.json").write_text("{}", encoding="utf-8")
+    _run(tmp_path, spec, "--min-consumers", "99")
+    assert (out / "notes.txt").read_text(encoding="utf-8") == "keep"
+    assert (out / "feeders" / "keep.txt").exists() and not list((out / "feeders").glob("*.json"))
+    assert (other / "shortlist.json").exists() and (other / "feeders" / "x.json").exists()
+
+
+def test_a_missing_schema_file_is_exit_2_with_a_one_line_message(tmp_path, capsys) -> None:
+    (tmp_path / "raw").mkdir()
+    spec = tmp_path / "s.json"
+    spec.write_text(json.dumps([{"label": "a", "distributor": "A", "edition": "e", "date": "2024-12-31",
+                                 "path": "raw", "schema": "no-such-schema.json"}]), encoding="utf-8")
+    assert sl.main(["--sources", str(spec), "--out", str(tmp_path / "o"), *BASE]) == 2
+    err = capsys.readouterr().err
+    assert "schema" in err and "no-such-schema.json" in err and len(err.strip().splitlines()) == 1
+
+
+def test_a_missing_sources_file_or_source_path_is_exit_2(tmp_path, capsys) -> None:
+    assert sl.main(["--sources", str(tmp_path / "none.json"), "--out", str(tmp_path / "o"), *BASE]) == 2
+    assert "cannot read the sources file" in capsys.readouterr().err
+    spec = tmp_path / "s.json"
+    spec.write_text(json.dumps([{"label": "a", "distributor": "A", "edition": "e", "date": "2024-12-31",
+                                 "path": "raw/missing.gdb"}]), encoding="utf-8")
+    assert sl.main(["--sources", str(spec), "--out", str(tmp_path / "o"), *BASE]) == 2
+    assert "does not exist" in capsys.readouterr().err
+
+
+# --- ranking order: one case per element of the rank tuple ---------------------------------------------------
+
+def _cand(cid: str, *, consumers: int = 150, dropped: float = 0.0, issues: tuple[str, ...] = (),
+          distributor: str = "D", source: str = "s") -> dict:
+    return {"source": source, "distributor": distributor, "region": None, "id": cid, "rank": None, "admitted": True,
+            "counters": {"consumers_with_energy": consumers, "dropped_load_share": dropped, "rated_kva": 75.0},
+            "issues": [{"code": "X", "severity": sev, "count": 1} for sev in issues]}
+
+
+@pytest.mark.parametrize("name, best, worse", [
+    # each "worse" candidate is better than "best" on every LATER element, so only the tested one can decide
+    ("preferred-consumers flag", _cand("b", consumers=100, dropped=0.01, issues=("warning",)),
+     _cand("a", consumers=99)),
+    ("fewest warning/error issues", _cand("b", issues=("info", "info", "info")),
+     _cand("a", issues=("warning",), consumers=900)),
+    ("error counts like warning", _cand("b", issues=("warning",)), _cand("a", issues=("error", "warning"))),
+    ("lowest dropped load share", _cand("b", dropped=0.001), _cand("a", dropped=0.002, consumers=900)),
+    ("most consumers", _cand("b", consumers=300), _cand("a", consumers=200)),
+    ("distributor", _cand("b", distributor="DA"), _cand("a", distributor="DB")),
+    ("COD_ID", _cand("a1"), _cand("a2")),
+    ("source label (full tie otherwise)", _cand("t", source="dist-a"), _cand("t", source="dist-b")),
+])
+def test_rank_one_is_decided_by_each_element_of_the_key_in_turn(name, best, worse) -> None:
+    for order in ([best, worse], [worse, best]):
+        cands = [dict(c) for c in order]
+        ranked = sl.rank(cands, sl.Thresholds())
+        first = ranked[0]
+        assert (first["distributor"], first["id"], first["source"]) == (
+            best["distributor"], best["id"], best["source"]), name
+        assert [c["rank"] for c in ranked] == [1, 2]
+
+
+def test_rank_skips_candidates_that_are_not_admitted_and_numbers_the_rest_from_one() -> None:
+    out = {**_cand("x"), "admitted": False}
+    ranked = sl.rank([out, _cand("y"), _cand("z", consumers=200)], sl.Thresholds())
+    assert [c["id"] for c in ranked] == ["z", "y"] and [c["rank"] for c in ranked] == [1, 2]
+    assert out["rank"] is None
+
+
+# --- every threshold, at the boundary, on a stubbed quality report ------------------------------------------
+
+def _stub_build(monkeypatch, *, lines=100, removed=0, loops=0, zero=0, mismatch=0, missing_geo=0) -> None:
+    """A report with 100 loads, ``lines`` lines, 100 buses (kept + removed) and the given defect counts."""
+    counts = {"lines": lines, "lv_buses": 100 - removed, "loads": 100, "disconnected_nodes_removed": removed,
+              "consumers_not_in_network": 0, "dropped_load_share": 0.0, "independent_loops": loops,
+              "zero_length_branches": zero, "self_loop_branches_dropped": 0}
+    issues = [SimpleNamespace(code=code, severity="warning", count=n) for code, n in
+              (("CONSUMER_VOLTAGE_CODE_MISMATCH", mismatch), ("MISSING_GEOMETRY", missing_geo)) if n]
+    quality = SimpleNamespace(issues=issues, has_errors=False, stats={
+        "consumers_with_energy": 100, "geometry_checked": True, "voltage_level": "LV"})
+    report = SimpleNamespace(counts=counts, quality=quality)
+    monkeypatch.setattr(sl, "build_lv_network", lambda *a, **k: (None, report))
+
+
+def _criteria(th: sl.Thresholds) -> dict:
+    return sl.evaluate({}, None, "T", 75.0, None, th, single_transformer=True)[0]
+
+
+@pytest.mark.parametrize("criterion, limit, relaxed, at_limit, above", [
+    # island share = removed / (buses + removed) = removed / 100
+    ("max_island_share", 0.10, 0.20, {"removed": 10}, {"removed": 11}),
+    ("max_loops", 0, 1, {"loops": 0}, {"loops": 1}),
+    # zero-length share = branches / lines = branches / 100
+    ("max_zero_length_share", 0.05, 0.10, {"zero": 5}, {"zero": 6}),
+    # voltage mismatch share = count / loads = count / 100
+    ("max_voltage_mismatch_share", 0.05, 0.10, {"mismatch": 5}, {"mismatch": 6}),
+    # missing geometry share = count / (lines + 1) = count / 100 with 99 lines
+    ("max_missing_geometry_share", 0.05, 0.10, {"lines": 99, "missing_geo": 5}, {"lines": 99, "missing_geo": 6}),
+])
+def test_each_threshold_fails_only_its_criterion_just_above_the_limit(monkeypatch, criterion, limit, relaxed,
+                                                                      at_limit, above) -> None:
+    th = sl.Thresholds(**{criterion: limit})
+    _stub_build(monkeypatch, **at_limit)
+    assert all(v is True for v in _criteria(th).values())                       # at the limit: passes
+    _stub_build(monkeypatch, **above)
+    assert [k for k, v in _criteria(th).items() if v is not True] == [criterion]    # above: this one only
+    assert all(v is True for v in _criteria(sl.Thresholds(**{criterion: relaxed})).values())   # relaxed: passes
 
 
 def test_help_is_in_english_and_the_default_out_is_data_manifests(capsys) -> None:

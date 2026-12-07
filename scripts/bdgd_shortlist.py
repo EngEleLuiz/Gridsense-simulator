@@ -144,6 +144,9 @@ def load_sources(spec: Path, diversity_by: str) -> list[Source]:
         if not path.exists():
             raise ShortlistError(f"{spec}: entry {i}: source {item['path']!r} does not exist.")
         schema = (base / item["schema"]) if item.get("schema") else None
+        if schema is not None and not schema.is_file():
+            raise ShortlistError(f"{spec}: entry {i}: schema file {item['schema']!r} does not exist "
+                                 f"(resolved against {base}); fix the path or drop the key.")
         sources.append(Source(label=str(item["label"]), distributor=str(item["distributor"]),
                               edition=str(item["edition"]), date=str(item["date"]), path=path,
                               region=str(item["region"]) if item.get("region") else None,
@@ -353,6 +356,24 @@ def feeder_manifest(cand: dict, record: dict, th: Thresholds) -> dict:
             "feeder": {k: cand[k] for k in CANDIDATE_KEYS if k not in ("source", "distributor", "region")}}
 
 
+def clear_previous_outputs(out: Path) -> None:
+    """Remove the manifests of an earlier run: ``shortlist.json`` and ``feeders/*.json`` directly under ``out``.
+
+    Nothing else is touched (other files of ``out``, anything outside it), so stale feeder manifests cannot
+    survive next to a newer shortlist and a failed run cannot leave an old ``shortlist.json`` saying "ok".
+    """
+    (out / "shortlist.json").unlink(missing_ok=True)
+    feeders = out / "feeders"
+    if feeders.is_dir() and not feeders.is_symlink():
+        for old in feeders.glob("*.json"):
+            if old.is_file():
+                old.unlink()
+        try:
+            feeders.rmdir()                                  # only when empty
+        except OSError:
+            pass
+
+
 def run(args: argparse.Namespace) -> int:
     th = Thresholds(min_consumers=args.min_consumers, max_dropped_load_share=args.max_dropped_load_share,
                     max_island_share=args.max_island_share, max_loops=args.max_loops,
@@ -375,15 +396,15 @@ def run(args: argparse.Namespace) -> int:
     by_label = {r["label"]: r for r in records}
     out = Path(args.out)
     order = sorted(candidates, key=lambda c: (c["distributor"], c["id"], c["source"]))
-    write_json(out / "shortlist.json", {
+    for cand in picked:
+        write_json(out / "feeders" / f"{_safe(cand['source'])}__{_safe(cand['id'])}.json",
+                   feeder_manifest(cand, by_label[cand["source"]], th))
+    write_json(out / "shortlist.json", {                     # last: a shortlist.json on disk is a complete run
         "manifest_version": MANIFEST_VERSION, "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
         "status": "ok" if ok else "no_valid_shortlist", "reasons": reasons, "thresholds": asdict(th),
         "sources": records, "candidates": order,
         "selected": [{"source": c["source"], "id": c["id"], "rank": c["rank"],
                       "rated_kva": c["counters"]["rated_kva"]} for c in picked]})
-    for cand in picked:
-        write_json(out / "feeders" / f"{_safe(cand['source'])}__{_safe(cand['id'])}.json",
-                   feeder_manifest(cand, by_label[cand["source"]], th))
     print(f"{len(candidates)} candidate(s) evaluated, {len(admitted)} admitted, "
           f"{len(picked)} selected: {'ok' if ok else 'NO VALID SHORTLIST'}")
     for reason in reasons:
@@ -442,8 +463,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        clear_previous_outputs(Path(args.out))
         return run(args)
-    except (ShortlistError, BdgdReadError, ValueError) as exc:
+    except (ShortlistError, BdgdReadError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
 
