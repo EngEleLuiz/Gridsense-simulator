@@ -49,7 +49,7 @@ by a regression test.
 | C1 | Deterministic search ran at nominal load, not at the critical point (max PV, min load) | `load_scale` (default 0.25), recorded with every result |
 | C2 | A ±10 % band applied without naming it; EN 50160's ±10 % is statistical, not instantaneous | Named frameworks: `ansi_c84_range_a`, `prodist_m8_bt`, `en50160_envelope`, each tagged instantaneous/statistical |
 | C3 | No PV = 0 check; a load-driven violation made bisection return a meaningless number | Baseline gate → `BaselineInfeasibleError`, recorded as a status, never as a capacity |
-| C4 | Monte Carlo measured its own sampling ceiling (p50 scaled linearly with it) | New estimator: critical penetration λ\* per random adoption scenario; HC = F⁻¹(α) with a distribution-free CI |
+| C4 | Monte Carlo measured its own sampling ceiling (p50 scaled linearly with it) | New estimator: critical penetration λ\* per random adoption scenario; HC = F⁻¹(α), the empirical α-quantile over the scenarios (no interval claimed for n = 40) |
 | C5 | QSTS test window was night-only → λ ≈ 10⁶ | `NoDaylightError` |
 | C6 | QSTS redrew profile noise for every bisection candidate | One immutable `TimeSeries` per study |
 | C10 | Binding-constraint ranking mixed units | Relative exceedance beyond each limit |
@@ -63,7 +63,7 @@ by a regression test.
 |---|---|---|---|---|---|
 | Deterministic | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=params.load_scale}} | 1.164 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=lambda_max}} | 0.799 {{trace protocol=protocol-v2 run=A-cigre_lv-prodist_m8_bt method=deterministic field=total_pv_mw}} MW | overvoltage, bus 16 |
 | Deterministic | PRODIST M8 BT | x1.0 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=params.load_scale}} | n/a | n/a | `baseline_infeasible` (bus 35 at 0.912 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=error}} pu with no PV) |
-| Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (95 % distribution-free order-statistic interval 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
+| Stochastic p10 | PRODIST M8 BT | x0.25 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=params.load_scale}} | 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (point estimate from n = 40 scenarios, seed 42; no interval claimed, the interval was withdrawn) | 0.311 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=total_pv_mw}} MW | depends on the adoption model |
 
 Deterministic rows: n = 1 solve (no sampling, no seed), no interval; resolution = bisection tolerance.
 
@@ -82,7 +82,7 @@ Rows without a trace tag in an earlier version of this table now trace to
 seed fixed. **Correction to the stochastic row** (reported, not silent): it
 used to read about 0.44 (95 % CI 0.28 to 0.53) and about 0.30 MW, copied from
 `docs/archive/CODE_REVIEW_phase6-bugfix.md` (0.4375 [0.281; 0.531]); it now reads
-0.453 (95 % distribution-free order-statistic interval 0.305 to 0.547, n = 40, seed 42) and 0.311 MW, the values of
+0.453 (point estimate from n = 40 scenarios, seed 42; the interval shown earlier was withdrawn) and 0.311 MW, the values of
 `protocol-v4` run `L-cigre_lv-prodist-n40` (default tolerance 0.01; its run
 marker records commit `a8b1731`, not the commit that holds this README).
 **Probable cause, not stored:** the review document does not state the

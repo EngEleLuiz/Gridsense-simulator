@@ -90,7 +90,7 @@ All statements in this subsection belong to the BDGD part of the paper and are *
 - Power flow: pandapower networks; a batched PyTorch solver (CPU or GPU) for duration-criterion QSTS,
   checked against pandapower (`docs/ACCELERATION.md`).
 - Hosting capacity: deterministic bisection on lambda (installed PV / nominal load), stochastic estimator
-  with a distribution-free interval, QSTS on load/PV series.
+  (point estimate; no interval is claimed at n = 40), QSTS on load/PV series.
 - Criteria as data: PRODIST Module 8 (instantaneous band; DRP/DRC duration counting) and the provisional
   EN 50160 envelope rows (`to_verify`, standard not read); criteria files under `protocol/criteria/`.
 - Network panel: benchmark LV networks (CIGRE LV, Kerber, SimBench, Schutterwald) and the IEEE European LV
