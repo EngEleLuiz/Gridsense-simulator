@@ -66,7 +66,13 @@ HOURS_PER_YEAR = 8760.0
 
 
 class BdgdBuildError(ValueError):
-    """The network cannot be built from the tables with the given options."""
+    """The network cannot be built from the tables with the given options.
+
+    ``report`` is the :class:`BuildReport` assembled up to the failure (``None`` when none exists), so the
+    quality issues found before the error are not lost.
+    """
+
+    report: BuildReport | None = None
 
 
 @dataclass(frozen=True)
@@ -119,6 +125,11 @@ def _phase_count(code: str) -> int:
     """Number of phase conductors in a BDGD phase code such as ``ABCN`` or ``AN``."""
     n = len({ch for ch in str(code).upper() if ch in "ABC"})
     return n if n else 3
+
+
+def _blank(codes: pd.Series) -> pd.Series:
+    """True where a phase code is null or empty."""
+    return codes.isna() | (codes.astype(str).str.strip() == "")
 
 
 def _annual_kwh(df: pd.DataFrame, schema: BdgdSchema) -> pd.Series:
@@ -299,7 +310,17 @@ def build_lv_network(
         report.warnings.append(f"{len(tr)} rows for the transformer id; the first one is used")
     tr_row = tr.iloc[0]
     kva = float(to_number(pd.Series([tr_row[schema.rated_kva]])).iloc[0])
-    if not np.isfinite(kva) or kva <= 0:
+    if not np.isfinite(kva):
+        report.quality.add(
+            "UNDECODED_RATING_CODE", "error",
+            f"{schema.rated_kva} of the transformer is blank or not a number (a domain code this schema cannot "
+            "decode): the rated power in kVA is unknown, so the network is not built", 1)
+        err = BdgdBuildError(
+            f"Transformer {tid}: {schema.rated_kva} {tr_row[schema.rated_kva]!r} is not a rated power in kVA "
+            "(UNDECODED_RATING_CODE); replace it by the numeric kVA in the source layer.")
+        err.report = report
+        raise err
+    if kva <= 0:
         raise BdgdBuildError(f"Transformer {tid}: invalid rated power {tr_row[schema.rated_kva]!r}.")
     level = _check_voltage_level(tr_row, schema, options, tid, report)
 
@@ -407,7 +428,12 @@ def build_lv_network(
     con_all = tables[schema.lv_consumers]
     con = _sorted(con_all[con_all[schema.transformer_link] == tid])
     con["_kwh"] = _annual_kwh(con, schema)
-    con = con[con["_kwh"] > 0]
+    zero_load = ~(con["_kwh"] > 0)
+    if zero_load.any():
+        quality.add("ZERO_LOAD_CONSUMER", "warning",
+                    "consumer(s) of the transformer with no energy in any month (zero, negative or blank) were "
+                    "left out: they carry no load in the model", int(zero_load.sum()))
+    con = con[~zero_load]
     if con.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV consumer with energy.")
     if level is not None and schema.consumer_voltage_code in con:
@@ -443,6 +469,14 @@ def build_lv_network(
                     f"the peak load; {int(on_island.sum())} of them on disconnected segments) were left out",
                     int((~attached).sum()))
     con = con[attached]
+    missing_phase = int(_blank(branches[schema.phases]).sum()) if schema.phases in branches else 0
+    if schema.phases in con:
+        missing_phase += int(_blank(con[schema.phases]).sum())
+    if missing_phase:
+        quality.add("MISSING_PHASE_CODE", "warning",
+                    f"branch(es) or consumer(s) in the network with an empty {schema.phases}: three phases are "
+                    "assumed for them (the phase share and the balanced-equivalent caveat may be understated)",
+                    missing_phase)
     tan_phi = math.tan(math.acos(options.power_factor))
     phases = (con[schema.phases].map(_phase_count) if schema.phases in con
               else pd.Series(3, index=con.index)).to_numpy(dtype=int)

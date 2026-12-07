@@ -205,6 +205,9 @@ sidecar metadata under `build_report.quality`. It never contains identifiers or 
 | `SECONDARY_VOLTAGE_NOT_IN_DATA`, `SECONDARY_VOLTAGE_NOT_CHECKED` | info, warning | `TEN_LIN_SE` could not be compared with `--lv-kv` |
 | `CONSUMER_VOLTAGE_CODE_MISMATCH` | warning | consumer `TEN_FORN` outside the codes expected for the system |
 | `PHASE_SHARE`, `BALANCED_EQUIVALENT` | info, warning | phase counts and the limitation text above |
+| `ZERO_LOAD_CONSUMER` | warning | consumers with no energy in any month (zero, negative or blank), left out |
+| `MISSING_PHASE_CODE` | warning | branches or consumers in the network with an empty `FAS_CON`; three phases assumed |
+| `UNDECODED_RATING_CODE` | error | `UNTRMT.POT_NOM` blank or not a number (a domain code); the build raises `BdgdBuildError`, whose `report` carries the issue |
 
 The build is deterministic: rows are sorted before use, so the same data in any row order
 gives the same network and report. Tests use a tiny synthetic fixture generated in the
@@ -317,3 +320,96 @@ key. The dissertation runs local feeders with `--network-file`; the paper runs t
 built-in international panel through `protocol-v1` / `protocol-v2`, and
 `tests/test_protocol_v2.py` fails if a frozen protocol references a network file or a
 network outside the built-in panel.
+
+## Licence, attribution and data policy
+
+This section records what was found about the terms of the BDGD and the policy the project
+derives from it. The policy and the interpretation are the project's own; they are not legal
+advice. Every source below was read on 2026-12-07.
+
+### Licence
+
+The BDGD dataset page on the ANEEL open-data portal names the **Open Data Commons Open
+Database License (ODbL) 1.0**, and the portal's API reports it as the licence identifier
+`odc-odbl`. The pages read were
+<https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd>,
+its API record
+<https://dadosabertos.aneel.gov.br/api/3/action/package_show?id=base-de-dados-geografica-da-distribuidora-bdgd>,
+the portal home page <https://dadosabertos.aneel.gov.br/> and the licence text
+<https://opendatacommons.org/licenses/odbl/1-0/>.
+
+- The dataset page lists the author as STD/ANEEL and the maintainer as CEGDI/ANEEL, with
+  the portal as source. It has no terms-of-use text and no attribution wording of its own.
+- The portal home page states a general principle: open data are available under an open
+  licence, "desde que creditada a autoria ou a fonte" (as long as the authorship or the
+  source is credited; portal home page).
+- The dataset page was created on 2026-05-27, last updated on 2026-09-01, and is updated
+  annually. The per-distributor files sit in a separate repository the page links to; see
+  the open points.
+- ODbL permits commercial use and derivative works. The duties that matter here are the
+  notice for a produced work (section 4.3) and share-alike for a derivative database that
+  is publicly used (section 4.4); the licence text defines both.
+
+### Attribution notice
+
+ANEEL publishes no mandatory attribution string for the BDGD. The notice below is the
+project's own wording, adapted from the example notice in the licence's notice duty and from
+the portal's "credit the author or source" principle:
+
+> Contains information from the Base de Dados Geografica da Distribuidora (BDGD), ANEEL
+> (STD/ANEEL), <https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd>,
+> made available under the Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>.
+
+Add the distributor, the BDGD reference date and the edition used. Where it must appear:
+
+- the README data section, once the Brazilian feeders are used;
+- every report, table or figure that shows values derived from the BDGD (capacity values,
+  curves, rankings, quality counts of a named release), as a caption or footnote with the
+  hyperlinks where the medium allows;
+- the dissertation, next to the same results. A bare bibliography entry is not assumed to be
+  enough for a produced work shown in a figure or a tool output.
+
+### Data policy
+
+- **Never committed:** BDGD data (geodatabases, layer exports, tables), extracted feeder
+  network files (pandapower JSON, OpenDSS cases, node, line or load tables) and vendor or
+  regulatory PDFs (the BDGD manual, PRODIST modules). They stay under the git-ignored `data/`
+  on the owner's machine.
+- **Committed:** manifests only: source, edition, date, SHA-256, identifiers, selection
+  results and quality counts, with no data values (see `data-manifests/README.md` and
+  `scripts/bdgd_shortlist.py`), plus derived results. Capacity values and figures are
+  produced works under the licence: they need the notice above, and no share-alike.
+- **Code:** the converter and the shortlist script contain no BDGD contents and stay under
+  the repository's code licence.
+
+Interpretation, not legal advice: a feeder-level network file extracted from the BDGD and
+published would likely be a derivative database under ODbL, which would have to be offered
+under ODbL or a compatible licence. That clashes with the repository's code licence, so such
+files are not published. A reader rebuilds the network from the public data with the
+manifest and the converter. Internal use inside an organisation is, by the licence text, not
+a public use.
+
+### Open points (pending, owner-verifiable)
+
+1. **Hub item pages and per-distributor terms were not read.** The per-distributor files are
+   in an ArcGIS Hub repository whose pages need JavaScript and returned no licence text, so
+   it is unverified that every file carries the same licence, and older editions may carry
+   different metadata. To close: open the Hub BDGD item pages
+   (<https://dadosabertos-aneel.opendata.arcgis.com/search?tags=distribuicao>) in a browser
+   and note any licence or terms-of-use panel.
+2. **The BDGD manual and PRODIST Module 10 were not read.** To close: download both and search
+   for licence, ODbL and anonymisation.
+3. **No ANEEL regulation text published together with the licence was found, and the legal
+   instruments the portal cites were not read** (Decreto 8.777/2016, CGINDA Resolucao 3/2017,
+   CGU Instrucao Normativa 47/2025, and the open-data plan cited on the home page). To close:
+   download them if the dissertation needs a legal citation.
+4. **Whether one feeder is a substantial part of a distributor's database is a legal
+   judgement.** The project treats any feeder-level case file as a derivative database. To
+   close: obtain a legal opinion.
+5. **Anonymisation or personal-data statements are unverified.** ODbL covers the database; the
+   dataset page does not say under which terms the individual contents are released, nor
+   address consumer-unit registers and the data-protection law. To close: check the manual
+   and Module 10 (point 2) before publishing any customer-level derived table.
+
+A further way to close points 1 to 3 is an information request to ANEEL (Fala.BR) asking
+whether attribution wording is prescribed and which terms apply to the per-distributor files.

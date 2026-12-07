@@ -14,6 +14,9 @@ code table, used here only to exercise the check).
 ``fmt="gdb"`` writes one OpenFileGDB with geometry, using ``pyogrio`` only
 (hand-packed WKB, no shapely or geopandas). Blank cells become real nulls
 there, and the segment ids in ``missing_geometry`` get a null geometry.
+
+``defects`` injects named data defects on top of the clean tables (the default is
+none, so every existing test sees the same data); see ``DEFECTS``.
 """
 
 from __future__ import annotations
@@ -29,6 +32,11 @@ QUARTERS = [f"POT_{q:02d}" for q in range(1, 97)]
 
 
 TEN_380_220 = {"AN": "10", "BN": "10", "CN": "10", "ABN": "15", "ABCN": "15"}   # phase-neutral / line-line codes
+DEFECTS = {
+    "zero_load_consumer": "U3 and U5 (T1) have 0 kWh in every month",
+    "missing_phase": "FAS_CON is empty on consumer U2, segment S4 and service drop R1 (all in the T1 network)",
+    "undecoded_rating": "UNTRMT.POT_NOM of T1 is a code, not a number of kVA",
+}
 SPATIAL = {"SSDBT": "MultiLineString", "UNTRMT": "Point"}
 
 
@@ -40,7 +48,22 @@ def _consumer(cod: str, node: str, phases: str, kwh: float, curve: str, link: st
     return row
 
 
-def tables(with_equipment: bool = True, with_curves: bool = True) -> dict[str, pd.DataFrame]:
+def _inject(out: dict[str, pd.DataFrame], defects: tuple[str, ...]) -> None:
+    unknown = set(defects) - set(DEFECTS)
+    if unknown:
+        raise ValueError(f"unknown defect(s) {sorted(unknown)}; choose from {sorted(DEFECTS)}")
+    if "zero_load_consumer" in defects:
+        con = out["UCBT_tab"]
+        con.loc[con["COD_ID"].isin(["U3", "U5"]), MONTHS] = "0"
+    if "missing_phase" in defects:
+        for layer, cod in (("UCBT_tab", "U2"), ("SSDBT", "S4"), ("RAMLIG", "R1")):
+            out[layer].loc[out[layer]["COD_ID"] == cod, "FAS_CON"] = ""
+    if "undecoded_rating" in defects:
+        out["UNTRMT"].loc[out["UNTRMT"]["COD_ID"] == "T1", "POT_NOM"] = "ZZ9"
+
+
+def tables(with_equipment: bool = True, with_curves: bool = True,
+           defects: tuple[str, ...] = ()) -> dict[str, pd.DataFrame]:
     out = {
         "UNTRMT": pd.DataFrame([
             {"COD_ID": "T1", "PAC_1": "M1", "PAC_2": "L0", "POT_NOM": "75", "PER_FER": "300", "PER_TOT": "1400",
@@ -94,6 +117,7 @@ def tables(with_equipment: bool = True, with_curves: bool = True) -> dict[str, p
             row.update({q: f"{v:.4f}" for q, v in zip(QUARTERS, shape)})
             rows.append(row)
         out["CRVCRG"] = pd.DataFrame(rows)
+    _inject(out, tuple(defects))
     return out
 
 
