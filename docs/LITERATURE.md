@@ -114,7 +114,7 @@ Full-load reference: cigre_lv deterministic, PRODIST, load x1.0 {{trace protocol
 is `baseline_infeasible` (bus 35 at 0.912 {{trace protocol=protocol-v4 run=K-cigre_lv-prodist_m8_bt-x1.0 method=deterministic field=error}} pu with no PV), so GridSense has no capacity at full load.
 
 Stochastic reference: cigre_lv, PRODIST, p10 critical lambda 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}}
-(95 % distribution-free order-statistic interval 0.305 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_low}} to 0.547 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=hc_lambda_ci_high}}, n = 40, seed 42).
+(a point estimate from n = 40 scenarios, seed 42; no interval is claimed, the interval was withdrawn).
 
 Caveats inherited from the repository: the PRODIST lower edge is a rounded 0.92 (not 0.9182); the EN 50160
 rows are provisional; the transformer loading limit of 100 % is an engineering assumption with no PRODIST
@@ -223,7 +223,7 @@ over random configurations with inverters that disconnect, whereas GridSense use
 no-violation criterion at minimum load.
 
 **6.9 Row 5 (Deakin et al., EU LV feeder, L 0.93 at 5 % risk) against the GridSense stochastic row. AtO.**
-GridSense p10 lambda 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (interval in section 5).
+GridSense p10 lambda 0.453 {{trace protocol=protocol-v4 run=L-cigre_lv-prodist-n40 method=stochastic field=lambda_max}} (point estimate, n = 40, seed 42; no interval claimed, see section 5).
 Deviation -51 %. Explanation: different networks; different adoption model (GridSense draws random adoption
 per scenario and reports the p10 critical lambda, Deakin uses equal PV on a random 50 % of customers at 5 % risk
 and tiny 0.3 kW loads); different voltage limit (1.05 pu against about 1.1 pu). Only the ordering "stochastic
