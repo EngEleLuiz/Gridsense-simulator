@@ -212,6 +212,90 @@ test (`tests/_bdgd_fixtures.py`, CSV, Parquet or an OpenFileGDB written with `py
 alone); the `.gdb` tests are skipped when `pyogrio` is not installed
 (`pip install -e "simulator[bdgd]"`).
 
+## Selection of the Brazilian feeders (DRAFT)
+
+**Status: DRAFT.** This rule, and every number in it, is a proposal. It becomes the selection rule of
+checklist item A8b only when the owner commits it in their own commit and records it in the deviation log.
+Until then nothing selected with it may be presented as chosen by a documented rule. No BDGD data is in the
+repository: the tool below runs on the owner's machine and writes manifests only.
+
+**The rule.** A feeder is the LV network behind one distribution transformer (`gridsense-bdgd build`).
+Candidates are evaluated per distributor; the shortlist must satisfy all of:
+
+1. **Single-transformer LV networks.** The transformer id is unique in `UNTRMT`, and none of its LV segments
+   shares a node with a segment of another transformer (a shared node would couple two networks that the
+   converter treats as one).
+2. **At least 3 feeders**, from **at least 2 distributors** (or, with `--diversity-by region`, 2 regions: a
+   region is a label the owner puts in the sources file, not a BDGD field).
+3. **Pairwise different transformer ratings** (`UNTRMT.POT_NOM`, kVA) among the selected feeders.
+4. **Every selected feeder is admitted** by the thresholds below; each threshold reads one field of the
+   quality report or of the build counts, and is a command-line parameter of `scripts/bdgd_shortlist.py`.
+
+<!-- trace: parameters -->
+
+| criterion (name in the manifest) | quality-report field | admitted when | DRAFT default | CLI parameter |
+|---|---|---|---|---|
+| `build_ok` | `build_lv_network` returns | no `BdgdBuildError` (unusable conductor data, voltage mismatch, no consumer, no convergence ...) | - | - |
+| `no_error_issue` | `quality.has_errors` | false (e.g. no `RAMLIG` layer) | - | - |
+| `voltage_level_supported` | `stats.voltage_level` | not `None` (380/220 V or 220/127 V; no table is guessed for others) | - | `--lv-kv` |
+| `min_consumers` | `stats.consumers_with_energy` | at least the value | 30 | `--min-consumers` |
+| `max_dropped_load_share` | `counts.dropped_load_share` | at most the value | 0.02 | `--max-dropped-load-share` |
+| `max_island_share` | `ISLAND_NODES`: `counts.disconnected_nodes_removed` / (`lv_buses` + removed) | at most the value | 0.10 | `--max-island-share` |
+| `max_loops` | `counts.independent_loops` | at most the value (0 = radial) | 0 | `--max-loops` |
+| `max_zero_length_share` | `ZERO_LENGTH_SEGMENT` count / `counts.lines` | at most the value | 0.05 | `--max-zero-length-share` |
+| `max_voltage_mismatch_share` | `CONSUMER_VOLTAGE_CODE_MISMATCH` count / `counts.loads` | at most the value | 0.05 | `--max-voltage-mismatch-share` |
+| `max_missing_geometry_share` | `MISSING_GEOMETRY` count / (`counts.lines` + 1) | at most the value; a CSV/Parquet export cannot be checked (`GEOMETRY_NOT_CHECKED`) and passes, so read the `.gdb` where possible | 0.05 | `--max-missing-geometry-share` |
+| `single_transformer` | `UNTRMT` and `SSDBT` tables (not a report field) | rule 1 above | - | - |
+
+**Ranking of the admitted candidates** (rank 1 is best), by this tuple, ascending: not (consumers at least
+`--preferred-consumers`, DRAFT default 100: larger networks first); number of `warning` or `error` issues in the
+report; `counts.dropped_load_share`; most consumers first; then **distributor, then transformer id (`COD_ID`), then
+source label**. There is no randomness: the same input gives the same bytes. The 100-consumer preference is a
+proposal with no regulatory source.
+
+**Selection.** Only the best candidate of each (source, rating) pair can matter for rules 2 and 3, so the tool
+takes those representatives in rank order and returns the first set of `--feeders` (DRAFT default 3) with
+different ratings that spans `--min-groups` (default 2) distributors. When no set exists it exits with code 1 and
+says which condition failed (too few admitted candidates, too few ratings, too few distributors): it never
+relaxes a threshold by itself. To bound the work it builds at most `--per-rating` (default 5) candidates per
+distributor and rating, those with the most consumers first, among transformers with at least `--min-consumers`
+consumers.
+
+**Excluded, and why.**
+
+- A transformer whose network does not build (unusable conductor data, `TEN_LIN_SE` not matching `--lv-kv`, no
+  consumer with energy, a power flow that does not converge at nominal load): there is nothing to study.
+- Networks with errors in the report, an unsupported voltage level, a material share of the load not attached to
+  the network, a large disconnected part, loops, or many consumers with a voltage code the system does not expect:
+  the converted network would not represent the feeder, so a capacity computed on it would not be comparable.
+- Networks that share nodes with another transformer, or whose id is duplicated: they are not single-transformer.
+- Networks with few consumers: too small to be a feeder rather than a service line.
+- Not excluded, but visible in the counters: networks with the transformer impedance taken from `EQTRMT`
+  (`TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT`; the `EQTRMT` values looked like catalogue defaults in the one release
+  inspected), so they are recorded, not used to exclude.
+
+**What it writes.** `scripts/bdgd_shortlist.py --sources <file>` reads one source per distributor (a directory of
+CSV/Parquet layers, a `.gdb` or a `.gpkg`, through the same reader as `gridsense-bdgd`), builds the candidates in
+memory and writes under `data-manifests/` (or `--out`) only: `shortlist.json` (sources, thresholds, every evaluated
+candidate with rank, pass/fail per criterion, quality counters and issue codes, the selection or the reasons for
+none) and `feeders/<source>__<id>.json` for each selected feeder. A source record has the label, distributor,
+region, edition, the date given by the owner (ISO, the position date of the release), and the SHA-256: of the
+bytes for a file; for a directory such as a `.gdb`, over the files in the order of their sorted relative POSIX
+paths, each contributing its relative path (UTF-8), a zero byte, its content and a zero byte. No coordinate, load,
+energy, customer name or conductor and transformer parameter is written; see `data-manifests/README.md`. The
+quality report stored for a feeder keeps only the code, severity and count of each issue, because the issue texts
+can quote values.
+
+```
+python scripts/bdgd_shortlist.py --sources data/raw/bdgd_sources.json --mv-kv 13.8 --load-factor 0.45 \
+    --vk-percent 4.5
+```
+
+A sources file is a JSON list of `{label, distributor, edition, date, path}` (optional `region`, `mv_kv`,
+`lv_kv`, `schema`). The load factor, `vk` and the primary voltage are build inputs, as in `gridsense-bdgd build`;
+the load factor also weights `dropped_load_share`, which is a share of the peak load. Exit code 0: a valid
+shortlist; 1: none exists; 2: bad input.
+
 ## Time series
 
 BDGD has no measured load series. For QSTS use a series built with
