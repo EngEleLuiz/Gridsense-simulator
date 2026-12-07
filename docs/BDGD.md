@@ -205,6 +205,9 @@ sidecar metadata under `build_report.quality`. It never contains identifiers or 
 | `SECONDARY_VOLTAGE_NOT_IN_DATA`, `SECONDARY_VOLTAGE_NOT_CHECKED` | info, warning | `TEN_LIN_SE` could not be compared with `--lv-kv` |
 | `CONSUMER_VOLTAGE_CODE_MISMATCH` | warning | consumer `TEN_FORN` outside the codes expected for the system |
 | `PHASE_SHARE`, `BALANCED_EQUIVALENT` | info, warning | phase counts and the limitation text above |
+| `ZERO_LOAD_CONSUMER` | warning | consumers with no energy in any month (zero, negative or blank), left out |
+| `MISSING_PHASE_CODE` | warning | branches or consumers in the network with an empty `FAS_CON`; three phases assumed |
+| `UNDECODED_RATING_CODE` | error | `UNTRMT.POT_NOM` blank or not a number (a domain code); the build raises `BdgdBuildError`, whose `report` carries the issue |
 
 The build is deterministic: rows are sorted before use, so the same data in any row order
 gives the same network and report. Tests use a tiny synthetic fixture generated in the

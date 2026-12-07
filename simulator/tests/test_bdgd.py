@@ -23,6 +23,7 @@ from gridsense_sim.hosting_capacity.duration import criterion_from_dict, get_cri
 from gridsense_sim.networks import NETWORKS, register_network_file, unregister_network
 
 OPT = BuildOptions(mv_kv=13.8, lv_kv=0.38, load_factor=0.5, vk_percent=4.5)
+OPT_220 = BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5)
 
 
 @pytest.fixture()
@@ -239,6 +240,37 @@ def test_quality_reports_unmatched_consumers(src) -> None:
     assert issue.count == 2 and issue.severity == "warning"            # U6 off the network, U7 on the island
     assert "1 of them on disconnected segments" in issue.detail
     assert rep.quality.stats["consumers_unmatched"] == 2 and len(net.load) == 5
+
+
+def test_quality_reports_zero_load_consumers_and_the_clean_feeder_does_not(tmp_path) -> None:
+    src = fx.write(tmp_path / "zero", defects=("zero_load_consumer",))
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(rep)["ZERO_LOAD_CONSUMER"]
+    assert issue.count == 2 and issue.severity == "warning"             # U3 and U5
+    assert len(net.load) == 3 and not rep.quality.has_errors            # left out, reported, build goes on
+    clean = _issues(build_lv_network(read_tables(fx.write(tmp_path / "clean")), "T1", OPT)[1])
+    assert "ZERO_LOAD_CONSUMER" not in clean
+
+
+def test_quality_reports_empty_phase_codes_and_the_clean_feeder_does_not(tmp_path) -> None:
+    src = fx.write(tmp_path / "phase", defects=("missing_phase",))
+    net, rep = build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(rep)["MISSING_PHASE_CODE"]
+    assert issue.count == 3 and issue.severity == "warning"             # consumer U2, segment S4, drop R1
+    assert len(net.load) == 5 and net.load["phases"].tolist().count(3) == 2   # U2 counted as three-phase
+    clean = _issues(build_lv_network(read_tables(fx.write(tmp_path / "clean")), "T1", OPT)[1])
+    assert "MISSING_PHASE_CODE" not in clean
+
+
+def test_quality_reports_an_undecoded_rating_code_and_still_raises(tmp_path) -> None:
+    src = fx.write(tmp_path / "rating", defects=("undecoded_rating",))
+    with pytest.raises(BdgdBuildError, match="UNDECODED_RATING_CODE") as exc:
+        build_lv_network(read_tables(src), "T1", OPT)
+    issue = _issues(exc.value.report)["UNDECODED_RATING_CODE"]
+    assert issue.count == 1 and issue.severity == "error" and exc.value.report.quality.has_errors
+    build_lv_network(read_tables(src), "T3", OPT_220)                   # other transformers are unaffected
+    clean = build_lv_network(read_tables(fx.write(tmp_path / "clean")), "T1", OPT)[1]
+    assert "UNDECODED_RATING_CODE" not in _issues(clean)
 
 
 def test_quality_reports_missing_geometry_from_a_gdb(gdb) -> None:
