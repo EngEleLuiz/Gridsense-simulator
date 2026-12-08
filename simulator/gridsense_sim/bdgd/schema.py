@@ -76,7 +76,7 @@ class BdgdSchema:
     monthly_energy_kwh: list[str] = field(default_factory=_energy_columns)
     load_curve_type: str = "TIP_CC"
     installed_kw: str = "POT_INST"
-    consumer_voltage_code: str = "TEN_FORN"    # domain code, not kV; 10 and 15 seen in one V11 file, 6 (127 V) unverified
+    consumer_voltage_code: str = "TEN_FORN"    # TTEN domain code, not kV (see voltage.TEN_FORN_VOLTS; manual rev 2)
     # --- typical load curves ---
     curve_day_type: str = "TIP_DIA"
     curve_values: list[str] = field(default_factory=_curve_columns)
