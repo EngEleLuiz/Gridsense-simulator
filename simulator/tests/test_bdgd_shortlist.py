@@ -126,7 +126,8 @@ def test_a_single_file_source_is_hashed_by_its_bytes(tmp_path) -> None:
 def test_manifests_hold_only_the_documented_keys_and_no_data_values(tmp_path) -> None:
     _, out = _run(tmp_path, _spec(tmp_path))
     data = _shortlist(out)
-    assert set(data) == {"manifest_version", "rule", "status", "reasons", "thresholds", "sources", "candidates",
+    assert set(data) == {"manifest_version", "rule", "status", "reasons", "thresholds", "refused_sources", "sources",
+                         "candidates",
                          "selected"}
     for cand in data["candidates"]:
         assert set(cand) == set(sl.CANDIDATE_KEYS)
@@ -437,6 +438,26 @@ def test_one_refused_source_is_not_built_and_the_other_still_counts(tmp_path) ->
     assert code == 1 and data["status"] == "no_valid_shortlist"          # one distributor left, two are needed
     assert any("source dist-a has no lv_kv" in r for r in data["reasons"])
     assert any("distributor" in r and "needed" in r for r in data["reasons"])
+
+
+def test_a_refused_source_is_listed_at_the_top_level_even_when_the_shortlist_is_ok(tmp_path, capsys) -> None:
+    spec = _spec(tmp_path, labels=("dist-a", "dist-b", "dist-c"), secondary={"dist-c": "0.22"},
+                 lv_kv={"dist-a": 0.38, "dist-b": 0.38})
+    code, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    data = _shortlist(out)
+    assert code == 0 and data["status"] == "ok" and data["reasons"] == []
+    assert [r["label"] for r in data["refused_sources"]] == ["dist-c"]
+    assert "source dist-c has no lv_kv" in data["refused_sources"][0]["reason"]
+    assert data["refused_sources"][0]["reason"] == _by_label(data)["dist-c"]["refusal"]
+    assert _by_label(data)["dist-c"]["refused"] is True
+    assert all(c["source"] != "dist-c" for c in data["candidates"])
+    assert not any(f.name.startswith("dist-c") for f in (out / "feeders").iterdir())
+    assert "source dist-c has no lv_kv" in capsys.readouterr().err
+
+
+def test_refused_sources_is_always_present_and_empty_when_nothing_is_refused(tmp_path) -> None:
+    _, out = _run(tmp_path, _spec(tmp_path))
+    assert _shortlist(out)["refused_sources"] == []
 
 
 def test_lv_kv_in_the_sources_file_is_used_and_the_dominant_voltage_is_recorded_next_to_it(tmp_path) -> None:

@@ -19,7 +19,9 @@ Sources file (JSON list; relative paths are resolved against the folder of this 
 
 There is no silent default secondary voltage: the real releases mix 0.22, 0.23, 0.254 and 0.38 kV. The LV level of
 a source is, in order, its own ``lv_kv``, ``--lv-kv``, ``--assume-lv-kv`` (recorded as assumed), else the source
-is refused (not built, not ranked; ``shortlist.json`` says why). The manifests always show the dominant
+is refused (not built, not ranked; the reason is in ``sources[].refusal`` and in the top-level
+``refused_sources`` of ``shortlist.json``, and is printed to stderr; it is also the first of ``reasons`` when no
+shortlist results). The manifests always show the dominant
 transformer secondary voltage (``TEN_LIN_SE``) of each source next to the level that was used.
 
 Exit code: 0 a valid shortlist was written, 1 no valid shortlist exists (the manifests still say why),
@@ -261,7 +263,11 @@ def dominant_secondary(values: pd.Series) -> tuple[float | None, float | None, i
 
 
 def _read_secondary_column(path: Path, schema: BdgdSchema) -> pd.Series:
-    """The secondary-voltage column of the transformer layer only: no other column, never the geometry."""
+    """The secondary-voltage column of the transformer layer, as a Series.
+
+    GDB: only that column of that layer is read, never the geometry. CSV / Parquet: the transformer layer is read
+    through ``read_layer`` (attributes only, all its columns) and the column is picked from it.
+    """
     layer, column = schema.transformers, schema.secondary_kv
     if path.is_dir() and path.suffix.lower() != ".gdb":
         df = read_layer(path, layer)                          # CSV / Parquet: attributes only
@@ -456,7 +462,7 @@ def run(args: argparse.Namespace) -> int:
     sources = load_sources(Path(args.sources), th.diversity_by)
     candidates: list[dict] = []
     records: list[dict] = []
-    refusals: list[str] = []
+    refusals: list[dict[str, str]] = []
     for src in sources:                                       # one source in memory at a time
         print(f"{src.label}: reading {src.path.name}")
         schema = BdgdSchema.from_json(src.schema) if src.schema else BdgdSchema()
@@ -465,7 +471,7 @@ def run(args: argparse.Namespace) -> int:
         voltage = {"lv_kv": lv_kv, "lv_kv_source": lv_source, **profile}
         if refusal:                                           # not built, not ranked
             print(f"  refused: {refusal}", file=sys.stderr)
-            refusals.append(refusal)
+            refusals.append({"label": src.label, "reason": refusal})
             records.append(source_record(src, {**voltage, "refused": True, "refusal": refusal,
                                                "transformers_listed": None, "candidates_evaluated": 0}))
             continue
@@ -475,7 +481,7 @@ def run(args: argparse.Namespace) -> int:
     admitted = rank(candidates, th)
     picked, reasons = select(admitted, th)
     if not picked:
-        reasons = [*refusals, *reasons]                       # why a source is missing comes first
+        reasons = [*(r["reason"] for r in refusals), *reasons]                       # why a source is missing comes first
     ok = bool(picked)
     by_label = {r["label"]: r for r in records}
     out = Path(args.out)
@@ -486,7 +492,7 @@ def run(args: argparse.Namespace) -> int:
     write_json(out / "shortlist.json", {                     # last: a shortlist.json on disk is a complete run
         "manifest_version": MANIFEST_VERSION, "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
         "status": "ok" if ok else "no_valid_shortlist", "reasons": reasons, "thresholds": asdict(th),
-        "sources": records, "candidates": order,
+        "refused_sources": refusals, "sources": records, "candidates": order,
         "selected": [{"source": c["source"], "id": c["id"], "rank": c["rank"],
                       "rated_kva": c["counters"]["rated_kva"]} for c in picked]})
     print(f"{len(candidates)} candidate(s) evaluated, {len(admitted)} admitted, "
