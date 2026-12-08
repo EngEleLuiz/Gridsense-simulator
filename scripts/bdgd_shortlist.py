@@ -17,6 +17,11 @@ Sources file (JSON list; relative paths are resolved against the folder of this 
 ``mv_kv`` and ``lv_kv`` may be added per source (the defaults are ``--mv-kv`` and ``--lv-kv``), as may
 ``schema`` (a JSON file overriding layer and column names, see ``gridsense-bdgd inspect --schema``).
 
+There is no silent default secondary voltage: the real releases mix 0.22, 0.23, 0.254 and 0.38 kV. The LV level of
+a source is, in order, its own ``lv_kv``, ``--lv-kv``, ``--assume-lv-kv`` (recorded as assumed), else the source
+is refused (not built, not ranked; ``shortlist.json`` says why). The manifests always show the dominant
+transformer secondary voltage (``TEN_LIN_SE``) of each source next to the level that was used.
+
 Exit code: 0 a valid shortlist was written, 1 no valid shortlist exists (the manifests still say why),
 2 bad arguments or an unreadable source.
 
@@ -39,7 +44,7 @@ import pandas as pd
 
 from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_transformers, read_tables
 from gridsense_sim.bdgd.builder import BdgdBuildError
-from gridsense_sim.bdgd.reader import BdgdReadError
+from gridsense_sim.bdgd.reader import BdgdReadError, read_layer, to_number
 
 MANIFEST_VERSION = 1
 DEFAULT_OUT = Path("data-manifests")
@@ -238,13 +243,76 @@ def prefilter(tables: dict[str, pd.DataFrame], schema: BdgdSchema, th: Threshold
     return kept.groupby("rated_kva", sort=True).head(th.per_rating).reset_index(drop=True), len(listed)
 
 
-def evaluate_source(src: Source, args: argparse.Namespace, th: Thresholds) -> tuple[list[dict], dict]:
+def dominant_secondary(values: pd.Series) -> tuple[float | None, float | None, int]:
+    """(dominant kV, its share, transformers read) of a ``TEN_LIN_SE`` column.
+
+    The dominant value is the most frequent one, the lower value on a tie. Null, blank, non-numeric and zero
+    values are ignored by the vote and by the share (share = transformers at the dominant voltage / transformers
+    with a usable voltage); ``transformers read`` counts every row. ``(None, None, n)`` when no row has a voltage.
+    """
+    n_read = int(len(values))
+    kv = to_number(values)
+    kv = kv[kv.notna() & (kv > 0)]
+    if kv.empty:
+        return None, None, n_read
+    counts = kv.value_counts()
+    top = float(counts[counts == counts.max()].index.min())
+    return top, round(float(counts.max()) / len(kv), 4), n_read
+
+
+def _read_secondary_column(path: Path, schema: BdgdSchema) -> pd.Series:
+    """The secondary-voltage column of the transformer layer only: no other column, never the geometry."""
+    layer, column = schema.transformers, schema.secondary_kv
+    if path.is_dir() and path.suffix.lower() != ".gdb":
+        df = read_layer(path, layer)                          # CSV / Parquet: attributes only
+        if df is None:
+            raise BdgdReadError(f"layer {layer} not found in {path.name}; check --schema.")
+        if column.upper() not in df.columns:
+            raise BdgdReadError(f"layer {layer} of {path.name} has no column {column}; set it with --schema.")
+        return df[column.upper()]
+    try:
+        import pyogrio
+        from pyogrio.raw import read
+    except ImportError as exc:
+        raise BdgdReadError(f"Reading {path.suffix} needs pyogrio (python3 -m pip install pyogrio "
+                            "--break-system-packages); or export the layers to CSV/Parquet.") from exc
+    layers = {name.lower(): name for name, _ in pyogrio.list_layers(path)}
+    if layer.lower() not in layers:
+        raise BdgdReadError(f"layer {layer} not found in {path.name}; check --schema.")
+    fields = {str(f).upper(): str(f) for f in pyogrio.read_info(path, layer=layers[layer.lower()])["fields"]}
+    if column.upper() not in fields:
+        raise BdgdReadError(f"layer {layer} of {path.name} has no column {column}; set it with --schema.")
+    _, _, _, data = read(path, layer=layers[layer.lower()], columns=[fields[column.upper()]], read_geometry=False)
+    return pd.Series(data[0]).astype(object).where(lambda s: s.notna(), "")
+
+
+def secondary_profile(src: Source, schema: BdgdSchema) -> dict:
+    kv, share, n_read = dominant_secondary(_read_secondary_column(src.path, schema))
+    return {"dominant_secondary_kv": kv, "dominant_secondary_share": share, "transformers_read": n_read}
+
+
+def resolve_lv_kv(src: Source, args: argparse.Namespace, profile: dict) -> tuple[float | None, str, str | None]:
+    """(lv_kv, lv_kv_source, refusal reason) of a source; ``lv_kv_source`` is sources_file, cli, assumed or none."""
+    if src.lv_kv is not None:
+        return float(src.lv_kv), "sources_file", None
+    if args.lv_kv is not None:
+        return float(args.lv_kv), "cli", None
+    if args.assume_lv_kv is not None:
+        return float(args.assume_lv_kv), "assumed", None
+    kv, share = profile["dominant_secondary_kv"], profile["dominant_secondary_share"]
+    seen = (f"dominant secondary {kv:g} kV (share {share:.2f})" if kv is not None
+            else "no usable secondary voltage in the transformer layer")
+    return None, "none", (f"source {src.label} has no lv_kv: {seen}; give lv_kv in the sources file, --lv-kv, "
+                          "or --assume-lv-kv")
+
+
+def evaluate_source(src: Source, args: argparse.Namespace, th: Thresholds, lv_kv: float) -> tuple[list[dict], dict]:
     schema = BdgdSchema.from_json(src.schema) if src.schema else BdgdSchema()
     mv_kv = src.mv_kv if src.mv_kv is not None else args.mv_kv
     if mv_kv is None:
         raise ShortlistError(f"source {src.label}: give mv_kv in the sources file or pass --mv-kv (kV, line-line).")
     options = BuildOptions(
-        mv_kv=float(mv_kv), lv_kv=float(src.lv_kv if src.lv_kv is not None else args.lv_kv),
+        mv_kv=float(mv_kv), lv_kv=float(lv_kv),
         power_factor=args.power_factor, load_factor=args.load_factor, vk_percent=args.vk_percent,
         vkr_percent=args.vkr_percent, max_dropped_load_share=0.99)       # the rule below judges the share, not the build
     tables = read_tables(src.path, schema)
@@ -342,6 +410,9 @@ def write_json(path: Path, obj: dict) -> None:
     path.write_text(json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
+VOLTAGE_KEYS = ("lv_kv", "lv_kv_source", "dominant_secondary_kv", "dominant_secondary_share", "transformers_read")
+
+
 def source_record(src: Source, stats: dict) -> dict:
     digest, method, n_files = hash_source(src.path)
     return {"label": src.label, "distributor": src.distributor, "region": src.region, "edition": src.edition,
@@ -352,7 +423,7 @@ def source_record(src: Source, stats: dict) -> dict:
 def feeder_manifest(cand: dict, record: dict, th: Thresholds) -> dict:
     return {"manifest_version": MANIFEST_VERSION, "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
             "thresholds": asdict(th), "source": {k: record[k] for k in ("label", "distributor", "region", "edition",
-                                                                       "date", "sha256", "sha256_method")},
+                                                                       "date", "sha256", "sha256_method", *VOLTAGE_KEYS)},
             "feeder": {k: cand[k] for k in CANDIDATE_KEYS if k not in ("source", "distributor", "region")}}
 
 
@@ -385,13 +456,26 @@ def run(args: argparse.Namespace) -> int:
     sources = load_sources(Path(args.sources), th.diversity_by)
     candidates: list[dict] = []
     records: list[dict] = []
+    refusals: list[str] = []
     for src in sources:                                       # one source in memory at a time
         print(f"{src.label}: reading {src.path.name}")
-        rows, stats = evaluate_source(src, args, th)
+        schema = BdgdSchema.from_json(src.schema) if src.schema else BdgdSchema()
+        profile = secondary_profile(src, schema)
+        lv_kv, lv_source, refusal = resolve_lv_kv(src, args, profile)
+        voltage = {"lv_kv": lv_kv, "lv_kv_source": lv_source, **profile}
+        if refusal:                                           # not built, not ranked
+            print(f"  refused: {refusal}", file=sys.stderr)
+            refusals.append(refusal)
+            records.append(source_record(src, {**voltage, "refused": True, "refusal": refusal,
+                                               "transformers_listed": None, "candidates_evaluated": 0}))
+            continue
+        rows, stats = evaluate_source(src, args, th, lv_kv)
         candidates += rows
-        records.append(source_record(src, stats))
+        records.append(source_record(src, {**voltage, "refused": False, "refusal": None, **stats}))
     admitted = rank(candidates, th)
     picked, reasons = select(admitted, th)
+    if not picked:
+        reasons = [*refusals, *reasons]                       # why a source is missing comes first
     ok = bool(picked)
     by_label = {r["label"]: r for r in records}
     out = Path(args.out)
@@ -425,7 +509,12 @@ def build_parser() -> argparse.ArgumentParser:
                                                            "(default: %(default)s).")
     g = p.add_argument_group("network options (passed to gridsense_sim.bdgd, as in 'gridsense-bdgd build')")
     g.add_argument("--mv-kv", type=float, default=None, help="Primary voltage, kV line-line, when a source has none.")
-    g.add_argument("--lv-kv", type=float, default=0.38, help="Secondary voltage, kV line-line (default %(default)s).")
+    g.add_argument("--lv-kv", type=float, default=None,
+                   help="Secondary voltage, kV line-line, for the sources without their own lv_kv. There is no "
+                        "default: a source with none of lv_kv, --lv-kv or --assume-lv-kv is refused.")
+    g.add_argument("--assume-lv-kv", type=float, default=None, metavar="KV",
+                   help="Last resort for the sources with neither lv_kv nor --lv-kv: use this secondary voltage "
+                        "(kV, line-line) and record it as assumed in the manifests.")
     g.add_argument("--load-factor", type=float, default=None, help="Mean / peak demand for consumers without a curve.")
     g.add_argument("--vk-percent", type=float, default=None, help="Transformer short-circuit voltage fallback.")
     g.add_argument("--vkr-percent", type=float, default=None, help="Its resistive part, fallback.")
