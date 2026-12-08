@@ -287,6 +287,9 @@ def _group_levels(group: dict, params: dict) -> tuple[list[Any], Any]:
 
 
 def _estimate(params: dict, template: dict, label: str, where: str) -> Any:
+    if template["name_template"] not in params["estimate_min"]:
+        raise BuildError(f"params.estimate_min lacks template {template['name_template']!r}; give one number per "
+                         "template, no default.")
     est = params["estimate_min"][template["name_template"]]
     if isinstance(est, dict):
         if label not in est:
