@@ -462,4 +462,4 @@ gridsense-simulator/
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE).
+Academic Software Licence — see [`LICENSE`](LICENSE).
