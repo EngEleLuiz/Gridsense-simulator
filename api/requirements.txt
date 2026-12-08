@@ -2,5 +2,5 @@
 # Test tooling lives in requirements-dev.txt.
 fastapi>=0.165.0
 uvicorn[standard]>=0.55.0
-sqlalchemy>=2.1.9
+sqlalchemy>=2.1.10
 psycopg2-binary>=2.9.13
