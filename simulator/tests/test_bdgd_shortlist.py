@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pandas as pd
 import pytest
 
 import _bdgd_fixtures as fx
@@ -19,15 +20,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import bdgd_shortlist as sl  # noqa: E402
 
 REPO_MANIFESTS = Path(__file__).resolve().parents[2] / "data-manifests"
-BASE = ["--mv-kv", "13.8", "--load-factor", "0.5", "--vk-percent", "4.5", "--min-consumers", "1",
-        "--max-island-share", "0.5", "--max-dropped-load-share", "0.5"]
+BASE_NO_LV = ["--mv-kv", "13.8", "--load-factor", "0.5", "--vk-percent", "4.5", "--min-consumers", "1",
+              "--max-island-share", "0.5", "--max-dropped-load-share", "0.5"]
+BASE = [*BASE_NO_LV, "--lv-kv", "0.38"]      # there is no default LV level any more: the old runs got 0.38 here
 
 
-def _write_source(directory: Path, rated: dict[str, str] | None = None) -> Path:
-    """The fixture as CSV with the three transformers on 380/220 V and, optionally, other ratings."""
+def _write_source(directory: Path, rated: dict[str, str] | None = None, secondary: str = "0.38") -> Path:
+    """The fixture as CSV with the three transformers on one secondary voltage (kV) and, optionally, other ratings."""
     tables = fx.tables()
     tr = tables["UNTRMT"]
-    tr["TEN_LIN_SE"] = "0.38"
+    tr["TEN_LIN_SE"] = secondary
     ucb = tables["UCBT_tab"]
     ucb.loc[ucb["UNI_TR_MT"] == "T3", "TEN_FORN"] = ["10", "15"]
     for tid, kva in (rated or {}).items():
@@ -38,20 +40,24 @@ def _write_source(directory: Path, rated: dict[str, str] | None = None) -> Path:
     return directory
 
 
-def _spec(tmp_path: Path, labels=("dist-a", "dist-b"), rated: dict[str, str] | None = None) -> Path:
+def _spec(tmp_path: Path, labels=("dist-a", "dist-b"), rated: dict[str, str] | None = None,
+          secondary: dict[str, str] | None = None, lv_kv: dict[str, float] | None = None) -> Path:
+    """``secondary``: TEN_LIN_SE written per label; ``lv_kv``: lv_kv written in the sources file per label."""
     entries = []
     for i, label in enumerate(labels):
-        _write_source(tmp_path / "raw" / label, rated)
+        _write_source(tmp_path / "raw" / label, rated, (secondary or {}).get(label, "0.38"))
         entries.append({"label": label, "distributor": f"D{label[-1].upper()}", "region": f"R{i}",
                         "edition": "synthetic", "date": "2024-12-31", "path": f"raw/{label}"})
+        if lv_kv and label in lv_kv:
+            entries[-1]["lv_kv"] = lv_kv[label]
     spec = tmp_path / "sources.json"
     spec.write_text(json.dumps(entries), encoding="utf-8")
     return spec
 
 
-def _run(tmp_path: Path, spec: Path, *extra: str, out: str = "out") -> tuple[int, Path]:
+def _run(tmp_path: Path, spec: Path, *extra: str, out: str = "out", base: list[str] = BASE) -> tuple[int, Path]:
     out_dir = tmp_path / out
-    code = sl.main(["--sources", str(spec), "--out", str(out_dir), *BASE, *extra])
+    code = sl.main(["--sources", str(spec), "--out", str(out_dir), *base, *extra])
     return code, out_dir
 
 
@@ -120,7 +126,8 @@ def test_a_single_file_source_is_hashed_by_its_bytes(tmp_path) -> None:
 def test_manifests_hold_only_the_documented_keys_and_no_data_values(tmp_path) -> None:
     _, out = _run(tmp_path, _spec(tmp_path))
     data = _shortlist(out)
-    assert set(data) == {"manifest_version", "rule", "status", "reasons", "thresholds", "sources", "candidates",
+    assert set(data) == {"manifest_version", "rule", "status", "reasons", "thresholds", "refused_sources", "sources",
+                         "candidates",
                          "selected"}
     for cand in data["candidates"]:
         assert set(cand) == set(sl.CANDIDATE_KEYS)
@@ -388,3 +395,154 @@ def test_help_is_in_english_and_the_default_out_is_data_manifests(capsys) -> Non
     assert exc.value.code == 0
     text = capsys.readouterr().out
     assert "MANIFESTS ONLY" in text and "DRAFT" in text and "data-manifests" in text
+
+
+# --- the LV level is never a silent default (A8b) ------------------------------------------------------------------
+
+MIXED = {"dist-a": "0.22", "dist-b": "0.38"}          # a 220/127 V release and a 380/220 V one
+
+
+def _by_label(data: dict) -> dict[str, dict]:
+    return {r["label"]: r for r in data["sources"]}
+
+
+def test_no_lv_kv_anywhere_refuses_every_source_and_says_the_dominant_voltage(tmp_path, capsys) -> None:
+    spec = _spec(tmp_path, secondary=MIXED)
+    stale = tmp_path / "out" / "feeders"
+    stale.mkdir(parents=True)
+    (stale / "old.json").write_text("{}", encoding="utf-8")
+    code, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    data = _shortlist(out)
+    assert code == 1 and data["status"] == "no_valid_shortlist"
+    assert data["candidates"] == [] and data["selected"] == []          # nothing was built or ranked
+    assert not (out / "feeders").exists()                               # the stale manifest is gone, none written
+    recs = _by_label(data)
+    for label, kv in (("dist-a", 0.22), ("dist-b", 0.38)):
+        assert recs[label]["refused"] is True and recs[label]["lv_kv"] is None
+        assert recs[label]["lv_kv_source"] == "none"
+        assert (recs[label]["dominant_secondary_kv"], recs[label]["dominant_secondary_share"],
+                recs[label]["transformers_read"]) == (kv, 1.0, 3)
+        reason = next(r for r in data["reasons"] if f"source {label} has no lv_kv" in r)
+        assert f"dominant secondary {kv:g} kV (share 1.00)" in reason
+        assert "--lv-kv" in reason and "--assume-lv-kv" in reason and "sources file" in reason
+    assert "has no lv_kv" in capsys.readouterr().err
+
+
+def test_one_refused_source_is_not_built_and_the_other_still_counts(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary=MIXED, lv_kv={"dist-b": 0.38})
+    code, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    data = _shortlist(out)
+    recs = _by_label(data)
+    assert recs["dist-a"]["refused"] is True and recs["dist-b"]["refused"] is False
+    assert {c["source"] for c in data["candidates"]} == {"dist-b"}
+    assert code == 1 and data["status"] == "no_valid_shortlist"          # one distributor left, two are needed
+    assert any("source dist-a has no lv_kv" in r for r in data["reasons"])
+    assert any("distributor" in r and "needed" in r for r in data["reasons"])
+
+
+def test_a_refused_source_is_listed_at_the_top_level_even_when_the_shortlist_is_ok(tmp_path, capsys) -> None:
+    spec = _spec(tmp_path, labels=("dist-a", "dist-b", "dist-c"), secondary={"dist-c": "0.22"},
+                 lv_kv={"dist-a": 0.38, "dist-b": 0.38})
+    code, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    data = _shortlist(out)
+    assert code == 0 and data["status"] == "ok" and data["reasons"] == []
+    assert [r["label"] for r in data["refused_sources"]] == ["dist-c"]
+    assert "source dist-c has no lv_kv" in data["refused_sources"][0]["reason"]
+    assert data["refused_sources"][0]["reason"] == _by_label(data)["dist-c"]["refusal"]
+    assert _by_label(data)["dist-c"]["refused"] is True
+    assert all(c["source"] != "dist-c" for c in data["candidates"])
+    assert not any(f.name.startswith("dist-c") for f in (out / "feeders").iterdir())
+    assert "source dist-c has no lv_kv" in capsys.readouterr().err
+
+
+def test_refused_sources_is_always_present_and_empty_when_nothing_is_refused(tmp_path) -> None:
+    _, out = _run(tmp_path, _spec(tmp_path))
+    assert _shortlist(out)["refused_sources"] == []
+
+
+def test_lv_kv_in_the_sources_file_is_used_and_the_dominant_voltage_is_recorded_next_to_it(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary=MIXED, lv_kv={"dist-a": 0.22, "dist-b": 0.38})
+    code, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    data = _shortlist(out)
+    recs = _by_label(data)
+    for label, kv, level in (("dist-a", 0.22, "220/127"), ("dist-b", 0.38, "380/220")):
+        assert recs[label]["lv_kv"] == kv and recs[label]["lv_kv_source"] == "sources_file"
+        assert recs[label]["dominant_secondary_kv"] == kv and recs[label]["refused"] is False
+        assert {c["counters"]["voltage_level"] for c in data["candidates"] if c["source"] == label} == {level}
+    assert data["candidates"] and data["status"] == ("ok" if code == 0 else "no_valid_shortlist")
+    for sel in data["selected"]:
+        feeder = json.loads((out / "feeders" / f"{sel['source']}__{sel['id']}.json").read_text(encoding="utf-8"))
+        assert {k: feeder["source"][k] for k in sl.VOLTAGE_KEYS} == {k: recs[sel["source"]][k]
+                                                                    for k in sl.VOLTAGE_KEYS}
+
+
+def test_the_dominant_voltage_is_recorded_even_when_it_differs_from_the_lv_kv_in_use(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary=MIXED, lv_kv={"dist-a": 0.38, "dist-b": 0.38})
+    _, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    rec = _by_label(_shortlist(out))["dist-a"]
+    assert rec["lv_kv"] == 0.38 and rec["dominant_secondary_kv"] == 0.22        # the manifest shows the divergence
+
+
+def test_lv_kv_on_the_command_line_serves_the_sources_without_their_own(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary=MIXED, lv_kv={"dist-a": 0.22})
+    _, out = _run(tmp_path, spec, "--lv-kv", "0.38", base=BASE_NO_LV)
+    recs = _by_label(_shortlist(out))
+    assert (recs["dist-a"]["lv_kv"], recs["dist-a"]["lv_kv_source"]) == (0.22, "sources_file")   # its own wins
+    assert (recs["dist-b"]["lv_kv"], recs["dist-b"]["lv_kv_source"]) == (0.38, "cli")
+    assert not recs["dist-a"]["refused"] and not recs["dist-b"]["refused"]
+
+
+def test_assume_lv_kv_is_used_and_recorded_as_assumed(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary=MIXED, lv_kv={"dist-a": 0.22})
+    _, out = _run(tmp_path, spec, "--assume-lv-kv", "0.38", base=BASE_NO_LV)
+    data = _shortlist(out)
+    recs = _by_label(data)
+    assert (recs["dist-a"]["lv_kv"], recs["dist-a"]["lv_kv_source"]) == (0.22, "sources_file")
+    assert (recs["dist-b"]["lv_kv"], recs["dist-b"]["lv_kv_source"]) == (0.38, "assumed")
+    assert not recs["dist-b"]["refused"] and any(c["source"] == "dist-b" for c in data["candidates"])
+    for sel in data["selected"]:
+        if sel["source"] == "dist-b":
+            feeder = json.loads((out / "feeders" / f"{sel['source']}__{sel['id']}.json").read_text(encoding="utf-8"))
+            assert feeder["source"]["lv_kv_source"] == "assumed"
+
+
+def test_the_command_line_level_wins_over_the_assumed_one(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary=MIXED)
+    _, out = _run(tmp_path, spec, "--lv-kv", "0.38", "--assume-lv-kv", "0.22", base=BASE_NO_LV)
+    assert {r["lv_kv_source"] for r in _shortlist(out)["sources"]} == {"cli"}
+
+
+def test_lv_kv_has_no_default() -> None:
+    args = sl.build_parser().parse_args(["--sources", "x.json"])
+    assert args.lv_kv is None and args.assume_lv_kv is None
+
+
+def test_the_dominant_voltage_is_the_most_frequent_with_ties_to_the_lower_value() -> None:
+    f = sl.dominant_secondary
+    assert f(pd.Series(["0.38", "0,38", "0.22", "0.22", "0.22"])) == (0.22, 0.6, 5)
+    assert f(pd.Series(["0.38", "0.22", "0.38", "0.22"])) == (0.22, 0.5, 4)          # tie: the lower one
+    assert f(pd.Series(["0.254", "0.38", "0.23"])) == (0.23, 0.3333, 3)
+
+
+def test_the_dominant_voltage_ignores_nulls_blanks_zeros_and_text() -> None:
+    f = sl.dominant_secondary
+    series = pd.Series(["0.38", None, "", "0", "0,0", "n/a", "0.22", "0.38", float("nan")], dtype=object)
+    assert f(series) == (0.38, 0.6667, 9)               # 2 of the 3 usable values; every row was read
+    assert f(pd.Series(["", "0", None], dtype=object)) == (None, None, 3)
+    assert f(pd.Series([], dtype=object)) == (None, None, 0)
+
+
+def test_a_source_without_any_usable_voltage_is_refused_with_a_clear_reason(tmp_path) -> None:
+    spec = _spec(tmp_path, secondary={"dist-a": "0", "dist-b": "0"})
+    code, out = _run(tmp_path, spec, base=BASE_NO_LV)
+    data = _shortlist(out)
+    assert code == 1
+    assert any("source dist-a has no lv_kv: no usable secondary voltage" in r for r in data["reasons"])
+
+
+def test_the_secondary_voltage_is_read_from_a_geodatabase(tmp_path) -> None:
+    pytest.importorskip("pyogrio")
+    gdb = fx.write(tmp_path / "g", fmt="gdb")
+    src = sl.Source(label="g", distributor="D", edition="e", date="2024-12-31", path=gdb)
+    assert sl.secondary_profile(src, sl.BdgdSchema()) == {
+        "dominant_secondary_kv": 0.38, "dominant_secondary_share": 0.6667, "transformers_read": 3}
