@@ -336,8 +336,9 @@ and PRODIST bands"). It selects the PRODIST table, the `TEN_FORN` codes a consum
 `TEN_LIN_SE` the transformer must match. It is a property of the source, and the tool no longer defaults it to
 0.38 kV.
 
-**Why it exists.** Four real V11 releases showed transformer secondary voltages of 0.22, 0.23, 0.254, 0.38 and
-0.44 kV. Screening 220/127 V networks as 380/220 V produced consumer `TEN_FORN` code mismatches
+**Why it exists.** The owner observed transformer secondary voltages of 0.22, 0.23, 0.254, 0.38 and 0.44 kV in
+four local V11 releases (2025-12-31) whose files are not committed; these figures are not reproducible from the
+repository. Screening 220/127 V networks as 380/220 V produced consumer `TEN_FORN` code mismatches
 (`CONSUMER_VOLTAGE_CODE_MISMATCH`) that were not defects of the networks: the consumers carried the codes of
 their own system. A silent default turned a property of the data into a spurious quality failure.
 
@@ -347,8 +348,11 @@ their own system. A silent default turned a property of the data into a spurious
 2. `--lv-kv` on the command line (`"cli"`);
 3. `--assume-lv-kv X` (`"assumed"`): the value is used and recorded as assumed, so a reader of
    `shortlist.json` can see that nobody stated it;
-4. otherwise the source is **refused and not ranked** (`"none"`), and the `status` of `shortlist.json` says why
-   and what to pass.
+4. otherwise the source is **refused and not ranked** (`"none"`), and the reason (what to pass) is in
+   `sources[].refusal` and in the top-level `refused_sources` list of `shortlist.json` (always present, one
+   `{label, reason}` item per refused source, empty when none), and is printed to stderr. `status` is only `"ok"`
+   or `"no_valid_shortlist"`; a refusal alone does not change it, so a shortlist can be `"ok"` with sources in
+   `refused_sources`. When no shortlist results, the refusal reasons also come first in `reasons`.
 
 **What the tool measures.** For each source it reads the secondary voltage of the transformers
 (`UNTRMT.TEN_LIN_SE`, kV) and writes into the source entry of `shortlist.json`: `dominant_secondary_kv` (the
