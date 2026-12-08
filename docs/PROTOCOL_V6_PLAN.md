@@ -62,13 +62,53 @@ The skeleton lists them in `open_parameters`, each as `<OWNER: ...>`.
 
 1. The owner fills every placeholder and keeps the BDGD files, vendor documents and regulatory PDFs out of the repository.
 2. Expand the run templates (one per feeder, level and criterion) into a `runs` list with `name`, `group`, `args`,
-   `estimate_min`, `backend` and, for sweeps, `factor` and `baseline`, as in `protocol/protocol-v5.json`.
+   `estimate_min`, `backend` and, for sweeps, `factor` and `baseline`, as in `protocol/protocol-v5.json`:
+   `python3 scripts/build_protocol_v6.py --params <owner params file>` (see "Builder and params file" below).
 3. Decide each runner gap below. A gap that changes what a frozen hypothesis tests is a new dated row of the deviation log, not an edit.
 4. Save the file as `protocol/protocol-v6.json`, with `frozen` true and no `<OWNER` text left, and commit it alone (the freeze commit).
 5. Record the SHA-256 of that file and the group mapping above in a new row DEV-20 of `docs/HYPOTHESES.md`. The owner writes
    the row; it names the freeze commit, because a commit cannot contain its own sha.
 6. Only then run `python3 scripts/run_protocol.py --protocol protocol/protocol-v6.json --list`, then the runs.
 7. Commit the provenance of the results (`scripts/build_results_summary.py`) in a separate commit.
+
+## Builder and params file
+
+`scripts/build_protocol_v6.py` expands the per-feeder run templates of `protocol/protocol-v6.json` (groups Q to X)
+over its feeder list into a runs list in the format of `protocol/protocol-v5.json` (plus `requires`, as in the
+templates). It reads the owner's values from a separate JSON file and never writes `protocol/protocol-v6.json`:
+
+```bash
+python3 scripts/build_protocol_v6.py --params owner_params.json                      # writes protocol/protocol-v6.expanded.json
+python3 scripts/build_protocol_v6.py --params owner_params.json --check protocol/protocol-v6.expanded.json
+```
+
+Exit 0: built (or equal to the `--check` file); 1: `--check` differs; 2: invalid input, or a `<OWNER` placeholder remains
+in the result (they are listed, and nothing is written). The output also holds `criteria_by_pair`, `groups_not_expanded`,
+the SHA-256 of both inputs and the owner's values. `{feeder}` is the label of the params file and `{level}` a level of the
+group's `factor.levels`, without the level equal to `factor.base_level` (two decimals for floats, as in v5).
+
+Params file (a JSON object; every key is required, an unknown or missing key is an error naming it, nothing has a default):
+
+| Key | Value | Fills |
+|---|---|---|
+| `schema_version` | `1` | |
+| `selection_rule`, `exclusions` | non-empty strings | `feeders.selection_rule`, `feeders.exclusions` |
+| `feeders` | object keyed by every `transformer_id` of the protocol's feeder list, each `{"label": str, "mv_kv": number}` | `label` (also the `{feeder}` of the names; unique, letters, digits, `.`, `_`, `-`) and `mv_kv` (`--bdgd-mv-kv`) |
+| `bdgd_load_factor` | number in (0, 1] | `--bdgd-load-factor` |
+| `bdgd_vk_percent` | number > 0 | `--bdgd-vk-percent` |
+| `load_scale` | number > 0 | `--load-scale` of groups Q to X, and the base level of group V |
+| `keep_bdgd_ids` | true or false | true adds `--bdgd-keep-ids` after `--bdgd-source-label` |
+| `qsts_series` | path string, or null | `--qsts-series` of group R (also added to `requires`); null: group R is not expanded and listed under `groups_not_expanded` (untested) |
+| `estimate_min` | object keyed by the `name_template` of every expanded template, each a number > 0 or `{label: number > 0}` per feeder | `estimate_min` |
+
+A value already filled in the protocol (a label, say) is never overridden by the params: a difference is an error.
+`bdgd_source`, `transformer_id`, `lv_kv` and `source_label` come from the protocol's feeder list, filled from the manifests.
+
+Voltage band of the deterministic runs. The builder gives every deterministic run of a feeder `--nominal-pair` with the pair
+of that feeder's secondary kV (0.22 kV: `127/220`, 0.38 kV: `220/380`; any other kV is refused, not guessed), except the
+phase-neutral arm of group Q, whose template says `"nominal_pair": null` and is kept as it is. Group Q is expanded for the
+380/220 V feeders only. Stochastic and QSTS runs cannot take the option (gaps 7 and 8); the builder does not give them a
+band, and lists in `criteria_by_pair`, per pair, the criterion each of them applies.
 
 ## Runner gaps
 
@@ -94,9 +134,39 @@ It does read a BDGD source (`--bdgd-source`, `--bdgd-transformer`, `--bdgd-mv-kv
 3. **Band edge.** `prodist_m8_bt` keeps the rounded lower edge of its built-in band (documented in `limits.py`), so group S reads the
    line-line column only approximately at the lower edge. For group Q only the phase-neutral run (no `--nominal-pair`) is affected: its
    lower edge is 0.92 pu instead of 202/220 = 0.9182; the line-line run computes 350/380 from volts.
+   In the expanded protocol every other deterministic run (groups S, T-det, U to X) carries its feeder's `--nominal-pair`, so it
+   reads the band of its pair instead of the rounded edge.
 4. **Feeder naming.** One run per feeder needs one `--bdgd-transformer`; the runner does not run `gridsense-bdgd build`, so the quality
    report and the transformer rating needed by H-BR3 come from that command. Whether the result row carries the rating was not checked.
 5. **Analysis.** `scripts/analyze_protocol.py` has no H-BR evaluator, and its hypothesis checks are keyed to groups of v2 and v3. The
    ranking comparison uses the `factor` and `baseline` fields; a baseline inside the same protocol (group S) was not tested there.
-6. **No builder script.** v3 to v5 were generated by scripts with `--check`; v6 is expanded by hand, so the owner should check
-   the expansion against the skeleton.
+6. **Builder script.** `scripts/build_protocol_v6.py` now expands the templates (section above); the owner checks the
+   expansion against the skeleton and the templates.
+
+Open points on the voltage band, found when every deterministic run was given its feeder's `--nominal-pair`. Line numbers are those
+of `scripts/run_hosting_capacity_study.py` at commit 9301a53 (the sources named are not changed by the builder). The builder makes
+no choice on any of them; each is for the owner to accept or resolve, and a change of what a frozen hypothesis tests is a deviation row.
+
+7. **Stochastic runs have no pair (group T, H-BR4).** `--nominal-pair` is rejected unless `--methods` is `deterministic` alone
+   (study script line 874), `stochastic_kwargs` carries no `nominal_pair` (line 1119), and the stochastic estimator reads
+   `limits_for(network_name, framework)` (`stochastic.py` line 199): the framework band of `prodist_m8_bt`, 0.92-1.05 pu, for every
+   feeder. The deterministic arm of H-BR4 (`T-<feeder>-prodist-det`) has the band of its pair (127/220: 202-231 V over 220 V =
+   0.9182-1.05 pu; 220/380: 350-399 V over 380 V = 0.9211-1.05 pu). The two arms therefore differ by the lower edge of the band
+   (0.92 against 0.9182 or 0.9211) as well as by the method. Unresolved: either accept it as a stated limit, or take the
+   deterministic arm of group T without the option (a template change), or add a nominal-pair argument to the stochastic path.
+8. **QSTS runs have no pair (group R, H-BR2).** Same rejection (line 874); the QSTS keyword arguments (lines 1050 and 1082) carry no
+   pair; the estimator reads the framework limits (`qsts.py` line 129) and the duration criterion (`--qsts-criterion`) supplies a
+   fixed band in pu of 220 V, 202/220 to 231/220, whatever the pair (`duration.py` lines 167 and 194). For a 127/220 feeder
+   that is the line-line column of Table 4; for a 220/380 feeder it is the phase-neutral column of Table 5 expressed in pu, on a
+   network whose bus scale is line-line 380 V (gap 3 and `docs/BDGD.md`), so the same pu band is read against another voltage base.
+   Which reading the frozen H-BR2 text intends is not recorded here. Unresolved. Group R is also untested while `qsts_series` is null (gap 2).
+9. **Band of the phase-neutral arm of group Q.** The arm has no option by its template, so it applies the framework band
+   0.92-1.05 pu (gap 3), not the 202-231 V band over 220 V. It is listed in `criteria_by_pair` with the stochastic and QSTS runs.
+   Unresolved as stated in gap 1 (deviation row).
+10. **Three-phase networks.** `_reject_unsupported_three_phase` raises "nominal_pair is not supported for three-phase networks"
+    (study script lines 201-203; reached from `_run_deterministic` at line 208 and, before any power flow, at line 1075). The BDGD
+    converter builds a balanced positive-sequence equivalent (`fixed_parameters.bdgd_converter`), so no feeder is expected to take that
+    path, but this was not run: if one did, every deterministic run of it, now carrying a pair, would fail. Unverified.
+11. **Mapping of secondary kV to pair.** 0.22 kV is read as 127/220 and 0.38 kV as 220/380 (the keys of
+    `limits.PRODIST_M8_BT_BY_NOMINAL`, `scripts/run_hosting_capacity_study.py` `NOMINAL_PAIRS`); the study script does not check the pair
+    against `--bdgd-lv-kv`. A feeder with another secondary kV is refused by the builder until the owner adds its pair.

@@ -1,0 +1,390 @@
+"""scripts/build_protocol_v6.py (checklist A8c): expansion of the v6 run templates, on SYNTHETIC inputs.
+
+Nothing here reads the real protocol-v6.json or any BDGD data, and nothing runs a power flow.
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import build_protocol_v6 as builder
+
+OWNER = "<OWNER: synthetic>"
+SRC_A = "data/raw/bdgd/synthetic_a.gdb"
+SRC_B = "data/raw/bdgd/synthetic_b.gdb"
+# transformer id -> (source, secondary kV, nominal pair expected)
+FEEDERS = {"T1": (SRC_A, 0.22, "127/220"), "T2": (SRC_B, 0.38, "220/380"), "T3": (SRC_B, 0.22, "127/220")}
+LABELS = {"T1": "fa", "T2": "fb-x", "T3": "fc"}
+
+
+def _bdgd(methods: list[str], tail: list[str]) -> list[str]:
+    return ["--bdgd-source", OWNER, "--bdgd-transformer", OWNER, "--bdgd-mv-kv", OWNER, "--bdgd-lv-kv", OWNER,
+            "--bdgd-load-factor", OWNER, "--bdgd-vk-percent", OWNER, "--bdgd-source-label", OWNER,
+            "--methods", *methods, "--framework", "prodist_m8_bt", *tail]
+
+
+def _tpl(name: str, methods: list[str], tail: list[str], **extra: Any) -> dict:
+    return {"args_template": _bdgd(methods, tail), "estimate_min": OWNER, "name_template": name,
+            "per_feeder": True, "requires": [OWNER], **extra}
+
+
+def _base() -> dict:
+    sweep_baseline = {"method": "deterministic", "protocol": "protocol-v6", "run": "S-{feeder}-prodist"}
+    return {
+        "id": "protocol-v6",
+        "description": f"draft with {OWNER}",
+        "freeze_checklist": [f"replace every {OWNER}"],
+        "open_parameters": [OWNER],
+        "status": "partial",
+        "frozen": False,
+        "output_dir": "data/protocol-v6",
+        "base_protocols": [{"id": "protocol-v2", "sha256": "0" * 64}],
+        "fixed_parameters": {"seed": 42},
+        "hypotheses": {"file": "docs/HYPOTHESES.md"},
+        "untested": [],
+        "feeders": {
+            "count": 3, "expansion": "per feeder", "exclusions": OWNER, "selection_rule": OWNER,
+            "list": [{"bdgd_source": src, "label": OWNER, "lv_kv": kv, "mv_kv": OWNER,
+                      "source_label": f"origin {tid}", "transformer_id": tid}
+                     for tid, (src, kv, _pair) in FEEDERS.items()],
+        },
+        "groups": [
+            {"group": "Q_br_voltage_base", "feeder_subset": "380/220 V feeders only", "runs": [
+                _tpl("Q-{feeder}-pn", ["deterministic"], ["--load-scale", OWNER], nominal_pair=None,
+                     criterion="prodist_m8_drp_drc"),
+                {**_tpl("Q-{feeder}-ll", ["deterministic"], ["--load-scale", OWNER, "--nominal-pair", "220/380"],
+                        criterion="prodist_m8_drp_drc_380v"), "nominal_pair": "220/380"}]},
+            {"group": "R_br_qsts_duration", "runs": [
+                _tpl("R-{feeder}-drp", ["qsts"], ["--qsts-series", OWNER, "--qsts-criterion", "prodist_m8_drp_drc"]),
+                _tpl("R-{feeder}-tau0", ["qsts"], ["--qsts-series", OWNER, "--qsts-criterion",
+                                                   "prodist_m8_zero_tolerance"])]},
+            {"group": "S_br_binding_constraint", "runs": [_tpl("S-{feeder}-prodist", ["deterministic"],
+                                                               ["--load-scale", OWNER])]},
+            {"group": "T_br_allocation", "runs": [
+                _tpl("T-{feeder}-det", ["deterministic"], ["--load-scale", OWNER]),
+                _tpl("T-{feeder}-stoch", ["stochastic"], ["--load-scale", OWNER, "--mc-n-scenarios", "60"])]},
+            {"group": "U_br_trafo_limit", "factor": {"name": "max_trafo_loading_percent", "base_level": 100,
+                                                     "levels": [120, 140], "option": "--max-trafo-loading-percent"},
+             "runs": [_tpl("U-{feeder}-{level}", ["deterministic"],
+                           ["--load-scale", OWNER, "--max-trafo-loading-percent", "{level}"],
+                           baseline=sweep_baseline)]},
+            {"group": "V_br_operating_point", "factor": {"name": "load_scale", "base_level": OWNER,
+                                                         "levels": [0.1, 0.25, 0.5], "option": "--load-scale"},
+             "runs": [_tpl("V-{feeder}-x{level}", ["deterministic"], ["--load-scale", "{level}"],
+                           baseline=sweep_baseline)]},
+        ],
+    }
+
+
+def _params() -> dict:
+    return {
+        "schema_version": 1, "selection_rule": "synthetic rule", "exclusions": "none",
+        "bdgd_load_factor": 0.4, "bdgd_vk_percent": 4.0, "load_scale": 0.25, "keep_bdgd_ids": False,
+        "qsts_series": "data/series/synthetic.parquet",
+        "feeders": {tid: {"label": LABELS[tid], "mv_kv": 13.8} for tid in FEEDERS},
+        "estimate_min": {t: 2 for t in ("Q-{feeder}-pn", "Q-{feeder}-ll", "R-{feeder}-drp", "R-{feeder}-tau0",
+                                        "S-{feeder}-prodist", "T-{feeder}-det", "T-{feeder}-stoch",
+                                        "U-{feeder}-{level}", "V-{feeder}-x{level}")},
+    }
+
+
+def _write(path: Path, obj: Any) -> Path:
+    path.write_text(json.dumps(obj), encoding="utf-8")
+    return path
+
+
+@pytest.fixture()
+def files(tmp_path: Path) -> dict[str, Path]:
+    return {"protocol": _write(tmp_path / "partial.json", _base()), "params": _write(tmp_path / "params.json", _params()),
+            "out": tmp_path / "expanded.json"}
+
+
+def _run(files: dict[str, Path], *extra: str) -> int:
+    return builder.main(["--protocol", str(files["protocol"]), "--params", str(files["params"]),
+                         "--out", str(files["out"]), *extra])
+
+
+def _built(files: dict[str, Path]) -> dict:
+    assert _run(files) == 0
+    return json.loads(files["out"].read_text(encoding="utf-8"))
+
+
+def _methods(run: dict) -> list[str]:
+    return builder.option_values(run["args"], "--methods")
+
+
+def _feeder_of(run: dict) -> str:
+    return builder.option_values(run["args"], "--bdgd-transformer")[0]
+
+
+def test_expansion_count_and_names(files: dict[str, Path]) -> None:
+    runs = _built(files)["runs"]
+    names = [r["name"] for r in runs]
+    assert len(names) == len(set(names)) == 2 * 1 + 2 * 3 + 3 + 2 * 3 + 2 * 3 + 2 * 3   # Q only for T2; V drops 0.25
+    assert {n for n in names if n.startswith("Q-")} == {"Q-fb-x-pn", "Q-fb-x-ll"}
+    assert {n for n in names if n.startswith("U-")} == {f"U-{lab}-{lv}" for lab in LABELS.values() for lv in (120, 140)}
+    assert {n for n in names if n.startswith("V-")} == {f"V-{lab}-x{lv}" for lab in LABELS.values() for lv in ("0.10", "0.50")}
+    assert {r["group"] for r in runs} == {g["group"] for g in _base()["groups"]}
+    assert all(r["backend"] == "pandapower" and r["estimate_min"] == 2 for r in runs)
+
+
+def test_run_format_follows_protocol_v5(files: dict[str, Path]) -> None:
+    v5 = json.loads((ROOT / "protocol" / "protocol-v5.json").read_text(encoding="utf-8"))
+    for run in _built(files)["runs"]:
+        assert set(v5["runs"][0]) <= set(run) | {"factor", "baseline"} and {"group", "name", "args", "estimate_min", "backend"} <= set(run)
+    sweep = next(r for r in _built(files)["runs"] if r["name"] == "U-fa-120")
+    assert set(sweep["factor"]) == set(v5["runs"][0]["factor"]) == {"name", "value", "base_value"}
+    assert sweep["factor"] == {"name": "max_trafo_loading_percent", "value": 120, "base_value": 100}
+    assert sweep["baseline"] == {"method": "deterministic", "protocol": "protocol-v6", "run": "S-fa-prodist"}
+    assert sweep["requires"] == [SRC_A]
+
+
+def test_owner_values_fill_the_arguments(files: dict[str, Path]) -> None:
+    run = next(r for r in _built(files)["runs"] if r["name"] == "S-fb-x-prodist")
+    a = run["args"]
+    assert builder.option_values(a, "--bdgd-source") == [SRC_B] and builder.option_values(a, "--bdgd-lv-kv") == ["0.38"]
+    assert builder.option_values(a, "--bdgd-mv-kv") == ["13.8"] and builder.option_values(a, "--bdgd-load-factor") == ["0.4"]
+    assert builder.option_values(a, "--bdgd-vk-percent") == ["4.0"] and builder.option_values(a, "--load-scale") == ["0.25"]
+    assert builder.option_values(a, "--bdgd-source-label") == ["origin T2"] and "--bdgd-keep-ids" not in a
+    assert all(builder.PLACEHOLDER not in t for r in _built(files)["runs"] for t in r["args"])
+
+
+def test_every_deterministic_run_carries_the_pair_of_its_feeder(files: dict[str, Path]) -> None:
+    runs = _built(files)["runs"]
+    det = [r for r in runs if _methods(r) == ["deterministic"] and not r["name"].endswith("-pn")]
+    assert len(det) == 1 + 3 + 3 + 6 + 6 and {_feeder_of(r) for r in det} == set(FEEDERS)
+    for r in det:
+        assert builder.option_values(r["args"], "--nominal-pair") == [FEEDERS[_feeder_of(r)][2]], r["name"]
+        assert r["args"].count("--nominal-pair") == 1
+    # a 0.22 kV feeder never gets 220/380, and a 0.38 kV feeder never gets 127/220
+    assert {tuple(builder.option_values(r["args"], "--nominal-pair")) for r in det if FEEDERS[_feeder_of(r)][1] == 0.22} == {("127/220",)}
+    assert {tuple(builder.option_values(r["args"], "--nominal-pair")) for r in det if FEEDERS[_feeder_of(r)][1] == 0.38} == {("220/380",)}
+
+
+def test_runs_that_cannot_take_the_pair_do_not_get_it_and_group_q_keeps_two_arms(files: dict[str, Path]) -> None:
+    runs = {r["name"]: r for r in _built(files)["runs"]}
+    for r in runs.values():
+        if _methods(r) in (["stochastic"], ["qsts"]):
+            assert "--nominal-pair" not in r["args"], r["name"]
+    assert "--nominal-pair" not in runs["Q-fb-x-pn"]["args"]
+    assert builder.option_values(runs["Q-fb-x-ll"]["args"], "--nominal-pair") == ["220/380"]
+    assert runs["Q-fb-x-ll"]["args"].count("--nominal-pair") == 1
+
+
+def test_criteria_by_pair_lists_the_runs_without_the_option_and_chooses_nothing(files: dict[str, Path]) -> None:
+    crit = _built(files)["criteria_by_pair"]
+    assert sorted(crit) == ["127/220", "220/380"]
+    assert crit["127/220"]["feeders"] == ["fa", "fc"] and crit["220/380"]["feeders"] == ["fb-x"]
+    assert crit["220/380"]["pair_band"]["v_min_pu"] == pytest.approx(350 / 380)
+    listed = {i["run"]: i for pair in crit.values() for i in pair["runs_without_nominal_pair"]}
+    assert {"T-fa-stoch", "T-fc-stoch", "T-fb-x-stoch", "R-fa-drp", "R-fb-x-tau0", "Q-fb-x-pn"} <= set(listed)
+    assert "S-fa-prodist" not in listed and "Q-fb-x-ll" not in listed          # those carry the option
+    assert {i["run"] for i in crit["220/380"]["runs_without_nominal_pair"]} == {
+        "T-fb-x-stoch", "R-fb-x-drp", "R-fb-x-tau0", "Q-fb-x-pn"}
+    stoch = listed["T-fa-stoch"]["criterion_applied"]
+    assert (stoch["v_min_pu"], stoch["v_max_pu"]) == (0.92, 1.05)             # the framework band, not the pair band
+    qsts = listed["R-fb-x-tau0"]["criterion_applied"]
+    assert qsts["name"] == "prodist_m8_zero_tolerance" and qsts["adequate_lo_pu"] == pytest.approx(202 / 220)
+    assert crit["220/380"]["status"].startswith("open")
+
+
+def test_group_r_is_not_expanded_when_the_series_is_null(files: dict[str, Path]) -> None:
+    params = _params()
+    params["qsts_series"] = None
+    for t in ("R-{feeder}-drp", "R-{feeder}-tau0"):
+        del params["estimate_min"][t]
+    _write(files["params"], params)
+    doc = _built(files)
+    assert not any(r["group"].startswith("R_") for r in doc["runs"])
+    assert [g["group"] for g in doc["groups_not_expanded"]] == ["R_br_qsts_duration"]
+    assert "R_br_qsts_duration" not in [g["group"] for g in doc["groups"]]
+
+
+def test_group_r_runs_carry_the_series_path_and_require_it(files: dict[str, Path]) -> None:
+    run = next(r for r in _built(files)["runs"] if r["name"] == "R-fa-drp")
+    assert builder.option_values(run["args"], "--qsts-series") == ["data/series/synthetic.parquet"]
+    assert run["requires"] == [SRC_A, "data/series/synthetic.parquet"]
+
+
+def test_sweep_levels_and_factor_base_come_from_the_params(files: dict[str, Path]) -> None:
+    params = _params()
+    params["load_scale"] = 0.5
+    _write(files["params"], params)
+    runs = {r["name"]: r for r in _built(files)["runs"]}
+    assert "V-fa-x0.25" in runs and "V-fa-x0.50" not in runs and "V-fa-x0.10" in runs
+    assert runs["V-fa-x0.25"]["factor"] == {"name": "load_scale", "value": 0.25, "base_value": 0.5}
+    assert builder.option_values(runs["V-fa-x0.25"]["args"], "--load-scale") == ["0.25"]
+
+
+def test_keep_bdgd_ids_adds_the_flag_after_the_source_label(files: dict[str, Path]) -> None:
+    params = _params()
+    params["keep_bdgd_ids"] = True
+    _write(files["params"], params)
+    for r in _built(files)["runs"]:
+        i = r["args"].index("--bdgd-source-label")
+        assert r["args"][i + 2] == "--bdgd-keep-ids" and r["args"].count("--bdgd-keep-ids") == 1
+
+
+def test_estimate_min_per_feeder_mapping(files: dict[str, Path]) -> None:
+    params = _params()
+    params["estimate_min"]["S-{feeder}-prodist"] = {"fa": 3, "fb-x": 4, "fc": 5.5}
+    _write(files["params"], params)
+    runs = {r["name"]: r for r in _built(files)["runs"]}
+    assert [runs[f"S-{lab}-prodist"]["estimate_min"] for lab in ("fa", "fb-x", "fc")] == [3, 4, 5.5]
+    params["estimate_min"]["S-{feeder}-prodist"] = {"fa": 3}
+    _write(files["params"], params)
+    files["out"].unlink()
+    assert _run(files) == 2 and not files["out"].exists()
+
+
+def test_output_is_deterministic_and_mentions_inputs_by_hash(files: dict[str, Path]) -> None:
+    first = builder.generate(files["protocol"], files["params"])
+    assert builder.generate(files["protocol"], files["params"]) == first
+    assert first.endswith(b"\n") and b"\r" not in first
+    doc = json.loads(first)
+    assert doc["frozen"] is False and "open_parameters" not in doc and builder.PLACEHOLDER not in first.decode()
+    assert len(doc["source"]["protocol_sha256"]) == 64 and len(doc["source"]["params_sha256"]) == 64
+
+
+def test_refuses_to_write_while_a_placeholder_remains(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _base()
+    proto["fixed_parameters"]["tolerance"] = "<OWNER: tolerance still open>"
+    _write(files["protocol"], proto)
+    assert _run(files) == 2
+    err = capsys.readouterr().err
+    assert "<OWNER" in err and "fixed_parameters.tolerance" in err and "tolerance still open" in err
+    assert not files["out"].exists()
+
+
+def test_refuses_a_placeholder_in_a_feeder_field_the_params_do_not_cover(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _base()
+    proto["feeders"]["list"][0]["source_label"] = OWNER
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and not files["out"].exists()
+    assert "--bdgd-source-label" in capsys.readouterr().err
+
+
+def test_check_passes_on_the_fresh_output_and_fails_on_a_different_or_missing_file(
+        files: dict[str, Path], capsys: pytest.CaptureFixture[str], tmp_path: Path) -> None:
+    assert _run(files) == 0
+    committed = tmp_path / "committed.json"
+    committed.write_bytes(files["out"].read_bytes())
+    before = files["out"].stat().st_mtime_ns
+    assert _run(files, "--check", str(committed)) == 0
+    assert files["out"].stat().st_mtime_ns == before                          # --check writes nothing
+    committed.write_bytes(committed.read_bytes().replace(b"fa-x", b"zz") + b" ")
+    assert _run(files, "--check", str(committed)) == 1
+    assert "differs" in capsys.readouterr().err
+    assert _run(files, "--check", str(tmp_path / "absent.json")) == 1
+    params = _params()
+    params["bdgd_vk_percent"] = 5.0                                           # a changed owner value changes the output
+    _write(files["params"], params)
+    committed.write_bytes(files["out"].read_bytes())
+    assert _run(files, "--check", str(committed)) == 1
+
+
+def test_never_overwrites_the_input_protocol_or_a_frozen_name(files: dict[str, Path], tmp_path: Path) -> None:
+    original = files["protocol"].read_bytes()
+    files["out"] = files["protocol"]
+    assert _run(files) == 2 and files["protocol"].read_bytes() == original
+    files["out"] = tmp_path / "protocol-v6.json"
+    assert _run(files) == 2 and not files["out"].exists()
+    files["out"] = tmp_path / "protocol-v9.json"
+    assert _run(files) == 2 and not files["out"].exists()
+    assert files["protocol"].read_bytes() == original
+
+
+def test_default_paths_are_not_the_input_protocol() -> None:
+    assert builder.DEFAULT_OUT.name == "protocol-v6.expanded.json"
+    assert builder.DEFAULT_OUT != builder.V6_PATH and not builder.FROZEN_NAME.search(builder.DEFAULT_OUT.name)
+
+
+@pytest.mark.parametrize("mutate, needle", [
+    (lambda p: p.pop("load_scale"), "load_scale"),
+    (lambda p: p.pop("estimate_min"), "estimate_min"),
+    (lambda p: p.update(surprise=1), "surprise"),
+    (lambda p: p["feeders"].update(T9={"label": "zz", "mv_kv": 1.0}), "T9"),
+    (lambda p: p["feeders"].pop("T3"), "T3"),
+    (lambda p: p["feeders"]["T1"].update(color="red"), "T1"),
+    (lambda p: p["feeders"]["T1"].update(label="fb-x"), "unique"),
+    (lambda p: p["feeders"]["T1"].update(label="a b"), "label"),
+    (lambda p: p["estimate_min"].pop("S-{feeder}-prodist"), "S-{feeder}-prodist"),
+    (lambda p: p["estimate_min"].update({"Z-{feeder}": 1}), "Z-{feeder}"),
+    (lambda p: p.update(bdgd_load_factor=1.5), "bdgd_load_factor"),
+    (lambda p: p.update(bdgd_vk_percent=OWNER), "bdgd_vk_percent"),
+    (lambda p: p.update(keep_bdgd_ids="yes"), "keep_bdgd_ids"),
+    (lambda p: p.update(schema_version=2), "schema_version"),
+    (lambda p: p.update(selection_rule=OWNER), "selection_rule"),
+    (lambda p: p["estimate_min"].update({"S-{feeder}-prodist": 0}), "estimate_min"),
+])
+def test_bad_params_fail_with_the_key_named(files: dict[str, Path], capsys: pytest.CaptureFixture[str],
+                                            mutate: Any, needle: str) -> None:
+    params = _params()
+    mutate(params)
+    _write(files["params"], params)
+    assert _run(files) == 2
+    assert needle in capsys.readouterr().err and not files["out"].exists()
+
+
+def test_params_file_missing_or_not_json_is_a_clear_error(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    files["params"].write_text("{not json", encoding="utf-8")
+    assert _run(files) == 2 and "params" in capsys.readouterr().err
+    files["params"] = files["params"].with_name("absent.json")
+    assert _run(files) == 2
+
+
+def test_params_do_not_override_a_value_already_filled_in_the_protocol(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _base()
+    proto["feeders"]["list"][0]["label"] = "preset"
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and "preset" in capsys.readouterr().err
+    params = _params()
+    params["feeders"]["T1"]["label"] = "preset"
+    _write(files["params"], params)
+    assert "S-preset-prodist" in [r["name"] for r in _built(files)["runs"]]
+
+
+@pytest.mark.parametrize("kv", [0.4, 0.416, 0.23, 13.8, OWNER])
+def test_a_feeder_whose_kv_has_no_pair_is_refused_not_guessed(files: dict[str, Path], capsys: pytest.CaptureFixture[str], kv: Any) -> None:
+    proto = _base()
+    proto["feeders"]["list"][0]["lv_kv"] = kv
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and not files["out"].exists()
+    assert "T1" in capsys.readouterr().err
+
+
+def test_pair_table_uses_pairs_the_study_script_accepts() -> None:
+    from gridsense_sim.hosting_capacity.limits import PRODIST_M8_BT_BY_NOMINAL
+    assert builder.PAIR_BY_LV_KV == {0.22: (127, 220), 0.38: (220, 380)}
+    assert set(builder.PAIR_BY_LV_KV.values()) <= set(PRODIST_M8_BT_BY_NOMINAL)
+
+
+def test_a_template_pair_that_differs_from_the_feeder_is_an_error(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _base()
+    proto["feeders"]["list"][1]["lv_kv"] = 0.22                               # T2 becomes 127/220 but Q-ll says 220/380
+    proto["groups"][0].pop("feeder_subset")
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and "Q-" in capsys.readouterr().err
+
+
+def test_a_pair_on_a_stochastic_template_is_an_error(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = copy.deepcopy(_base())
+    proto["groups"][3]["runs"][1]["args_template"] += ["--nominal-pair", "127/220"]
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and "deterministic" in capsys.readouterr().err
+
+
+def test_a_placeholder_after_an_unknown_option_is_an_error(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _base()
+    proto["groups"][2]["runs"][0]["args_template"] += ["--mystery", OWNER]
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and "--mystery" in capsys.readouterr().err

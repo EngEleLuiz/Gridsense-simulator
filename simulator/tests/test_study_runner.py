@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import pyarrow.parquet as pq
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 import run_hosting_capacity_study as study  # noqa: E402
@@ -118,3 +119,19 @@ def test_invalid_arguments_fail_before_any_power_flow(monkeypatch) -> None:
 def test_payload_carries_resolved_flag() -> None:
     for rec in _records():
         assert json.loads(rec["raw_value"])["resolved"] is True
+
+
+def test_row_params_carry_the_transformer_rating_in_kva(tmp_path) -> None:
+    """H-BR3 reads the rating from the result row: the study CLI records it in ``params``, additively."""
+    from gridsense_sim.networks import make_network
+
+    trafo = make_network("cigre_lv").trafo
+    expected = float((trafo["sn_mva"] * trafo["parallel"]).sum()) * 1000.0     # read from the network
+    assert expected > 0
+    study.main(["--network", "cigre_lv", "--methods", "deterministic", "--framework", "prodist_m8_bt",
+                "--output-dir", str(tmp_path)])
+    rows = pq.read_table(next(tmp_path.rglob("*.parquet"))).to_pylist()
+    payload = json.loads(rows[0]["raw_value"])
+    assert payload["params"]["transformer_rating_kva"] == pytest.approx(expected)
+    assert "transformer_rating_kva" not in payload          # no new top-level field: only params grows
+    assert list(payload["params"])[-1] == "transformer_rating_kva"        # appended: existing order unchanged
