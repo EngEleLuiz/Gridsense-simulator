@@ -426,6 +426,23 @@ def _network_default_source_vm_pu(
     return float(values[0]) if values else None
 
 
+def _transformer_rating_kva(factory: Callable[[], pp.pandapowerNet]) -> float | None:
+    """Rated power of the network's transformer(s) in kVA: ``sum(sn_mva * parallel) * 1000``.
+
+    Stored in the ``params`` of every row so that an analysis can read the rating from the result
+    (H-BR3 compares the binding constraint with it). ``None`` when the network has no two-winding
+    transformer or the factory fails: provenance must never block a run.
+    """
+    try:
+        trafo = factory().trafo
+        if trafo.empty:
+            return None
+        parallel = trafo["parallel"] if "parallel" in trafo.columns else 1
+        return round(float((trafo["sn_mva"] * parallel).sum()) * 1000.0, 6)
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def build_records(
     network_name: str,
     methods: list[str],
@@ -1109,6 +1126,11 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
             net.ext_grid["vm_pu"] = args.source_vm_pu
         return net
 
+    rating_info: dict[str, Any] = {}
+    rating_kva = _transformer_rating_kva(network_factory)
+    if rating_kva is not None:      # protocol v6, H-BR3: the binding constraint is read against this rating
+        rating_info = {"transformer_rating_kva": rating_kva}
+
     return build_records(
         network_name=args.network,
         network_factory=network_factory,
@@ -1135,7 +1157,7 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
         context_info={**source_info, **trafo_info, "existing_pv": args.existing_pv, "run_label": args.run_label,
                       "network_kind": NETWORKS[args.network].kind,
                       "network_country": NETWORKS[args.network].country,
-                      "network_source": NETWORKS[args.network].source},
+                      "network_source": NETWORKS[args.network].source, **rating_info},
     )
 
 

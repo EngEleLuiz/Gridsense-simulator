@@ -30,6 +30,15 @@ not in the stored payload (only its order-statistic CI), so the bootstrap
 interval of a stochastic row appears only when the payload carries
 ``scenario_lambdas``; the report says so instead of inventing an interval.
 
+Brazilian hypotheses (protocol v6)
+----------------------------------
+With a protocol that names the groups Q to X (``Q_br_voltage_base`` ... ``X_br_power_factor``), the
+report adds the H-BR section: per hypothesis a decision (``supported``, ``not supported``, ``no result``
+when a needed run is missing, ``indeterminate`` where the frozen text leaves the case open, ``untested``
+for H-BR2 and H-BR6) with the numbers behind it, in ``tables.md``, in ``analysis.json`` under
+``hypotheses_br`` and as one line per hypothesis on stdout. The transformer rating that H-BR3 needs is
+read from ``params.transformer_rating_kva`` of the S-group rows.
+
 Reading the output
 ------------------
 * A capacity is the lower end of a bracket of width ``tolerance``; differences
@@ -632,6 +641,437 @@ def ranking_stability(sens_rows: list[dict], threshold: float | None, source: st
             "levels": out, "factors": factors}
 
 
+# --------------------------------------------------------------------------- H-BR (protocol v6)
+# The Brazilian hypotheses H-BR1 to H-BR6 of docs/HYPOTHESES.md (frozen 2026-12-06, DEV-18). The metric and the
+# decision rule of each are quoted below by id and implemented as written; where the frozen text leaves a case
+# open, the result is "indeterminate" with the numbers, never a guess. A missing result is "no result".
+BR_GROUPS = {"Q": "Q_br_voltage_base", "R": "R_br_qsts_duration", "S": "S_br_binding_constraint",
+             "T": "T_br_allocation", "U": "U_br_trafo_limit", "V": "V_br_operating_point",
+             "W": "W_br_source_voltage", "X": "X_br_power_factor"}
+BR_SWEEP_GROUPS = ("U_br_trafo_limit", "V_br_operating_point", "W_br_source_voltage", "X_br_power_factor")
+# Run-name templates of protocol/protocol-v6.json (name_template of each group); a test compares them.
+BR_RUN_TEMPLATES: dict[str, dict[str, str]] = {
+    "Q_br_voltage_base": {"phase_neutral": "Q-{feeder}-m8-phase-neutral", "line_line": "Q-{feeder}-m8-line-line"},
+    "S_br_binding_constraint": {"base": "S-{feeder}-prodist"},
+    "T_br_allocation": {"det": "T-{feeder}-prodist-det", "stoch": "T-{feeder}-prodist-stoch",
+                        "adopt0.1-0.4": "T-{feeder}-prodist-adopt0.1-0.4",
+                        "adopt0.7-1.0": "T-{feeder}-prodist-adopt0.7-1.0", "n200": "T-{feeder}-prodist-n200"},
+    "U_br_trafo_limit": {"sweep": "U-{feeder}-prodist-{level}"},
+    "V_br_operating_point": {"sweep": "V-{feeder}-prodist-x{level}"},
+    "W_br_source_voltage": {"sweep": "W-{feeder}-prodist-{level}"},
+    "X_br_power_factor": {"sweep": "X-{feeder}-prodist-{level}"},
+}
+BR_ADOPTION_VARIANTS = ("adopt0.1-0.4", "adopt0.7-1.0", "n200")
+H3_ALPHA = 0.10                      # "alpha equal to the H3 value": H3 is the stochastic p10
+LV_380_220, LV_220_127 = "380/220 V", "127/220 V"
+BR_FROZEN = {
+    "H-BR1": {"statement": "On a 380/220 V feeder, reading the Module 8 band on the 220 V phase-neutral base "
+                           "instead of the 380 V line-line base changes the deterministic capacity",
+              "metric": "difference of the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`, "
+                        "per feeder",
+              "rule": "supported if the difference exceeds the resolution in every 380/220 V feeder; "
+                      "reported with its sign",
+              "run_groups": ["Q_br_voltage_base"]},
+    "H-BR2": {"statement": "Allowing DRP and DRC within the Module 8 limits raises the QSTS capacity above the "
+                           "zero-tolerance capacity on Brazilian feeders, as H1 states for the SimBench grids",
+              "metric": "g as defined in H1, per feeder, on the documented series",
+              "rule": "supported if g exceeds the resolution in every feeder; if in some feeders only, those "
+                      "are named",
+              "run_groups": ["R_br_qsts_duration"]},
+    "H-BR3": {"statement": "The binding constraint depends on the transformer rating: the feeder with the "
+                           "smallest transformer is thermally bound and the feeder with the largest is voltage "
+                           "bound",
+              "metric": "kind of binding constraint of the deterministic run, against transformer rating, "
+                        "per feeder",
+              "rule": "supported only if both ends of the ordering hold; any other pattern is reported as not "
+                      "supported, with the rating and constraint of every feeder",
+              "run_groups": ["S_br_binding_constraint"]},
+    "H-BR4": {"statement": "Load-proportional allocation is not conservative on Brazilian feeders either: the "
+                           "stochastic capacity at alpha equal to the H3 value is below the deterministic one at "
+                           "the same operating point",
+              "metric": "as H3: relative difference of both rows, and the upper end of the 95 % interval of the "
+                        "stochastic one",
+              "rule": "supported if the stochastic capacity is lower by more than the resolution and the upper "
+                      "end of its interval is below the deterministic capacity, in every feeder",
+              "run_groups": ["T_br_allocation"]},
+    "H-BR5": {"statement": "The ranking of the Brazilian feeders by capacity is stable under the sensitivities "
+                           "of checklist A5",
+              "metric": "rank of each feeder under the transformer-limit, operating-point, source-voltage and "
+                        "power-factor sweeps",
+              "rule": "the conclusion is qualified if the ranking changes in any sweep; a change of level alone "
+                      "is reported as the cost of the assumption",
+              "run_groups": list(BR_SWEEP_GROUPS)},
+    "H-BR6": {"statement": "Single-phase and two-phase connections change the capacity relative to the balanced "
+                           "equivalent",
+              "metric": "capacity of an unbalanced build against the balanced equivalent",
+              "rule": "not testable with the current loader; kept so that it is not added after seeing a result",
+              "run_groups": []},
+}
+BR_H2_REASON = ("untested: the QSTS runs need a documented per-consumer series built from the typical curves, "
+                "and that construction is not implemented (BDGD has no per-consumer series)")
+BR_H6_REASON = ("untested: capacity of an unbalanced build against the balanced equivalent needs an unbalanced "
+                "BDGD build, which does not exist")
+BR_H1_CAVEAT = ("the assignment of the Table 5 columns to line-line and phase-neutral is inferred from the nominal "
+                "designation (DEV-08, DEV-13), and the two arms differ through --nominal-pair (DEV-20)")
+BR_GENERAL_CAVEAT = ("balanced equivalent of each feeder; BDGD holds registers and typical curves, not "
+                     "measurements; three feeders give a count, not a significance level")
+
+
+def _template_regex(template: str) -> re.Pattern[str]:
+    out = []
+    for part in re.split(r"(\{feeder\}|\{level\})", template):
+        out.append({"{feeder}": r"(?P<feeder>.+)", "{level}": r"(?P<level>[^-]+)"}.get(part, re.escape(part)))
+    return re.compile("^" + "".join(out) + "$")
+
+
+_BR_PATTERNS = [(g, role, _template_regex(t)) for g, roles in BR_RUN_TEMPLATES.items() for role, t in roles.items()]
+
+
+def match_br_run(run: str) -> tuple[str, str, str, str | None] | None:
+    """``(group, role, feeder, level text)`` of a protocol v6 run name, or None when it is not one."""
+    for group, role, pattern in _BR_PATTERNS:
+        m = pattern.match(run)
+        if m:
+            return group, role, m.group("feeder"), m.groupdict().get("level")
+    return None
+
+
+def is_br_protocol(protocol: dict | None) -> bool:
+    return any(str(g.get("hypothesis", "")).startswith("H-BR") or g.get("group") in BR_GROUPS.values()
+               for g in (protocol or {}).get("groups", []))
+
+
+def load_transformer_ratings(directory: str | Path) -> dict[tuple[str, str], float]:
+    """``(run name, method) -> transformer_rating_kva`` of the latest row of each run (same rule as ``load_results``).
+
+    The rating is written by ``scripts/run_hosting_capacity_study.py`` into the ``params`` of each row; a
+    row without it (an older row) has no entry.
+    """
+    import pyarrow.parquet as pq
+
+    latest: dict[tuple[str, str], tuple[str, float | None]] = {}
+    for path in sorted(Path(directory).rglob("*.parquet")):
+        for row in pq.read_table(path).to_pylist():
+            params = json.loads(row["raw_value"]).get("params") or {}
+            label = params.get("run_label") or ""
+            run = label.partition("/")[2] if "/" in label else label
+            key = (run or f"<unlabelled:{row['network']}>", row["method"])
+            stamp = row.get("run_timestamp", "")
+            value = params.get("transformer_rating_kva")
+            ok = isinstance(value, (int, float)) and not isinstance(value, bool) and 0 < value < float("inf")
+            if key not in latest or stamp > latest[key][0]:
+                latest[key] = (stamp, float(value) if ok else None)
+    return {k: v for k, (_, v) in latest.items() if v is not None}
+
+
+def _lv_class(lv_kv) -> str | None:
+    """Secondary voltage class of a feeder from its recorded kV (line-to-line); None when not recorded."""
+    if isinstance(lv_kv, bool) or not isinstance(lv_kv, (int, float)):
+        return None
+    for kv, label in ((0.38, LV_380_220), (0.22, LV_220_127)):
+        if abs(lv_kv - kv) < 1e-6:
+            return label
+    return None
+
+
+def _br_feeders(protocol: dict | None, records: Records) -> list[dict]:
+    """Feeders of the protocol (list order) followed by feeders that only appear in the results or the run list."""
+    out: dict[str, dict] = {}
+    for f in ((protocol or {}).get("feeders") or {}).get("list", []):
+        label = str(f.get("label") or "")
+        key = label if label and not label.startswith("<OWNER") else str(f.get("transformer_id") or "")
+        if key:
+            out[key] = {"feeder": key, "lv_kv": f.get("lv_kv"), "secondary": _lv_class(f.get("lv_kv"))}
+    seen = {m[2] for m in (match_br_run(run) for run, _ in records) if m}
+    seen |= {m[2] for m in (match_br_run(r.get("name", "")) for r in (protocol or {}).get("runs", [])) if m}
+    for key in sorted(seen - set(out)):
+        out[key] = {"feeder": key, "lv_kv": None, "secondary": None}
+    return list(out.values())
+
+
+def _br_level_key(text: str) -> float | str:
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def _capacity_of(records: Records, run: str, method: str, used: dict[str, str]) -> tuple[float | None, str | None]:
+    """The capacity of a run and, when there is none, why (missing, failed or censored). Records caveats of used rows."""
+    rec = records.get((run, method))
+    if rec is None:
+        return None, f"no result for run {run} ({method})"
+    value = lam(rec)
+    if value is None:
+        return None, f"run {run} ({method}) has no capacity: {not_citable_reason(rec) or 'no capacity recorded'}"
+    notes = [r for r in (not_citable_reason(rec), *caveats(rec)) if r]
+    if notes:
+        used[run] = "; ".join(notes)
+    return value, None
+
+
+def _combine(statuses: list[str]) -> str:
+    """Decision over feeders (or levels) for a rule of the form 'in every ...': nothing definite while any is open."""
+    if not statuses or "no_result" in statuses:
+        return "no result"
+    if "indeterminate" in statuses:
+        return "indeterminate"
+    return "not supported" if "against" in statuses else "supported"
+
+
+def _br1(records: Records, feeders: list[dict], tol: float, used: dict[str, str]) -> dict:
+    # H-BR1 metric: difference of the capacity under prodist_m8_drp_drc (phase-neutral arm) and
+    # prodist_m8_drp_drc_380v (line-line arm), per feeder; sign = phase-neutral minus line-line.
+    # H-BR1 rule: supported if the difference exceeds the resolution in every 380/220 V feeder.
+    rows = []
+    for f in feeders:
+        arms = {role: t.format(feeder=f["feeder"]) for role, t in BR_RUN_TEMPLATES["Q_br_voltage_base"].items()}
+        has_q = any((run, "deterministic") in records for run in arms.values())
+        row = {"feeder": f["feeder"], "secondary": f["secondary"] or "not recorded"}
+        if f["secondary"] == LV_220_127:
+            rows.append({**row, "status": "not_applicable", "reason": "not a 380/220 V feeder"})
+            continue
+        if f["secondary"] is None and not has_q:
+            rows.append({**row, "status": "indeterminate", "reason": "secondary voltage of the feeder is not "
+                         "recorded and it has no group Q run, so whether H-BR1 covers it cannot be decided"})
+            continue
+        pn, why_pn = _capacity_of(records, arms["phase_neutral"], "deterministic", used)
+        ll, why_ll = _capacity_of(records, arms["line_line"], "deterministic", used)
+        if pn is None or ll is None:
+            rows.append({**row, "status": "no_result", "reason": "; ".join(w for w in (why_pn, why_ll) if w)})
+            continue
+        diff = pn - ll
+        exceeds = abs(diff) > tol + 1e-12
+        rows.append({**row, "status": "supports" if exceeds else "against", "lambda_phase_neutral": pn,
+                     "lambda_line_line": ll, "difference": diff, "relative_difference": diff / ll if ll > 0 else None,
+                     "sign": "positive" if diff > 0 else "negative" if diff < 0 else "zero",
+                     "exceeds_resolution": exceeds})
+    scoped = [r for r in rows if r["status"] != "not_applicable"]
+    decision = _combine([r["status"] for r in scoped]) if scoped else "indeterminate"
+    reason = None if scoped else "no 380/220 V feeder in the protocol"
+    return {"decision": decision, "reason": reason, "feeders": rows, "caveats": [BR_H1_CAVEAT]}
+
+
+def _br3(records: Records, ratings: dict[tuple[str, str], float], feeders: list[dict], used: dict[str, str]) -> dict:
+    # H-BR3 metric: kind of binding constraint of the deterministic run (group S), against transformer rating.
+    # H-BR3 rule: supported only if both ends of the ordering hold (smallest transformer thermally bound, largest
+    # voltage bound); any other pattern is not supported, with the rating and constraint of every feeder.
+    rows = []
+    for f in feeders:
+        run = BR_RUN_TEMPLATES["S_br_binding_constraint"]["base"].format(feeder=f["feeder"])
+        cap, why = _capacity_of(records, run, "deterministic", used)
+        rating = ratings.get((run, "deterministic"))
+        rec = records.get((run, "deterministic"))
+        row = {"feeder": f["feeder"], "run": run, "rating_kva": rating, "lambda": cap,
+               "binding": rec.binding if rec else None, "constraint": binding_family(rec.binding) if rec else None}
+        if cap is None:
+            rows.append({**row, "status": "no_result", "reason": why})
+        elif rating is None:
+            rows.append({**row, "status": "no_result", "reason": f"row of run {run} carries no "
+                         "transformer_rating_kva (rows written before the field was added)"})
+        else:
+            rows.append({**row, "status": "ok"})
+    status = [r["status"] for r in rows]
+    if not rows or "no_result" in status:
+        return {"decision": "no result", "reason": "; ".join(r["reason"] for r in rows if r.get("reason")) or
+                "no feeder", "feeders": rows, "caveats": []}
+    ordered = sorted(rows, key=lambda r: r["rating_kva"])
+    lo, hi = ordered[0], ordered[-1]
+    base = {"feeders": rows, "caveats": []}
+    if len(rows) < 3:
+        return {**base, "decision": "indeterminate", "reason": f"{len(rows)} feeder(s) with a rating and a constraint: "
+                "the frozen text speaks of the smallest and the largest transformer of the feeders and withdraws the "
+                "section below three feeders, so no ordering is decided"}
+    ties = [r["feeder"] for r in rows if r["rating_kva"] in (lo["rating_kva"], hi["rating_kva"])]
+    if lo["rating_kva"] == hi["rating_kva"] or len(ties) > 2:
+        return {**base, "decision": "indeterminate", "reason": "the smallest or the largest rating is shared by "
+                f"several feeders ({', '.join(ties)}): 'the feeder with the smallest/largest transformer' is not "
+                "unique"}
+    other = [r["feeder"] for r in (lo, hi) if r["constraint"] not in ("thermal", "voltage")]
+    if other:
+        return {**base, "decision": "indeterminate", "reason": "the binding constraint of the end feeder(s) "
+                f"{', '.join(other)} is neither thermal nor voltage"}
+    holds = lo["constraint"] == "thermal" and hi["constraint"] == "voltage"
+    return {**base, "decision": "supported" if holds else "not supported", "reason": None,
+            "smallest": lo["feeder"], "largest": hi["feeder"]}
+
+
+def _br4(records: Records, feeders: list[dict], tol: float, alpha: float, used: dict[str, str]) -> dict:
+    # H-BR4 metric: as H3, the relative difference of the stochastic and the deterministic row, and the upper end of
+    # the 95 % interval of the stochastic one. H-BR4 rule: supported if the stochastic capacity is lower by more than
+    # the resolution and the upper end of its interval is below the deterministic capacity, in every feeder.
+    t = BR_RUN_TEMPLATES["T_br_allocation"]
+    rows = []
+    for f in feeders:
+        det_run, sto_run = t["det"].format(feeder=f["feeder"]), t["stoch"].format(feeder=f["feeder"])
+        det, why_d = _capacity_of(records, det_run, "deterministic", used)
+        sto, why_s = _capacity_of(records, sto_run, "stochastic", used)
+        row = {"feeder": f["feeder"]}
+        if det is None or sto is None:
+            rows.append({**row, "status": "no_result", "reason": "; ".join(w for w in (why_d, why_s) if w)})
+            continue
+        rec = records[(sto_run, "stochastic")]
+        row.update({"lambda_deterministic": det, "lambda_stochastic": sto, "alpha": rec.alpha,
+                    "stochastic_ci": [rec.ci_low, rec.ci_high],
+                    "relative_difference": (sto - det) / det if det > 0 else None})
+        if rec.alpha is None or abs(rec.alpha - alpha) > 1e-9:
+            rows.append({**row, "status": "indeterminate", "reason": f"the stochastic row has alpha {rec.alpha}, "
+                         f"not the H3 value {alpha:g}"})
+        elif rec.ci_high is None:
+            rows.append({**row, "status": "indeterminate", "reason": "the stochastic row stores no upper end of "
+                         "its interval"})
+        else:
+            lower = det - sto > tol + 1e-12
+            below = rec.ci_high < det
+            rows.append({**row, "status": "supports" if lower and below else "against",
+                         "lower_by_more_than_resolution": lower, "ci_high_below_deterministic": below})
+        check = {}                              # adoption-range check of group J, repeated: reported, not decided on
+        for variant in BR_ADOPTION_VARIANTS:
+            run = t[variant].format(feeder=f["feeder"])
+            v, _ = _capacity_of(records, run, "stochastic", used)
+            vrec = records.get((run, "stochastic"))
+            ci_high = vrec.ci_high if vrec else None
+            holds = None if v is None or ci_high is None else (det - v > tol + 1e-12 and ci_high < det)
+            check[variant] = {"lambda_stochastic": v, "ci_high": ci_high, "direction_holds": holds}
+        rows[-1]["adoption_check"] = check
+    return {"decision": _combine([r["status"] for r in rows]),
+            "reason": "; ".join(r["reason"] for r in rows if r.get("reason")) or None,
+            "feeders": rows, "caveats": []}
+
+
+def _rank_comparison(base: dict[str, float], level: dict[str, float], tol: float) -> tuple[str, list[str], list[str]]:
+    """``changed`` when two feeders swap order by more than the resolution in both rankings; ``indeterminate`` when
+    the only differences are a pair that is a tie (at or below the resolution) in one ranking and ordered in the
+    other; ``unchanged`` otherwise. Returns the state and the pairs behind it."""
+    swapped: list[str] = []
+    tie_moved: list[str] = []
+    names = sorted(base)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            ob = 0 if abs(base[a] - base[b]) <= tol + 1e-12 else (1 if base[a] > base[b] else -1)
+            ol = 0 if abs(level[a] - level[b]) <= tol + 1e-12 else (1 if level[a] > level[b] else -1)
+            if ob * ol == -1:
+                swapped.append(f"{a}/{b}")
+            elif ob != ol:
+                tie_moved.append(f"{a}/{b}")
+    return ("changed" if swapped else "indeterminate" if tie_moved else "unchanged"), swapped, tie_moved
+
+
+def _br5(records: Records, protocol: dict | None, feeders: list[dict], tol: float, used: dict[str, str]) -> dict:
+    # H-BR5 metric: rank of each feeder under the transformer-limit (U), operating-point (V), source-voltage (W)
+    # and power-factor (X) sweeps, against its rank at the base level (the run of group S).
+    # H-BR5 rule: the conclusion is qualified if the ranking changes in any sweep; a change of level alone is
+    # reported as the cost of the assumption.
+    names = [f["feeder"] for f in feeders]
+    base_run = BR_RUN_TEMPLATES["S_br_binding_constraint"]["base"]
+    base: dict[str, float] = {}
+    base_missing: list[str] = []
+    for n in names:
+        v, why = _capacity_of(records, base_run.format(feeder=n), "deterministic", used)
+        if v is None:
+            base_missing.append(why or n)
+        else:
+            base[n] = v
+    expected: dict[str, dict[float | str, str]] = {g: {} for g in BR_SWEEP_GROUPS}   # from an expanded run list
+    for r in (protocol or {}).get("runs", []):
+        m = match_br_run(r.get("name", ""))
+        if m and m[0] in expected and m[3] is not None:
+            expected[m[0]].setdefault(_br_level_key(m[3]), m[3])
+    groups = []
+    for group in BR_SWEEP_GROUPS:
+        template = BR_RUN_TEMPLATES[group]["sweep"]
+        levels = dict(expected[group])
+        runs: dict[tuple[str, float | str], str] = {}
+        for run, method in records:
+            m = match_br_run(run)
+            if m and m[0] == group and method == "deterministic":
+                levels.setdefault(_br_level_key(m[3]), m[3])
+                runs[(m[2], _br_level_key(m[3]))] = run
+        level_rows = []
+        for key in sorted(levels, key=lambda k: (isinstance(k, str), k)):
+            lvl: dict[str, float] = {}
+            problems: list[str] = list(base_missing)
+            for n in names:
+                run = runs.get((n, key)) or template.format(feeder=n, level=levels[key])
+                v, why = _capacity_of(records, run, "deterministic", used)
+                if v is None:
+                    problems.append(why or run)
+                else:
+                    lvl[n] = v
+            row = {"level": key, "capacities": lvl, "capacities_base": dict(base)}
+            common = sorted(set(lvl) & set(base))
+            if problems:
+                row.update(status="no_result", reason="; ".join(problems))
+            elif len(common) < 2:
+                row.update(status="indeterminate", reason="fewer than two feeders: no ranking")
+            else:
+                state, swapped, tie_moved = _rank_comparison(base, lvl, tol)
+                b, lv = {n: base[n] for n in common}, {n: lvl[n] for n in common}
+                row.update(status={"changed": "against", "unchanged": "supports", "indeterminate":
+                                   "indeterminate"}[state], ranking=state, swapped_pairs=swapped,
+                           tie_moved_pairs=tie_moved, rank_base=competition_ranks(b), rank_level=competition_ranks(lv),
+                           capacity_change={n: (lv[n] - b[n]) / b[n] if b[n] > 0 else None for n in common})
+                if state == "indeterminate":
+                    row["reason"] = ("a pair of feeders is a tie (difference at or below the resolution) in one "
+                                     f"ranking and ordered in the other: {', '.join(tie_moved)}")
+            level_rows.append(row)
+        statuses = [r["status"] for r in level_rows]
+        groups.append({"group": group, "decision": "no result" if not level_rows else _combine(statuses),
+                       "levels": level_rows,
+                       "reason": "no run of this group has a result" if not level_rows else None})
+    decisions = [g["decision"] for g in groups]
+    if "no result" in decisions:
+        decision = "no result"
+    elif "indeterminate" in decisions:
+        decision = "indeterminate"
+    else:
+        decision = "not supported" if "not supported" in decisions else "supported"
+    note = ("'supported' means the ranking is unchanged in every sweep; 'not supported' means it changes in at "
+            "least one, so the conclusion is qualified. A change of capacity without a change of ranking is the "
+            "cost of the assumption and is listed per level (capacity_change).")
+    return {"decision": decision, "reason": None, "groups": groups, "caveats": [note]}
+
+
+def hypotheses_br(records: Records, protocol: dict | None, tolerance: float,
+                  ratings: dict[tuple[str, str], float] | None = None) -> dict:
+    """Evaluate H-BR1 to H-BR6 of docs/HYPOTHESES.md on whatever protocol v6 runs exist.
+
+    Every hypothesis gets a ``decision``: ``supported``, ``not supported``, ``no result`` (a needed run is
+    missing or has no capacity: nothing is claimed), ``indeterminate`` (the frozen text leaves the case open; the
+    numbers are listed) or ``untested`` (H-BR2, H-BR6). Over feeders a definite decision needs every feeder to be
+    definite.
+    """
+    fixed = (protocol or {}).get("fixed_parameters") or {}
+    alpha = float(fixed.get("stochastic_alpha", H3_ALPHA))
+    feeders = _br_feeders(protocol, records)
+    used: dict[str, str] = {}
+    results = {
+        "H-BR1": _br1(records, feeders, tolerance, used),
+        "H-BR2": {"decision": "untested", "reason": BR_H2_REASON, "caveats": []},
+        "H-BR3": _br3(records, ratings or {}, feeders, used),
+        "H-BR4": _br4(records, feeders, tolerance, alpha, used),
+        "H-BR5": _br5(records, protocol, feeders, tolerance, used),
+        "H-BR6": {"decision": "untested", "reason": BR_H6_REASON, "caveats": []},
+    }
+    for group in (protocol or {}).get("groups", []):           # the reason is the protocol's own where it states one
+        if group.get("group") == BR_GROUPS["R"] and group.get("runner_gap"):
+            results["H-BR2"]["reason"] = f"{BR_H2_REASON}. Protocol: {group['runner_gap']}"
+    for item in (protocol or {}).get("untested", []):
+        if item.get("hypothesis") == "H-BR6" and item.get("reason"):
+            results["H-BR6"]["reason"] = f"untested: {item['reason']}"
+    out = []
+    for hid, r in results.items():
+        out.append({"id": hid, **BR_FROZEN[hid], **r})
+    n_listed = len(feeders)
+    return {"protocol": (protocol or {}).get("id"), "tolerance": tolerance, "alpha_h3": alpha,
+            "n_feeders": n_listed, "feeders": [{k: f[k] for k in ("feeder", "lv_kv", "secondary")} for f in feeders],
+            "fewer_than_three_feeders": n_listed < 3,
+            "notes": [BR_GENERAL_CAVEAT] + (["fewer than three feeders: the frozen section is withdrawn when fewer "
+                                              "than three remain after the exclusions (docs/HYPOTHESES.md)"]
+                                             if n_listed < 3 else []),
+            "rows_with_caveats": dict(sorted(used.items())), "hypotheses": out}
+
+
 # --------------------------------------------------------------------------- output
 def md_table(headers: list[str], rows: list[list[str]]) -> str:
     lines = ["| " + " | ".join(headers) + " |", "|" + "|".join("---" for _ in headers) + "|"]
@@ -715,9 +1155,71 @@ def render_markdown(a: dict) -> str:
                            fmt(r["lambda"]) if r["lambda"] is not None else r["status"],
                            fmt(r["lambda_baseline"]) if r["lambda_baseline"] is not None else r["status_baseline"],
                            r["effect_cell"], r["binding"] or "-"] for r in a["sensitivity"]]), ""]
+    out += render_hbr(a.get("hypotheses_br"))
     out += render_ranking_stability(a.get("ranking_stability"))
     out += render_statistical_reporting(a.get("statistical_reporting"))
     return "\n".join(out) + "\n"
+
+
+def _br_numbers(h: dict) -> str:
+    """One line of the numbers behind the decision of an H-BR hypothesis."""
+    if h["decision"] == "untested":
+        return h["reason"]
+    parts: list[str] = []
+    if h["id"] == "H-BR1":
+        for r in h["feeders"]:
+            if "difference" in r:
+                parts.append(f"{r['feeder']} ({r['secondary']}): phase-neutral {fmt(r['lambda_phase_neutral'])} - "
+                             f"line-line {fmt(r['lambda_line_line'])} = {r['difference']:+.3f} ({r['sign']}), "
+                             f"{'exceeds' if r['exceeds_resolution'] else 'within'} the resolution")
+            else:
+                parts.append(f"{r['feeder']} ({r['secondary']}): {r['status'].replace('_', ' ')}"
+                             + (f" ({r['reason']})" if r.get("reason") else ""))
+    elif h["id"] == "H-BR3":
+        for r in h["feeders"]:
+            parts.append(f"{r['feeder']}: {fmt(r['rating_kva'], 1)} kVA, "
+                         f"{r['constraint'] or 'no constraint'} ({r['binding'] or '-'})"
+                         + (f" [{r['reason']}]" if r.get("reason") else ""))
+    elif h["id"] == "H-BR4":
+        for r in h["feeders"]:
+            if "lambda_stochastic" in r:
+                parts.append(f"{r['feeder']}: stochastic {fmt(r['lambda_stochastic'])} vs deterministic "
+                             f"{fmt(r['lambda_deterministic'])} ({pct(r['relative_difference'])}), "
+                             f"upper end of the interval {fmt(r['stochastic_ci'][1])}"
+                             + (f" [{r['reason']}]" if r.get("reason") else ""))
+            else:
+                parts.append(f"{r['feeder']}: no result ({r['reason']})")
+    else:
+        for g in h["groups"]:
+            changed = [str(lv["level"]) for lv in g["levels"] if lv["status"] == "against"]
+            parts.append(f"{g['group']}: {g['decision']}" + (f", ranking changes at {', '.join(changed)}"
+                                                             if changed else "")
+                         + ("" if g["levels"] else " (no results)"))
+    return "; ".join(parts) or (h.get("reason") or "-")
+
+
+def render_hbr(h: dict | None) -> list[str]:
+    if not h:
+        return []
+    out = ["## H-BR checks (protocol v6)", "",
+           "Metric and decision rule are those of the frozen H-BR section of `docs/HYPOTHESES.md`, quoted per row "
+           f"in `analysis.json`. Search resolution {h['tolerance']}: a difference at or below it is a tie and counts "
+           "as no support. `no result` means a needed run is missing or has no capacity, so nothing is claimed; "
+           "`indeterminate` means the frozen text leaves the case open. Feeders: "
+           + (", ".join(f"{f['feeder']} ({f['secondary'] or 'secondary not recorded'})" for f in h["feeders"])
+              or "none") + ".", "",
+           md_table(["id", "decision", "numbers"],
+                    [[x["id"], x["decision"], _br_numbers(x)] for x in h["hypotheses"]]), ""]
+    for x in h["hypotheses"]:
+        if x["decision"] in ("indeterminate", "no result") and x.get("reason"):
+            out.append(f"* {x['id']} ({x['decision']}): {x['reason']}")
+        for c in x["caveats"]:
+            out.append(f"* {x['id']}: {c}")
+    out += [f"* {n}" for n in h["notes"]]
+    if h["rows_with_caveats"]:
+        out.append("* Rows used above that carry a caveat or are not citable: "
+                   + "; ".join(f"{k} ({v})" for k, v in h["rows_with_caveats"].items()) + ".")
+    return out + [""]
 
 
 def render_ranking_stability(rs: dict | None) -> list[str]:
@@ -981,6 +1483,8 @@ def analyze(results_dir: Path, protocol: dict | None, tolerance: float, seed: in
     }
     a["statistical_reporting"] = statistical_reporting(records, groups, a["weekly"], a["hypotheses"], seed, n_boot,
                                                        headline or set(), tolerance)
+    if is_br_protocol(protocol):
+        a["hypotheses_br"] = hypotheses_br(records, protocol, tolerance, load_transformer_ratings(results_dir))
     if sensitivity_dir is not None and sensitivity_protocol is not None:
         sens = load_results(sensitivity_dir)
         a["sensitivity"] = sensitivity_table(sensitivity_protocol, sens, records, tolerance)
@@ -1071,6 +1575,8 @@ def main(argv: list[str] | None = None) -> int:
     inv = a["inventory"]
     print(f"{inv['n_rows']} row(s), {inv['n_citable']} citable, {len(inv['not_citable'])} not citable; "
           f"wrote {out}")
+    for x in (a.get("hypotheses_br") or {}).get("hypotheses", []):
+        print(f"{x['id']}: {x['decision']}")
     if args.check_n:
         fails = (check_n_preconditions(headline, a["statistical_reporting"]["groups"])
                  + a["statistical_reporting"]["check_n_failures"])
