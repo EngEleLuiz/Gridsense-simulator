@@ -53,7 +53,8 @@ every result (`params.network_source`).
 
 The converter also reads, when present: `UNTRMT.TEN_LIN_SE` (kV) and `UNTRMT.FAS_CON_S`
 (phase code of the secondary) to check the nominal voltage, and `UCBT_tab.TEN_FORN` (a
-domain code) to cross-check the consumers' voltage.
+`TTEN` domain code, in volts once decoded; see "The `TEN_FORN` domain" below) to cross-check
+the consumers' voltage.
 
 **Status of these names.** The names above were checked by listing the layers and columns
 of one published BDGD file (model "SIGR_V11", position 2024-12-31, one distributor, read
@@ -117,8 +118,8 @@ over three phases, so the voltage rise on the loaded phase is under-estimated an
 capacity is **over-estimated**. Phase 7.4 measured this on the IEEE European LV feeder
 (unbalanced capacity about 20 % below the balanced equivalent). Further conventions: a
 two-phase consumer is counted as two phases although, in the one file inspected, its
-`TEN_FORN` was code 15 (380 V, line-line; code meanings are from a secondary source, and
-the 127/220 V convention is unverified); a phase code with no `A`, `B` or `C` counts as three phases.
+`TEN_FORN` was code 15 (380 V; code meanings are from the manual, revision 2, see "The
+`TEN_FORN` domain"; which of the two voltages of a system a code stands for is inferred); a phase code with no `A`, `B` or `C` counts as three phases.
 
 pandapower has `asymmetric_load` and `runpp_3ph`, but they need zero-sequence data for the
 lines and the transformer (BDGD's `SEGCON` has only `R1` and `X1`), the neutral would still
@@ -137,8 +138,8 @@ against the transformer's own `UNTRMT.TEN_LIN_SE`:
 
 | system | `--lv-kv` | Annex 8.A table | line-line base (default) | phase-neutral base (explicit option) | `TEN_FORN` codes (phase-neutral, line-line) |
 |---|---|---|---|---|---|
-| 380/220 V | 0.38 | Table 5 | 350-399 V adequate, 331-403 V precarious (outer edge; critical outside): `protocol/criteria/prodist_m8_380v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 10, 15 (seen in the file inspected) |
-| 220/127 V | 0.22 | Table 4 | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 117-133 V, 110-135 V: `protocol/criteria/prodist_m8_127v.json` | 6, 10 (**inferred, unverified**: no 127/220 V file was inspected) |
+| 380/220 V | 0.38 | Table 5 | 350-399 V adequate, 331-403 V precarious (outer edge; critical outside): `protocol/criteria/prodist_m8_380v.json` | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 10, 15 (codes of 220 V and 380 V; the check accepts either voltage of the system) |
+| 220/127 V | 0.22 | Table 4 | 202-231 V, 191-233 V: built-in `prodist_m8_drp_drc` | 117-133 V, 110-135 V: `protocol/criteria/prodist_m8_127v.json` | 6, 10 (codes of 127 V and 220 V; **inferred, unverified**: no 127/220 V file was inspected) |
 
 The same numbers sit on different bases, so a criterion is only meaningful with its base.
 The buses carry the line-line nominal voltage, so a balanced power flow reports
@@ -159,6 +160,34 @@ edge rounded from 0.9182). The upper edge is 1.05 pu in both, so the two determi
 where the lower edge binds or the baseline is infeasible.
 A feeder at another voltage (254/127, 440/220, 208/120 V, ...) is built but reported as
 `VOLTAGE_LEVEL_UNSUPPORTED`: no table is selected and none is guessed.
+
+#### The `TEN_FORN` domain
+
+`UCBT_tab.TEN_FORN` points to the `TTEN` domain ("Tipo de Tensao"), whose `TEN` column is the
+nominal voltage in **volts**. The table is `TEN_FORN_VOLTS` in `gridsense_sim/bdgd/voltage.py`:
+0 = not informed, 1 = 110, 2 = 115, 3 = 120, 4 = 121, 5 = 125, 6 = 127, 7 = 208, 8 = 216,
+9 = 216.5, 10 = 220, 11 = 230, 12 = 231, 13 = 240, 14 = 254, 15 = 380, 16 = 400, 17 = 440,
+18 = 480, 19 = 500, 20 = 600, 21 = 750, 22 = 1000, 23 = 2300 V.
+
+* **Source and edition.** ANEEL, "Manual de Instrucoes da BDGD", revision 2 (effective
+  2022-01-02), Annex II, section 2.17, read in a mirrored copy not authenticated by ANEEL. The
+  2025 edition was **not read**; the domain grew after 2022 (later converters list MV and HV
+  codes 103 to 109), so codes 0 to 23 are assumed, not verified, to be unchanged.
+* **Type is inferred.** Annex I (UCBT) says `TEN_FORN` is the nominal voltage between phases
+  when applicable and between phase and neutral otherwise, and does not define "when
+  applicable". The domain has no line-line / phase-neutral attribute, so a code has no fixed
+  type: 220 V (code 10) is line-line at 220/127 V and phase-neutral at 380/220 V. The check
+  accepts a consumer when the volts of its code equal either voltage of the system (codes 15
+  or 10 at 380/220 V, 10 or 6 at 220/127 V); it does not classify the consumer.
+* **Other codes are a genuine mismatch for these systems.** Code 22 means 1 kV, 14 means 254 V,
+  and so on: a 380/220 V or 220/127 V network whose consumers carry them is reported as
+  `CONSUMER_VOLTAGE_CODE_MISMATCH`, as is a code missing from the table. Whether a distributor
+  fills the field with a placeholder is unverified.
+* **Owner check.** The layers of a release (does it ship a `TTEN` table?) can be listed with
+  `pyogrio.list_layers(path)`, and a table read with
+  `pyogrio.read_dataframe(path, layer="TTEN", read_geometry=False)`. A cross-tab of
+  `UNTRMT.TEN_LIN_SE` and `UCBT_tab.TEN_FORN` per `FAS_CON` shows the type per release. The
+  effect on which real candidates now pass is not known until the shortlist is rerun.
 
 If the transformer's `TEN_LIN_SE` disagrees with `--lv-kv` for a three-phase secondary the
 build stops and names the value to pass; for a single-phase or two-phase secondary the
@@ -203,7 +232,7 @@ sidecar metadata under `build_report.quality`. It never contains identifiers or 
 | `TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT` | warning | `R`/`XHL` from `EQTRMT` used (see the table above) |
 | `VOLTAGE_LEVEL`, `VOLTAGE_LEVEL_UNSUPPORTED` | info, warning | the nominal system and its bands, or that none was selected |
 | `SECONDARY_VOLTAGE_NOT_IN_DATA`, `SECONDARY_VOLTAGE_NOT_CHECKED` | info, warning | `TEN_LIN_SE` could not be compared with `--lv-kv` |
-| `CONSUMER_VOLTAGE_CODE_MISMATCH` | warning | consumer `TEN_FORN` outside the codes expected for the system |
+| `CONSUMER_VOLTAGE_CODE_MISMATCH` | warning | consumer `TEN_FORN` whose volts (code table below) are neither the line-line nor the phase-neutral voltage of the system, or whose code is not in the table; the message lists the offending codes with their volts |
 | `PHASE_SHARE`, `BALANCED_EQUIVALENT` | info, warning | phase counts and the limitation text above |
 | `ZERO_LOAD_CONSUMER` | warning | consumers with no energy in any month (zero, negative or blank), left out |
 | `MISSING_PHASE_CODE` | warning | branches or consumers in the network with an empty `FAS_CON`; three phases assumed |

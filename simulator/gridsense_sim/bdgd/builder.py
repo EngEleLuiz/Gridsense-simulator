@@ -437,12 +437,14 @@ def build_lv_network(
     if con.empty:
         raise BdgdBuildError(f"Transformer {tid}: no LV consumer with energy.")
     if level is not None and schema.consumer_voltage_code in con:
-        off = ~con[schema.consumer_voltage_code].isin(level.consumer_codes)
+        off = ~con[schema.consumer_voltage_code].map(level.accepts_consumer_code).astype(bool)
         if off.any():
             quality.add("CONSUMER_VOLTAGE_CODE_MISMATCH", "warning",
-                        f"consumer(s) whose {schema.consumer_voltage_code} is not one of {level.consumer_codes} "
-                        f"(phase-neutral, line-line) expected in a {level.name} V system; this convention is "
-                        f"{level.consumer_codes_status}", int(off.sum()))
+                        f"consumer(s) whose {schema.consumer_voltage_code} volts are neither the line-line "
+                        f"({level.line_line_kv * 1000:g} V) nor the phase-neutral ({level.phase_neutral_kv * 1000:g} V) "
+                        f"voltage of a {level.name} V system; observed codes: "
+                        f"{level.describe_codes(con.loc[off, schema.consumer_voltage_code])}; {level.consumer_codes_status}",
+                        int(off.sum()))
     curve_lf = _curve_load_factors(tables, schema)
     codes = con[schema.load_curve_type] if schema.load_curve_type in con else pd.Series("", index=con.index)
     lf = codes.map(curve_lf)

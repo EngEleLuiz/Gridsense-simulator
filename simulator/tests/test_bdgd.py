@@ -17,7 +17,7 @@ from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_
 from gridsense_sim.bdgd.builder import BALANCED_LIMITATION, BdgdBuildError
 from gridsense_sim.bdgd.cli import main as bdgd_main
 from gridsense_sim.bdgd.reader import GEOMETRY_MISSING, BdgdReadError, _wkb_is_empty, inspect, to_number
-from gridsense_sim.bdgd.voltage import LEVELS, level_for_line_line_kv
+from gridsense_sim.bdgd.voltage import LEVELS, TEN_FORN_VOLTS, level_for_line_line_kv, ten_forn_volts
 from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic
 from gridsense_sim.hosting_capacity.duration import criterion_from_dict, get_criterion
 from gridsense_sim.networks import NETWORKS, register_network_file, unregister_network
@@ -402,6 +402,51 @@ def test_consumer_voltage_codes_outside_the_level_are_reported(src) -> None:
     _, rep = build_lv_network(t, "T3", BuildOptions(mv_kv=13.8, lv_kv=0.22, load_factor=0.5, vk_percent=4.5))
     assert _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"].count == 1 and "unverified" in _issues(rep)[
         "CONSUMER_VOLTAGE_CODE_MISMATCH"].detail
+
+
+def _mismatch_count(src, link: str, consumer: str, code: str, opt: BuildOptions) -> int:
+    t = read_tables(src)
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == consumer, "TEN_FORN"] = code
+    _, rep = build_lv_network(t, link, opt)
+    issue = _issues(rep).get("CONSUMER_VOLTAGE_CODE_MISMATCH")
+    return issue.count if issue else 0
+
+
+def test_ten_forn_volts_table_matches_the_manual() -> None:
+    assert {c: TEN_FORN_VOLTS[c] for c in ("2", "6", "10", "11", "13", "14", "15", "17", "22")} == {
+        "2": 115.0, "6": 127.0, "10": 220.0, "11": 230.0, "13": 240.0, "14": 254.0, "15": 380.0, "17": 440.0,
+        "22": 1000.0}
+    assert sorted(TEN_FORN_VOLTS, key=int) == [str(i) for i in range(24)] and TEN_FORN_VOLTS["9"] == 216.5
+    assert ten_forn_volts(" 15 ") == 380.0 and ten_forn_volts("99") is None
+
+
+def test_consumer_codes_are_derived_from_the_table() -> None:
+    assert LEVELS[0].consumer_codes == ("10", "15") and LEVELS[1].consumer_codes == ("6", "10")
+
+
+@pytest.mark.parametrize("code", ["15", "10"])
+def test_380_220_accepts_line_line_and_phase_neutral_codes(src, code) -> None:
+    assert _mismatch_count(src, "T1", "U5", code, OPT) == 0
+
+
+@pytest.mark.parametrize("code", ["10", "6"])
+def test_220_127_accepts_line_line_and_phase_neutral_codes(src, code) -> None:
+    assert _mismatch_count(src, "T3", "U10", code, OPT_220) == 0
+
+
+@pytest.mark.parametrize("code", ["6", "14", "22", "99"])
+def test_380_220_rejects_codes_of_other_voltages_and_unknown_codes(src, code) -> None:
+    assert _mismatch_count(src, "T1", "U5", code, OPT) == 1
+
+
+def test_mismatch_message_lists_the_volts_of_the_offending_codes(src) -> None:
+    t = read_tables(src)
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U5", "TEN_FORN"] = "22"
+    t["UCBT_tab"].loc[t["UCBT_tab"]["COD_ID"] == "U2", "TEN_FORN"] = "99"
+    _, rep = build_lv_network(t, "T1", OPT)
+    issue = _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"]
+    assert issue.count == 2 and "22 (1000 V)" in issue.detail and "99 (not in the table)" in issue.detail
+    assert "manual rev 2" in issue.detail
 
 
 def test_lv_kv_must_agree_with_the_transformer_secondary(src) -> None:
