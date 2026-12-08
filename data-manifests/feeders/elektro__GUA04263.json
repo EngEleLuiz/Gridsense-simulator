@@ -66,11 +66,16 @@
   "source": {
     "date": "2025-12-31",
     "distributor": "Neoenergia Elektro",
+    "dominant_secondary_kv": 0.22,
+    "dominant_secondary_share": 0.9151,
     "edition": "V11",
     "label": "elektro",
+    "lv_kv": 0.22,
+    "lv_kv_source": "sources_file",
     "region": "SP",
     "sha256": "fbe21f2a9416c38dc87e3de66ae65d0f906dc948ea1e9f5fc70bde8073625dc6",
-    "sha256_method": "sha256 over the files of the directory in the order of their sorted relative POSIX paths; for each file the bytes of: relative path (UTF-8), 0x00, file content, 0x00"
+    "sha256_method": "sha256 over the files of the directory in the order of their sorted relative POSIX paths; for each file the bytes of: relative path (UTF-8), 0x00, file content, 0x00",
+    "transformers_read": 219154
   },
   "thresholds": {
     "diversity_by": "distributor",

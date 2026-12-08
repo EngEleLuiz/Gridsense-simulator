@@ -66,11 +66,16 @@
   "source": {
     "date": "2025-12-31",
     "distributor": "Mux Energia",
+    "dominant_secondary_kv": 0.38,
+    "dominant_secondary_share": 0.9876,
     "edition": "V11",
     "label": "mux-energia",
+    "lv_kv": 0.38,
+    "lv_kv_source": "sources_file",
     "region": "RS",
     "sha256": "78f044c7cee062ec5a726a68aa7fbb7a9d9e13d2b358a99e26cb6681de2623d4",
-    "sha256_method": "sha256 over the files of the directory in the order of their sorted relative POSIX paths; for each file the bytes of: relative path (UTF-8), 0x00, file content, 0x00"
+    "sha256_method": "sha256 over the files of the directory in the order of their sorted relative POSIX paths; for each file the bytes of: relative path (UTF-8), 0x00, file content, 0x00",
+    "transformers_read": 241
   },
   "thresholds": {
     "diversity_by": "distributor",
