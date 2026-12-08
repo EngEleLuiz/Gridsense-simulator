@@ -613,3 +613,303 @@ def test_rank_tau_threshold_is_read_from_the_hypotheses_file_or_the_argument(tmp
         analyze_protocol.main([*args, "--out", str(tmp_path / "r4"), "--rank-tau-threshold", "1.5"])
     a, _ = analyze_protocol.analyze(base_dir, protocol, 0.01, 0)                                      # no sensitivity
     assert "ranking_stability" not in a
+
+
+# ------------------------------------------------------------------ H-BR evaluator (protocol v6, synthetic rows)
+THERMAL, VOLTAGE = "trafo_loading@trafo_0 (100.2%)", "overvoltage@bus_3 (1.0502 pu)"
+BR_FEEDERS = ("F1", "F2", "F3")                       # rated 75, 112.5 and 300 kVA
+BR_RATING = {"F1": 75.0, "F2": 112.5, "F3": 300.0}
+BR_SWEEP_LEVELS = {"U": ("120", "140"), "V": ("0.1", "0.3"), "W": ("0.98", "1.04"), "X": ("0.92",)}
+BR_SWEEP_NAME = {"U": "U-{f}-prodist-{lv}", "V": "V-{f}-prodist-x{lv}", "W": "W-{f}-prodist-{lv}",
+                 "X": "X-{f}-prodist-{lv}"}
+
+
+def _br_protocol(secondary_kv=(0.22, 0.22, 0.38), expanded: bool = False) -> dict:
+    protocol = {
+        "id": "protocol-v6", "fixed_parameters": {"tolerance": 0.01, "stochastic_alpha": 0.1},
+        "feeders": {"count": 3, "list": [{"label": f, "transformer_id": f"T{f}", "lv_kv": kv}
+                                         for f, kv in zip(BR_FEEDERS, secondary_kv)]},
+        "groups": [{"group": "Q_br_voltage_base", "hypothesis": "H-BR1"},
+                   {"group": "R_br_qsts_duration", "hypothesis": "H-BR2", "runner_gap": "no per-consumer series"},
+                   {"group": "S_br_binding_constraint", "hypothesis": "H-BR3"},
+                   {"group": "T_br_allocation", "hypothesis": "H-BR4"},
+                   {"group": "U_br_trafo_limit", "hypothesis": "H-BR5"}],
+        "untested": [{"hypothesis": "H-BR6", "reason": "needs an unbalanced build"}],
+    }
+    if expanded:
+        protocol["runs"] = [{"name": BR_SWEEP_NAME[g].format(f=f, lv=lv), "group": f"{g}_x"}
+                            for g, levels in BR_SWEEP_LEVELS.items() for lv in levels for f in BR_FEEDERS]
+    return protocol
+
+
+def _br_rows(drop: tuple[str, ...] = (), override: dict | None = None, ratings: dict | None = None,
+             skip_feeders: tuple[str, ...] = (), skip_sweeps: tuple[str, ...] = (),
+             tau: tuple[float, float] = (2.0, 2.2)) -> list[dict]:
+    """A complete, consistent set of v6 rows: F1 is thermally bound and the smallest, F3 voltage bound and the
+    largest, the stochastic row is 30 % lower with its interval below the deterministic capacity, and every sweep
+    scales all capacities by the same factor (levels move, rankings do not). ``override`` maps ``run|method`` to
+    payload fields; ``drop`` removes runs by name."""
+    override = override or {}
+    ratings = BR_RATING if ratings is None else ratings
+    cap = {"F1": 1.0, "F2": 1.5, "F3": 2.0}
+    rows: list[dict] = []
+
+    def add(run: str, method: str, f: str, lam: float, binding: str | None = VOLTAGE, **payload) -> None:
+        if run in drop:
+            return
+        body = {"lambda_max": lam, "binding_constraint": binding, "conditions": {"framework": "prodist_m8_bt"},
+                **payload, **override.get(f"{run}|{method}", {})}
+        params = {"transformer_rating_kva": ratings[f]} if ratings.get(f) is not None else {}
+        rows.append(_row(f"protocol-v6/{run}", method, f"bdgd_{run}", {**body, "params": params}))
+
+    for f in BR_FEEDERS:
+        if f in skip_feeders:
+            continue
+        add(f"S-{f}-prodist", "deterministic", f, cap[f], THERMAL if f == "F1" else VOLTAGE)
+        add(f"T-{f}-prodist-det", "deterministic", f, cap[f], VOLTAGE)
+        for name in ("stoch", "adopt0.1-0.4", "adopt0.7-1.0", "n200"):
+            add(f"T-{f}-prodist-{name}", "stochastic", f, cap[f] * 0.7, None, alpha=0.1,
+                hc_lambda_ci_low=cap[f] * 0.5, hc_lambda_ci_high=cap[f] * 0.9)
+        for g, levels in BR_SWEEP_LEVELS.items():
+            for k, lv in enumerate(levels):
+                if g not in skip_sweeps:
+                    add(BR_SWEEP_NAME[g].format(f=f, lv=lv), "deterministic", f, cap[f] * (1.1 + 0.1 * k))
+    add("Q-F3-m8-phase-neutral", "deterministic", "F3", tau[0])
+    add("Q-F3-m8-line-line", "deterministic", "F3", tau[1])
+    return rows
+
+
+def _br(tmp_path, rows: list[dict], protocol: dict | None = None, tol: float = 0.01) -> dict:
+    _write(tmp_path / "protocol-v6", rows)
+    records = load_results(tmp_path / "protocol-v6")
+    ratings = analyze_protocol.load_transformer_ratings(tmp_path / "protocol-v6")
+    result = analyze_protocol.hypotheses_br(records, protocol or _br_protocol(), tol, ratings)
+    return {h["id"]: h for h in result["hypotheses"]} | {"_all": result}
+
+
+def test_hbr_complete_consistent_runs_support_h1_h3_h4_h5_and_leave_h2_h6_untested(tmp_path) -> None:
+    h = _br(tmp_path, _br_rows())
+    assert {k: v["decision"] for k, v in h.items() if k != "_all"} == {
+        "H-BR1": "supported", "H-BR2": "untested", "H-BR3": "supported", "H-BR4": "supported",
+        "H-BR5": "supported", "H-BR6": "untested"}
+
+
+def test_hbr1_mixed_127_220_and_220_380_feeders_judge_only_the_380_220_one(tmp_path) -> None:
+    rows = _br_rows()
+    # stray group Q rows of a 127/220 V feeder are ignored: they would be a tie, which would sink the decision
+    rows += [_row("protocol-v6/Q-F1-m8-phase-neutral", "deterministic", "bdgd_a",
+                  {"lambda_max": 1.0, "binding_constraint": VOLTAGE}),
+             _row("protocol-v6/Q-F1-m8-line-line", "deterministic", "bdgd_b",
+                  {"lambda_max": 1.0, "binding_constraint": VOLTAGE})]
+    h1 = _br(tmp_path, rows)["H-BR1"]
+    by = {r["feeder"]: r for r in h1["feeders"]}
+    assert h1["decision"] == "supported"
+    assert by["F1"]["status"] == by["F2"]["status"] == "not_applicable" and by["F1"]["secondary"] == "127/220 V"
+    assert by["F3"]["secondary"] == "380/220 V" and by["F3"]["status"] == "supports"
+    assert by["F3"]["difference"] == pytest.approx(-0.2) and by["F3"]["sign"] == "negative"   # phase-neutral lower
+
+
+def test_hbr1_every_380_220_feeder_must_differ_by_more_than_the_resolution(tmp_path) -> None:
+    protocol = _br_protocol((0.38, 0.38, 0.38))
+    rows = _br_rows()
+    for f, pn, ll in (("F1", 1.2, 1.0), ("F2", 1.505, 1.5)):                    # F1 +0.2; F2 a tie (0.005 < 0.01)
+        rows += [_row(f"protocol-v6/Q-{f}-m8-phase-neutral", "deterministic", "n", {"lambda_max": pn}),
+                 _row(f"protocol-v6/Q-{f}-m8-line-line", "deterministic", "n", {"lambda_max": ll})]
+    h1 = _br(tmp_path, rows, protocol)["H-BR1"]
+    by = {r["feeder"]: r for r in h1["feeders"]}
+    assert by["F1"]["status"] == "supports" and by["F1"]["sign"] == "positive"
+    assert by["F2"]["status"] == "against" and by["F2"]["exceeds_resolution"] is False
+    assert by["F3"]["status"] == "supports"
+    assert h1["decision"] == "not supported"
+
+
+def test_hbr1_a_missing_arm_or_a_censored_run_is_no_result_never_a_verdict(tmp_path) -> None:
+    h1 = _br(tmp_path / "a", _br_rows(drop=("Q-F3-m8-line-line",)))["H-BR1"]
+    assert h1["decision"] == "no result" and "Q-F3-m8-line-line" in h1["feeders"][2]["reason"]
+    censored = {"Q-F3-m8-line-line|deterministic": {"bounded": False, "lambda_max": None}}
+    h1 = _br(tmp_path / "b", _br_rows(override=censored))["H-BR1"]
+    assert h1["decision"] == "no result" and "censored" in h1["feeders"][2]["reason"]
+
+
+def test_hbr1_a_feeder_with_an_unrecorded_secondary_and_no_group_q_run_is_indeterminate(tmp_path) -> None:
+    protocol = _br_protocol()
+    protocol["feeders"]["list"][0]["lv_kv"] = "<OWNER: secondary kV>"
+    h1 = _br(tmp_path, _br_rows(), protocol)["H-BR1"]
+    assert h1["decision"] == "indeterminate" and "not recorded" in h1["feeders"][0]["reason"]
+
+
+def test_hbr3_smallest_thermal_and_largest_voltage_supports_and_reads_the_rating_from_the_row(tmp_path) -> None:
+    h3 = _br(tmp_path, _br_rows())["H-BR3"]
+    assert h3["decision"] == "supported" and (h3["smallest"], h3["largest"]) == ("F1", "F3")
+    assert [(r["feeder"], r["rating_kva"], r["constraint"]) for r in h3["feeders"]] == [
+        ("F1", 75.0, "thermal"), ("F2", 112.5, "voltage"), ("F3", 300.0, "voltage")]
+
+
+@pytest.mark.parametrize("flip,why", [
+    ({"S-F1-prodist|deterministic": {"binding_constraint": VOLTAGE}}, "smallest transformer voltage bound"),
+    ({"S-F3-prodist|deterministic": {"binding_constraint": THERMAL}}, "largest transformer thermally bound"),
+])
+def test_hbr3_either_end_failing_is_not_supported_and_lists_every_feeder(tmp_path, flip, why) -> None:
+    h3 = _br(tmp_path, _br_rows(override=flip))["H-BR3"]
+    assert h3["decision"] == "not supported", why
+    assert [r["feeder"] for r in h3["feeders"]] == ["F1", "F2", "F3"]
+    assert all(r["rating_kva"] and r["constraint"] for r in h3["feeders"])
+
+
+def test_hbr3_the_ordering_follows_the_rating_not_the_feeder_name(tmp_path) -> None:
+    ratings = {"F1": 300.0, "F2": 112.5, "F3": 75.0}                               # F3 is now the smallest
+    h3 = _br(tmp_path, _br_rows(ratings=ratings))["H-BR3"]
+    assert (h3["smallest"], h3["largest"]) == ("F3", "F1")
+    assert h3["decision"] == "not supported"                                        # F3 is voltage bound, F1 thermal
+
+
+def test_hbr3_missing_rating_or_run_is_no_result(tmp_path) -> None:
+    h3 = _br(tmp_path / "a", _br_rows(ratings={"F1": 75.0, "F2": None, "F3": 300.0}))["H-BR3"]
+    assert h3["decision"] == "no result" and "transformer_rating_kva" in h3["reason"]
+    h3 = _br(tmp_path / "b", _br_rows(drop=("S-F2-prodist",)))["H-BR3"]
+    assert h3["decision"] == "no result"
+
+
+def test_hbr3_ties_two_feeders_and_undefined_constraints_are_indeterminate_not_chosen(tmp_path) -> None:
+    tie = _br(tmp_path / "a", _br_rows(ratings={"F1": 75.0, "F2": 75.0, "F3": 300.0}))["H-BR3"]
+    assert tie["decision"] == "indeterminate" and "shared" in tie["reason"]
+    protocol = _br_protocol()
+    protocol["feeders"]["list"].pop(1)                                              # a protocol with two feeders
+    two = _br(tmp_path / "b", _br_rows(skip_feeders=("F2",)), protocol)["H-BR3"]
+    assert two["decision"] == "indeterminate" and "2 feeder" in two["reason"]
+    odd = {"S-F1-prodist|deterministic": {"binding_constraint": "power_flow_non_convergence"}}
+    h3 = _br(tmp_path / "c", _br_rows(override=odd))["H-BR3"]
+    assert h3["decision"] == "indeterminate" and "F1" in h3["reason"]
+
+
+def test_hbr4_lower_by_more_than_the_resolution_with_the_interval_below_supports(tmp_path) -> None:
+    h4 = _br(tmp_path, _br_rows())["H-BR4"]
+    f3 = {r["feeder"]: r for r in h4["feeders"]}["F3"]
+    assert h4["decision"] == "supported" and f3["status"] == "supports"
+    assert f3["relative_difference"] == pytest.approx(-0.3)
+    assert f3["stochastic_ci"] == [pytest.approx(1.0), pytest.approx(1.8)]
+    assert set(f3["adoption_check"]) == {"adopt0.1-0.4", "adopt0.7-1.0", "n200"}   # group J check repeated
+    assert all(v["direction_holds"] for v in f3["adoption_check"].values())
+
+
+def test_hbr4_a_difference_within_the_resolution_or_an_interval_above_the_deterministic_capacity_fails(
+        tmp_path) -> None:
+    tie = {"T-F2-prodist-stoch|stochastic": {"lambda_max": 1.495, "hc_lambda_ci_high": 1.4}}   # 0.005 below det
+    h4 = _br(tmp_path / "a", _br_rows(override=tie))["H-BR4"]
+    assert h4["decision"] == "not supported"
+    assert {r["feeder"]: r["status"] for r in h4["feeders"]}["F2"] == "against"
+    wide = {"T-F2-prodist-stoch|stochastic": {"lambda_max": 1.0, "hc_lambda_ci_high": 1.6}}    # ci_high above det
+    h4 = _br(tmp_path / "b", _br_rows(override=wide))["H-BR4"]
+    f2 = {r["feeder"]: r for r in h4["feeders"]}["F2"]
+    assert h4["decision"] == "not supported" and f2["lower_by_more_than_resolution"] is True
+    assert f2["ci_high_below_deterministic"] is False
+
+
+def test_hbr4_missing_run_alpha_other_than_h3_and_a_missing_interval_are_not_verdicts(tmp_path) -> None:
+    assert _br(tmp_path / "a", _br_rows(drop=("T-F1-prodist-stoch",)))["H-BR4"]["decision"] == "no result"
+    other = {"T-F1-prodist-stoch|stochastic": {"alpha": 0.5}}
+    h4 = _br(tmp_path / "b", _br_rows(override=other))["H-BR4"]
+    assert h4["decision"] == "indeterminate" and "H3 value" in h4["reason"]
+    no_ci = {"T-F1-prodist-stoch|stochastic": {"hc_lambda_ci_high": None}}
+    h4 = _br(tmp_path / "c", _br_rows(override=no_ci))["H-BR4"]
+    assert h4["decision"] == "indeterminate" and "interval" in h4["reason"]
+
+
+def test_hbr5_levels_that_move_every_capacity_but_not_the_ranking_support_and_are_listed(tmp_path) -> None:
+    h5 = _br(tmp_path, _br_rows(), _br_protocol(expanded=True))["H-BR5"]
+    assert h5["decision"] == "supported"
+    assert [g["group"] for g in h5["groups"]] == ["U_br_trafo_limit", "V_br_operating_point",
+                                                 "W_br_source_voltage", "X_br_power_factor"]
+    level = h5["groups"][0]["levels"][0]
+    assert level["ranking"] == "unchanged" and level["rank_base"] == level["rank_level"]
+    assert level["capacity_change"]["F1"] == pytest.approx(0.1)                    # the cost of the assumption
+
+
+def test_hbr5_one_swapped_pair_in_any_sweep_qualifies_the_conclusion(tmp_path) -> None:
+    swap = {"V-F1-prodist-x0.3|deterministic": {"lambda_max": 1.9}}               # F1 passes F2 (1.5 * 1.2 = 1.8)
+    h5 = _br(tmp_path, _br_rows(override=swap), _br_protocol(expanded=True))["H-BR5"]
+    assert h5["decision"] == "not supported"
+    v = {g["group"]: g for g in h5["groups"]}["V_br_operating_point"]
+    assert v["decision"] == "not supported"
+    bad = [lv for lv in v["levels"] if lv["status"] == "against"]
+    assert [lv["level"] for lv in bad] == [0.3] and bad[0]["swapped_pairs"] == ["F1/F2"]
+    assert all(g["decision"] == "supported" for g in h5["groups"] if g["group"] != "V_br_operating_point")
+
+
+def test_hbr5_a_missing_level_run_base_run_or_group_is_no_result(tmp_path) -> None:
+    h5 = _br(tmp_path / "a", _br_rows(drop=("W-F2-prodist-1.04",)), _br_protocol(expanded=True))["H-BR5"]
+    assert h5["decision"] == "no result"
+    w = {g["group"]: g for g in h5["groups"]}["W_br_source_voltage"]
+    assert w["decision"] == "no result" and "W-F2-prodist-1.04" in w["levels"][1]["reason"]
+    assert _br(tmp_path / "b", _br_rows(drop=("S-F2-prodist",)))["H-BR5"]["decision"] == "no result"
+    h5 = _br(tmp_path / "c", _br_rows(skip_sweeps=("U", "V")))["H-BR5"]
+    assert h5["decision"] == "no result"
+    assert {g["group"]: g["decision"] for g in h5["groups"]}["U_br_trafo_limit"] == "no result"
+
+
+def test_hbr5_a_pair_that_is_a_tie_in_one_ranking_and_ordered_in_the_other_is_indeterminate(tmp_path) -> None:
+    # base: F1 1.0 and F2 1.5 (ordered); at X level 0.92 they are 1.62 and 1.625, a tie at resolution 0.01
+    tie = {"X-F1-prodist-0.92|deterministic": {"lambda_max": 1.62},
+           "X-F2-prodist-0.92|deterministic": {"lambda_max": 1.625}}
+    h5 = _br(tmp_path, _br_rows(override=tie), _br_protocol(expanded=True))["H-BR5"]
+    x = {g["group"]: g for g in h5["groups"]}["X_br_power_factor"]
+    assert x["levels"][0]["ranking"] == "indeterminate" and h5["decision"] == "indeterminate"
+
+
+def test_hbr2_and_hbr6_are_untested_with_the_protocols_reason_even_when_rows_exist(tmp_path) -> None:
+    rows = _br_rows() + [_row("protocol-v6/R-F1-drp-drc", "qsts", "n", {"lambda_max": 2.0}),
+                         _row("protocol-v6/R-F1-tau0", "qsts", "n", {"lambda_max": 1.0})]
+    h = _br(tmp_path, rows)
+    assert h["H-BR2"]["decision"] == h["H-BR6"]["decision"] == "untested"
+    assert "no per-consumer series" in h["H-BR2"]["reason"] and "unbalanced build" in h["H-BR6"]["reason"]
+
+
+def test_hbr_templates_match_the_run_names_of_protocol_v6() -> None:
+    protocol = json.loads((ROOT / "protocol" / "protocol-v6.json").read_text(encoding="utf-8"))
+    ours = {t for roles in analyze_protocol.BR_RUN_TEMPLATES.values() for t in roles.values()}
+    modelled = [g for g in protocol["groups"] if g["group"] in analyze_protocol.BR_RUN_TEMPLATES]
+    assert {g["group"] for g in modelled} == set(analyze_protocol.BR_RUN_TEMPLATES)
+    assert ours == {r["name_template"] for g in modelled for r in g["runs"]}
+    for g in modelled:
+        for r in g["runs"]:
+            match = analyze_protocol.match_br_run(r["name_template"].format(feeder="F-1", level="1.05"))
+            assert match is not None and match[0] == g["group"] and match[2] == "F-1"
+
+
+def test_load_transformer_ratings_keeps_the_latest_row_and_ignores_invalid_values(tmp_path) -> None:
+    def row(stamp: str, rating) -> dict:
+        return _row("protocol-v6/S-F1-prodist", "deterministic", "n",
+                    {"lambda_max": 1.0, "params": {"transformer_rating_kva": rating}}, stamp=stamp)
+    _write(tmp_path / "a", [row("2026-01-02", 112.5), row("2026-01-01", 75.0)])
+    assert analyze_protocol.load_transformer_ratings(tmp_path / "a") == {("S-F1-prodist", "deterministic"): 112.5}
+    _write(tmp_path / "b", [row("2026-01-01", -3), row("2026-01-02", True)])
+    assert analyze_protocol.load_transformer_ratings(tmp_path / "b") == {}
+
+
+def test_hbr_section_is_written_by_analyze_and_the_cli_only_for_a_v6_protocol(tmp_path, capsys) -> None:
+    out_dir = tmp_path / "protocol-v6"
+    _write(out_dir, _br_rows())
+    protocol = _br_protocol()
+    a, _ = analyze_protocol.analyze(out_dir, protocol, 0.01, 0)
+    assert {h["id"]: h["decision"] for h in a["hypotheses_br"]["hypotheses"]}["H-BR1"] == "supported"
+    pfile = tmp_path / "p.json"
+    pfile.write_text(json.dumps(protocol), encoding="utf-8")
+    assert analyze_protocol.main([str(out_dir), "--protocol", str(pfile), "--out", str(tmp_path / "rep")]) == 0
+    printed = capsys.readouterr().out
+    assert "H-BR1: supported" in printed and "H-BR2: untested" in printed and "H-BR5: supported" in printed
+    md = (tmp_path / "rep" / "tables.md").read_text(encoding="utf-8")
+    assert "## H-BR checks (protocol v6)" in md and "F3 (380/220 V)" in md
+    saved = json.loads((tmp_path / "rep" / "analysis.json").read_text(encoding="utf-8"))
+    assert saved["hypotheses_br"]["hypotheses"][2]["feeders"][0]["rating_kva"] == 75.0
+    plain, _ = analyze_protocol.analyze(out_dir, {"id": "p", "runs": []}, 0.01, 0)
+    assert "hypotheses_br" not in plain
+
+
+def test_hbr5_a_level_of_the_expanded_run_list_that_no_feeder_ran_is_no_result(tmp_path) -> None:
+    gone = tuple(f"W-{f}-prodist-1.04" for f in BR_FEEDERS)
+    h5 = _br(tmp_path / "a", _br_rows(drop=gone), _br_protocol(expanded=True))["H-BR5"]
+    w = {g["group"]: g for g in h5["groups"]}["W_br_source_voltage"]
+    assert h5["decision"] == "no result" and [lv["level"] for lv in w["levels"]] == [0.98, 1.04]
+    assert w["levels"][1]["status"] == "no_result"
+    # without the expanded list the analysis cannot know the level was planned: it judges the levels it has
+    assert _br(tmp_path / "b", _br_rows(drop=gone), _br_protocol())["H-BR5"]["decision"] == "supported"
