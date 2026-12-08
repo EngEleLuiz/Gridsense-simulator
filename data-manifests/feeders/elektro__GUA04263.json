@@ -1,0 +1,89 @@
+{
+  "feeder": {
+    "admitted": true,
+    "counters": {
+      "consumers_not_in_network": 0,
+      "consumers_with_energy": 311,
+      "disconnected_nodes_removed": 0,
+      "dropped_load_share": 0.0,
+      "geometry_checked": true,
+      "impedance_from_equipment": true,
+      "independent_loops": 0,
+      "island_share": 0.0,
+      "lines": 45,
+      "loads": 311,
+      "lv_buses": 46,
+      "missing_geometry": 0,
+      "missing_geometry_share": 0.0,
+      "rated_kva": 225.0,
+      "self_loop_branches_dropped": 0,
+      "voltage_code_mismatch": 0,
+      "voltage_level": "220/127",
+      "voltage_mismatch_share": 0.0,
+      "zero_length_branches": 0,
+      "zero_length_share": 0.0
+    },
+    "criteria": {
+      "build_ok": true,
+      "max_dropped_load_share": true,
+      "max_island_share": true,
+      "max_loops": true,
+      "max_missing_geometry_share": true,
+      "max_voltage_mismatch_share": true,
+      "max_zero_length_share": true,
+      "min_consumers": true,
+      "no_error_issue": true,
+      "single_transformer": true,
+      "voltage_level_supported": true
+    },
+    "id": "GUA04263",
+    "issues": [
+      {
+        "code": "BALANCED_EQUIVALENT",
+        "count": 311,
+        "severity": "warning"
+      },
+      {
+        "code": "PHASE_SHARE",
+        "count": 224,
+        "severity": "info"
+      },
+      {
+        "code": "TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT",
+        "count": 1,
+        "severity": "warning"
+      },
+      {
+        "code": "VOLTAGE_LEVEL",
+        "count": 0,
+        "severity": "info"
+      }
+    ],
+    "rank": 1
+  },
+  "manifest_version": 1,
+  "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
+  "source": {
+    "date": "2025-12-31",
+    "distributor": "Neoenergia Elektro",
+    "edition": "V11",
+    "label": "elektro",
+    "region": "SP",
+    "sha256": "fbe21f2a9416c38dc87e3de66ae65d0f906dc948ea1e9f5fc70bde8073625dc6",
+    "sha256_method": "sha256 over the files of the directory in the order of their sorted relative POSIX paths; for each file the bytes of: relative path (UTF-8), 0x00, file content, 0x00"
+  },
+  "thresholds": {
+    "diversity_by": "distributor",
+    "feeders": 3,
+    "max_dropped_load_share": 0.02,
+    "max_island_share": 0.1,
+    "max_loops": 0,
+    "max_missing_geometry_share": 0.05,
+    "max_voltage_mismatch_share": 0.05,
+    "max_zero_length_share": 0.05,
+    "min_consumers": 30,
+    "min_groups": 2,
+    "per_rating": 5,
+    "preferred_consumers": 100
+  }
+}
