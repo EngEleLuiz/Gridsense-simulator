@@ -320,13 +320,54 @@ can quote values.
 
 ```
 python scripts/bdgd_shortlist.py --sources data/raw/bdgd_sources.json --mv-kv 13.8 --load-factor 0.45 \
-    --vk-percent 4.5
+    --vk-percent 4.5 --lv-kv 0.38
 ```
 
 A sources file is a JSON list of `{label, distributor, edition, date, path}` (optional `region`, `mv_kv`,
 `lv_kv`, `schema`). The load factor, `vk` and the primary voltage are build inputs, as in `gridsense-bdgd build`;
 the load factor also weights `dropped_load_share`, which is a share of the peak load. Exit code 0: a valid
 shortlist; 1: none exists; 2: bad input.
+
+### Voltage class of each source (`lv_kv`)
+
+**What `lv_kv` means.** `lv_kv` is the line-line secondary voltage, in kV, of the system the network of a
+source is screened as: 0.38 for 380/220 V, 0.22 for 220/127 V (the two systems of the section "Voltage levels
+and PRODIST bands"). It selects the PRODIST table, the `TEN_FORN` codes a consumer may carry and the
+`TEN_LIN_SE` the transformer must match. It is a property of the source, and the tool no longer defaults it to
+0.38 kV.
+
+**Why it exists.** Four real V11 releases showed transformer secondary voltages of 0.22, 0.23, 0.254, 0.38 and
+0.44 kV. Screening 220/127 V networks as 380/220 V produced consumer `TEN_FORN` code mismatches
+(`CONSUMER_VOLTAGE_CODE_MISMATCH`) that were not defects of the networks: the consumers carried the codes of
+their own system. A silent default turned a property of the data into a spurious quality failure.
+
+**Where the value comes from.** For each source, in this order:
+
+1. `lv_kv` in the sources file (`lv_kv_source` = `"sources_file"`);
+2. `--lv-kv` on the command line (`"cli"`);
+3. `--assume-lv-kv X` (`"assumed"`): the value is used and recorded as assumed, so a reader of
+   `shortlist.json` can see that nobody stated it;
+4. otherwise the source is **refused and not ranked** (`"none"`), and the `status` of `shortlist.json` says why
+   and what to pass.
+
+**What the tool measures.** For each source it reads the secondary voltage of the transformers
+(`UNTRMT.TEN_LIN_SE`, kV) and writes into the source entry of `shortlist.json`: `dominant_secondary_kv` (the
+most frequent value), `dominant_secondary_share` (the share of transformers at that value),
+`transformers_read` (how many transformers it read) and `lv_kv_source`. The dominant voltage is a **screening
+aid**, not a classification: a source can have several secondary voltages, and the dominant one says nothing
+about the transformer of a particular candidate. The build still compares each transformer with the `lv_kv` in
+force and stops when they disagree.
+
+**What is supported, and how well.** The builder supports only 380/220 V and 220/127 V; a source at any other
+voltage (254/127, 440/220 V, ...) is reported as `VOLTAGE_LEVEL_UNSUPPORTED` and fails `voltage_level_supported`.
+The `TEN_FORN` codes accepted at 220/127 V (6 and 10) are verified only against the `TTEN` domain table of the
+manual revision 2 (2022) and by the observed releases (6 and 10); the criterion tables for 127 V
+(`protocol/criteria/prodist_m8_127v.json`) are still **unvalidated**.
+
+**A shortlist that mixes systems.** When the selected feeders include both 380/220 V and 220/127 V networks, the
+selection rule needs an explicit statement. The owner makes it when committing the rule: either **one system
+only**, or **both, with a stated reason**. The tool does not decide this; it records the voltage class of each
+source and ranks what it is given.
 
 ## Time series
 
