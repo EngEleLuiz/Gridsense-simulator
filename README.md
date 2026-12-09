@@ -304,6 +304,8 @@ python scripts/run_hosting_capacity_study.py --bdgd-source data/raw/bdgd \
 
 BDGD support is pending validation on real Brazilian feeders: it is tested on a synthetic export only.
 
+`gridsense-bdgd series` builds a typical-curve QSTS series for a `--qsts-series` run from the `CRVCRG` load curves of one explicit day type of a BDGD export, plus a per-load sidecar the study does not read yet. Typical curves are not measurements: a result on such a series is a sensitivity case, not a validation against measured load. See [`docs/BDGD.md`](docs/BDGD.md), section "QSTS series from typical curves".
+
 **Reading the results.** Compare only rows with `is_comparable = true`,
 the same `criterion_framework`, and (for snapshot methods) the same
 `load_scale`. `is_comparable` requires payload v2, `status = ok`, a
