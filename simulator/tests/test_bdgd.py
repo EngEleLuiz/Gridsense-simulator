@@ -17,7 +17,13 @@ from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_
 from gridsense_sim.bdgd.builder import BALANCED_LIMITATION, BdgdBuildError
 from gridsense_sim.bdgd.cli import main as bdgd_main
 from gridsense_sim.bdgd.reader import GEOMETRY_MISSING, BdgdReadError, _wkb_is_empty, inspect, to_number
-from gridsense_sim.bdgd.voltage import LEVELS, TEN_FORN_VOLTS, level_for_line_line_kv, ten_forn_volts
+from gridsense_sim.bdgd.voltage import (
+    LEVELS,
+    TEN_FORN_VOLTS,
+    TEN_FORN_VOLTS_MV_HV,
+    level_for_line_line_kv,
+    ten_forn_volts,
+)
 from gridsense_sim.hosting_capacity import find_hosting_capacity_deterministic
 from gridsense_sim.hosting_capacity.duration import criterion_from_dict, get_criterion
 from gridsense_sim.networks import NETWORKS, register_network_file, unregister_network
@@ -420,6 +426,33 @@ def test_ten_forn_volts_table_matches_the_manual() -> None:
     assert ten_forn_volts(" 15 ") == 380.0 and ten_forn_volts("99") is None
 
 
+@pytest.mark.parametrize(("code", "volts"), [
+    ("103", 11000.0), ("104", 11500.0), ("105", 13000.0), ("106", 20000.0),
+    ("107", 68000.0), ("108", 85000.0), ("109", 440000.0),
+])
+def test_mv_hv_codes_of_the_current_manual_resolve_and_are_rejected_for_lv_consumers(src, code, volts) -> None:
+    # Annex II 2.17.3 of revision 5 (in force 2026-03-01) adds 103..109 (11, 11.5, 13, 20, 68, 85, 440 kV).
+    assert ten_forn_volts(code) == volts and TEN_FORN_VOLTS_MV_HV[code] == volts
+    assert not LEVELS[0].accepts_consumer_code(code) and not LEVELS[1].accepts_consumer_code(code)
+    assert f"{code} ({volts:g} V)" == LEVELS[0].describe_codes([code])
+    assert _mismatch_count(src, "T1", "U5", code, OPT) == 1
+    assert _mismatch_count(src, "T3", "U10", code, OPT_220) == 1
+
+
+def test_codes_not_read_from_the_manual_stay_unknown() -> None:
+    # 24..102 exist in the manual but were not compared row by row; 110 (161 kV) is only in an ANEEL SQL script.
+    assert set(TEN_FORN_VOLTS) | set(TEN_FORN_VOLTS_MV_HV) == {str(i) for i in (*range(24), *range(103, 110))}
+    assert all(ten_forn_volts(c) is None for c in ("24", "50", "100", "101", "102", "110", "111"))
+    assert LEVELS[0].describe_codes(["24", "110"]) == "110 (not in the table), 24 (not in the table)"
+
+
+def test_consumer_codes_status_cites_the_current_manual_and_keeps_the_type_unverified() -> None:
+    for level in LEVELS:
+        status = level.consumer_codes_status
+        assert "revision 5" in status and "2026-03-01" in status and "rev 2" not in status
+        assert "type per code inferred and unverified" in status
+
+
 def test_consumer_codes_are_derived_from_the_table() -> None:
     assert LEVELS[0].consumer_codes == ("10", "15") and LEVELS[1].consumer_codes == ("6", "10")
 
@@ -446,7 +479,7 @@ def test_mismatch_message_lists_the_volts_of_the_offending_codes(src) -> None:
     _, rep = build_lv_network(t, "T1", OPT)
     issue = _issues(rep)["CONSUMER_VOLTAGE_CODE_MISMATCH"]
     assert issue.count == 2 and "22 (1000 V)" in issue.detail and "99 (not in the table)" in issue.detail
-    assert "manual rev 2" in issue.detail
+    assert "manual revision 5" in issue.detail
 
 
 def test_lv_kv_must_agree_with_the_transformer_secondary(src) -> None:
