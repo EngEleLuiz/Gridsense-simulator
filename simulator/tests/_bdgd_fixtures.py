@@ -36,7 +36,12 @@ DEFECTS = {
     "zero_load_consumer": "U3 and U5 (T1) have 0 kWh in every month",
     "missing_phase": "FAS_CON is empty on consumer U2, segment S4 and service drop R1 (all in the T1 network)",
     "undecoded_rating": "UNTRMT.POT_NOM of T1 is a code, not a number of kVA",
+    "curve_nan": "CRVCRG RES1 / DU has a blank POT_10",
+    "curve_all_zero": "CRVCRG RES1 / DU is zero in every quarter hour",
+    "curve_duplicate": "CRVCRG has two records for RES1 / DU",
+    "unknown_curve_code": "consumer U4 (T1) has curve code NOCRV, which is not in CRVCRG",
 }
+SHAPE = 0.35 + 0.65 * np.exp(-0.5 * ((np.arange(96) - 78) / 8.0) ** 2)    # evening peak, load factor ~ 0.47
 SPATIAL = {"SSDBT": "MultiLineString", "UNTRMT": "Point"}
 
 
@@ -60,10 +65,20 @@ def _inject(out: dict[str, pd.DataFrame], defects: tuple[str, ...]) -> None:
             out[layer].loc[out[layer]["COD_ID"] == cod, "FAS_CON"] = ""
     if "undecoded_rating" in defects:
         out["UNTRMT"].loc[out["UNTRMT"]["COD_ID"] == "T1", "POT_NOM"] = "ZZ9"
+    du = (out["CRVCRG"]["COD_ID"] == "RES1") & (out["CRVCRG"]["TIP_DIA"] == "DU") if "CRVCRG" in out else None
+    if "curve_nan" in defects:
+        out["CRVCRG"].loc[du, "POT_10"] = ""
+    if "curve_all_zero" in defects:
+        out["CRVCRG"].loc[du, QUARTERS] = "0"
+    if "curve_duplicate" in defects:
+        out["CRVCRG"] = pd.concat([out["CRVCRG"], out["CRVCRG"][du]], ignore_index=True)
+    if "unknown_curve_code" in defects:
+        out["UCBT_tab"].loc[out["UCBT_tab"]["COD_ID"] == "U4", "TIP_CC"] = "NOCRV"
 
 
 def tables(with_equipment: bool = True, with_curves: bool = True,
-           defects: tuple[str, ...] = ()) -> dict[str, pd.DataFrame]:
+           defects: tuple[str, ...] = (), day_shapes: dict[str, np.ndarray] | None = None) -> dict[str, pd.DataFrame]:
+    """``day_shapes`` maps a day type to the 96 values of its RES1 curve (default: ``SHAPE`` for DU, SA, DO)."""
     out = {
         "UNTRMT": pd.DataFrame([
             {"COD_ID": "T1", "PAC_1": "M1", "PAC_2": "L0", "POT_NOM": "75", "PER_FER": "300", "PER_TOT": "1400",
@@ -110,9 +125,9 @@ def tables(with_equipment: bool = True, with_curves: bool = True,
     if with_equipment:
         out["EQTRMT"] = pd.DataFrame([{"COD_ID": "E1", "UNI_TR_MT": "T1", "R": "1,5", "XHL": "3,2"}])
     if with_curves:
-        shape = 0.35 + 0.65 * np.exp(-0.5 * ((np.arange(96) - 78) / 8.0) ** 2)    # evening peak, LF ~ 0.47
+        shapes = {"DU": SHAPE, "SA": SHAPE, "DO": SHAPE, **(day_shapes or {})}
         rows = []
-        for day in ("DU", "SA", "DO"):
+        for day, shape in shapes.items():
             row = {"COD_ID": "RES1", "TIP_DIA": day}
             row.update({q: f"{v:.4f}" for q, v in zip(QUARTERS, shape)})
             rows.append(row)
