@@ -153,13 +153,16 @@ def compare_feeder(net: pp.pandapowerNet, name: str, *, framework: str | None = 
     try:
         ref = find_hosting_capacity_deterministic(net, name, framework=framework, load_scale=load_scale,
                                                   tolerance=search_tolerance, nominal_pair=nominal_pair)
-        pp_hc = {"status": "ok", "lambda_max": ref.lambda_max if ref.bounded else None,
+        pp_hc = {"status": "ok", "lambda_max": ref.lambda_max if ref.bounded else None, "bounded": bool(ref.bounded),
                  "binding_constraint": ref.binding_constraint}
     except HostingCapacityError as exc:
-        pp_hc = {"status": exc.status, "lambda_max": None, "binding_constraint": None}
-    lam_pp, lam_dss = pp_hc["lambda_max"], dss_hc["lambda_max"]
+        pp_hc = {"status": exc.status, "lambda_max": None, "bounded": None, "binding_constraint": None}
+    # hosting_capacity_with_opendss returns lambda_max even for an unbounded search: no capacity then, as in pandapower
+    lam_pp = pp_hc["lambda_max"]
+    lam_dss = None if dss_hc.get("bounded") is False else dss_hc["lambda_max"]
     percent = (100.0 * abs(lam_dss - lam_pp) / lam_pp) if lam_pp and lam_dss is not None else None
     hosting = {"status_pandapower": pp_hc["status"], "status_opendss": dss_hc["status"],
+               "bounded_pandapower": pp_hc["bounded"], "bounded_opendss": dss_hc.get("bounded"),
                "percent_difference": _finite(percent),
                "same_binding_family": (_family(pp_hc["binding_constraint"]) == _family(dss_hc["binding_constraint"]))
                if lam_pp is not None and lam_dss is not None else None,
@@ -236,7 +239,8 @@ def render(report: dict) -> str:
                          f"(state {f['state_of_max_dv']})")
         if f["status"] != "unsupported":
             hc, b = f["hosting_capacity"], f["batched_vs_opendss"]
-            lines.append(f"  hosting capacity: pandapower {hc['status_pandapower']}, OpenDSS {hc['status_opendss']}, "
+            lines.append(f"  hosting capacity: pandapower {hc['status_pandapower']} (bounded {hc['bounded_pandapower']}), "
+                         f"OpenDSS {hc['status_opendss']} (bounded {hc['bounded_opendss']}), "
                          f"difference {_fmt(hc['percent_difference'], '.3f')} %")
             lines.append(f"  batched solver vs OpenDSS (no PV): max |dV| = {_fmt(b['max_abs_dv_pu'])} pu")
         if f.get("within_tolerance") is not None:
@@ -287,6 +291,13 @@ def _check_args(args: argparse.Namespace) -> None:
         raise InvalidInput("--nominal-pair applies only to --framework prodist_m8_bt")
 
 
+def _build(tables: dict, tid: str, options, schema: BdgdSchema):
+    try:
+        return build_lv_network(tables, tid, options, schema)
+    except ValueError as exc:
+        raise InvalidInput(f"BDGD transformer {tid!r}: {exc}") from None
+
+
 def run(args: argparse.Namespace) -> tuple[dict, str]:
     """Build every selected feeder and compare it; returns the report and its text."""
     from importlib import metadata
@@ -305,14 +316,13 @@ def run(args: argparse.Namespace) -> tuple[dict, str]:
         raise InvalidInput(f"unknown BDGD transformer id(s) {unknown!r} (choose with --bdgd-transformer, "
                            "see 'gridsense-bdgd list')")
     if not opendss_available():
+        for tid in ids:                      # invalid input is still exit 2; valid input stops with the install hint
+            _build(tables, tid, options, schema)
         raise SystemExit(INSTALL_HINT)
     pair = tuple(int(v) for v in args.nominal_pair.split("/")) if args.nominal_pair else None
     feeders: list[dict] = []
     for tid in ids:
-        try:
-            net, built = build_lv_network(tables, tid, options, schema)
-        except ValueError as exc:
-            raise InvalidInput(f"BDGD transformer {tid!r}: {exc}") from None
+        net, built = _build(tables, tid, options, schema)
         with registered_feeder(net, built, args.bdgd_source_label) as name:
             feeders.append(compare_feeder(net, name, framework=args.framework, nominal_pair=pair,
                                           load_scale=args.load_scale, search_tolerance=args.search_tolerance))

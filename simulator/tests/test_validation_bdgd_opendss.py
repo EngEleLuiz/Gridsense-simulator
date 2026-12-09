@@ -114,6 +114,43 @@ def test_invalid_input_exits_with_2(src, tmp_path, capsys) -> None:
     assert bad_option.value.code == 2
 
 
+def test_invalid_input_is_exit_2_even_without_opendss(src, tmp_path, monkeypatch, capsys) -> None:
+    import gridsense_sim.validation.opendss as dss_module
+
+    monkeypatch.setattr(dss_module, "dss", None)
+    assert not script.opendss_available()
+    assert script.main(_argv(src, tid="T3")) == 2                    # 0.22 kV feeder with lv-kv 0.38
+    assert "lv_kv" in capsys.readouterr().err
+    assert script.main(_argv(src, tid="NOPE")) == 2
+    assert script.main(["--bdgd-source", str(tmp_path / "missing"), *COMMON]) == 2
+    capsys.readouterr()
+    with pytest.raises(SystemExit) as valid:                         # valid input: the clear install hint
+        script.main(_argv(src))
+    assert valid.value.code == script.INSTALL_HINT
+
+
+def test_unbounded_opendss_search_gives_no_percent_difference(src, opendss, monkeypatch) -> None:
+    net, built = _feeder(src)
+    real = script.hosting_capacity_with_opendss
+
+    def unbounded(*args, **kwargs):
+        return {**real(*args, **kwargs), "bounded": False}           # lambda_max still present, as OpenDSS returns it
+
+    with script.registered_feeder(net, built, "synthetic") as name:
+        bounded_row = script.compare_feeder(net, name)
+        monkeypatch.setattr(script, "hosting_capacity_with_opendss", unbounded)
+        row = script.compare_feeder(net, name)
+    assert bounded_row["hosting_capacity"]["bounded_pandapower"] is True
+    assert bounded_row["hosting_capacity"]["percent_difference"] is not None
+    hc = row["hosting_capacity"]
+    assert hc["bounded_pandapower"] is True and hc["bounded_opendss"] is False
+    assert hc["percent_difference"] is None and hc["same_binding_family"] is None
+    text = script.render(script.build_report([row], {"framework": None, "nominal_pair": None, "load_scale": 0.25,
+                                                      "search_tolerance": 0.01, "states": ["no_pv"],
+                                                      "opendssdirect": "x", "pandapower": "y"}, None))
+    assert "OpenDSS ok (bounded False)" in text and "pandapower ok (bounded True)" in text
+
+
 def test_nominal_pair_with_another_framework_is_invalid_input(src, capsys) -> None:
     assert script.main(_argv(src, "--framework", "en50160_envelope", "--nominal-pair", "220/380")) == 2
     assert "prodist_m8_bt" in capsys.readouterr().err
