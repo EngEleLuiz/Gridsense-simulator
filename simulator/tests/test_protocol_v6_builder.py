@@ -215,6 +215,129 @@ def test_group_r_runs_carry_the_series_path_and_require_it(files: dict[str, Path
     assert run["requires"] == [SRC_A, "data/series/synthetic.parquet"]
 
 
+SERIES = {tid: f"data/series/{tid.lower()}.parquet" for tid in FEEDERS}
+
+
+def _per_feeder(files: dict[str, Path], series: Any, drop_r_estimates: bool = False) -> None:
+    params = _params()
+    params["qsts_series"] = series
+    if drop_r_estimates:
+        for t in ("R-{feeder}-drp", "R-{feeder}-tau0"):
+            del params["estimate_min"][t]
+    _write(files["params"], params)
+
+
+def _group_r(doc: dict) -> list[dict]:
+    return [r for r in doc["runs"] if r["group"].startswith("R_")]
+
+
+def test_per_feeder_series_goes_only_to_the_runs_of_that_feeder(files: dict[str, Path]) -> None:
+    _per_feeder(files, dict(SERIES))
+    doc = _built(files)
+    r_runs = _group_r(doc)
+    assert sorted(r["name"] for r in r_runs) == sorted(f"R-{lab}-{k}" for lab in LABELS.values() for k in ("drp", "tau0"))
+    for r in r_runs:
+        tid = _feeder_of(r)
+        assert builder.option_values(r["args"], "--qsts-series") == [SERIES[tid]], r["name"]
+        assert r["requires"] == [FEEDERS[tid][0], SERIES[tid]], r["name"]
+        assert not {SERIES[o] for o in SERIES if o != tid} & set(r["requires"] + r["args"]), r["name"]
+    assert doc["groups_not_expanded"] == []
+    # no other run mentions any series file
+    assert all(not (set(SERIES.values()) & set(r["requires"] + r["args"])) for r in doc["runs"] if r not in r_runs)
+
+
+def test_per_feeder_series_keeps_the_nominal_pair_of_mixed_feeders(files: dict[str, Path]) -> None:
+    _per_feeder(files, dict(SERIES))
+    runs = _built(files)["runs"]
+    det = [r for r in runs if _methods(r) == ["deterministic"] and not r["name"].endswith("-pn")]
+    for r in det:
+        assert builder.option_values(r["args"], "--nominal-pair") == [FEEDERS[_feeder_of(r)][2]], r["name"]
+    assert {tuple(builder.option_values(r["args"], "--nominal-pair")) for r in det} == {("127/220",), ("220/380",)}
+    assert all("--nominal-pair" not in r["args"] for r in _group_r({"runs": runs}))
+    assert len(runs) == 2 * 1 + 2 * 3 + 3 + 2 * 3 + 2 * 3 + 2 * 3
+
+
+def test_per_feeder_series_with_a_missing_feeder_does_not_expand_that_feeder_only(files: dict[str, Path]) -> None:
+    _per_feeder(files, {"T1": SERIES["T1"], "T3": SERIES["T3"]})                # T2 (fb-x) has no entry
+    doc = _built(files)
+    assert sorted(r["name"] for r in _group_r(doc)) == ["R-fa-drp", "R-fa-tau0", "R-fc-drp", "R-fc-tau0"]
+    assert [(g["group"], g["feeder"]) for g in doc["groups_not_expanded"]] == [("R_br_qsts_duration", "fb-x")]
+    assert "T2" in doc["groups_not_expanded"][0]["reason"] and "fb-x" in doc["groups_not_expanded"][0]["reason"]
+    assert "R_br_qsts_duration" in [g["group"] for g in doc["groups"]]
+    assert SERIES["T2"] not in json.dumps(doc["runs"])
+
+
+def test_per_feeder_null_value_means_not_expanded_for_that_feeder(files: dict[str, Path]) -> None:
+    _per_feeder(files, {"T1": SERIES["T1"], "T2": None, "T3": SERIES["T3"]})
+    doc = _built(files)
+    assert not any(r["name"].startswith("R-fb-x") for r in doc["runs"])
+    assert [(g["group"], g["feeder"]) for g in doc["groups_not_expanded"]] == [("R_br_qsts_duration", "fb-x")]
+    assert len(_group_r(doc)) == 4
+
+
+def test_per_feeder_series_never_reuses_another_feeders_file(files: dict[str, Path]) -> None:
+    _per_feeder(files, {"T2": SERIES["T2"]})
+    doc = _built(files)
+    assert {r["name"] for r in _group_r(doc)} == {"R-fb-x-drp", "R-fb-x-tau0"}
+    assert [g["feeder"] for g in doc["groups_not_expanded"]] == ["fa", "fc"]
+    assert all(SERIES["T1"] not in json.dumps(r) and SERIES["T3"] not in json.dumps(r) for r in doc["runs"])
+
+
+def test_per_feeder_series_empty_for_every_feeder_drops_the_group(files: dict[str, Path]) -> None:
+    _per_feeder(files, {"T1": None, "T2": None, "T3": None}, drop_r_estimates=True)
+    doc = _built(files)
+    assert not _group_r(doc) and "R_br_qsts_duration" not in [g["group"] for g in doc["groups"]]
+    assert [g["feeder"] for g in doc["groups_not_expanded"]] == ["fa", "fb-x", "fc"]
+
+
+def test_an_empty_series_object_behaves_like_null(files: dict[str, Path]) -> None:
+    _per_feeder(files, {}, drop_r_estimates=True)
+    doc = _built(files)
+    assert not _group_r(doc)
+    assert [g["group"] for g in doc["groups_not_expanded"]] == ["R_br_qsts_duration"]
+    assert "feeder" not in doc["groups_not_expanded"][0]
+    _per_feeder(files, None, drop_r_estimates=True)
+    null_doc = _built(files)
+    assert null_doc["groups_not_expanded"] == doc["groups_not_expanded"] and null_doc["runs"] == doc["runs"]
+
+
+def test_per_feeder_series_with_an_unknown_key_is_refused_naming_it(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    _per_feeder(files, {**SERIES, "T9": "data/series/t9.parquet"})
+    assert _run(files) == 2 and not files["out"].exists()
+    err = capsys.readouterr().err
+    assert "T9" in err and "qsts_series" in err
+
+
+@pytest.mark.parametrize("bad", [7, ["x"], "", "  ", {"nested": "x"}, True, OWNER])
+def test_per_feeder_series_value_must_be_a_non_empty_string_or_null(
+        files: dict[str, Path], capsys: pytest.CaptureFixture[str], bad: Any) -> None:
+    _per_feeder(files, {**SERIES, "T2": bad})
+    assert _run(files) == 2 and not files["out"].exists()
+    err = capsys.readouterr().err
+    assert "qsts_series" in err and "T2" in err
+
+
+@pytest.mark.parametrize("bad", [7, ["x"], "", True])
+def test_single_series_form_still_refuses_non_path_values(files: dict[str, Path], bad: Any) -> None:
+    _per_feeder(files, bad)
+    assert _run(files) == 2 and not files["out"].exists()
+
+
+def test_single_path_form_is_unchanged_and_serves_every_feeder(files: dict[str, Path]) -> None:
+    doc = _built(files)
+    r_runs = _group_r(doc)
+    assert len(r_runs) == 6 and doc["groups_not_expanded"] == []
+    assert all(r["requires"][-1] == "data/series/synthetic.parquet" for r in r_runs)
+    assert all(builder.option_values(r["args"], "--qsts-series") == ["data/series/synthetic.parquet"] for r in r_runs)
+    assert doc["owner_parameters"]["qsts_series"] == "data/series/synthetic.parquet"
+
+
+def test_a_per_feeder_object_naming_the_same_file_equals_the_single_path_runs(files: dict[str, Path]) -> None:
+    single = _built(files)["runs"]
+    _per_feeder(files, {tid: "data/series/synthetic.parquet" for tid in FEEDERS})
+    assert _built(files)["runs"] == single
+
+
 def test_sweep_levels_and_factor_base_come_from_the_params(files: dict[str, Path]) -> None:
     params = _params()
     params["load_scale"] = 0.5
