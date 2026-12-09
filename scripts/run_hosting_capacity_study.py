@@ -74,7 +74,8 @@ import pandapower as pp
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, list_transformers, read_tables, save_network
+from gridsense_sim.bdgd import BdgdSchema, build_lv_network, list_transformers, read_tables, save_network
+from gridsense_sim.bdgd.cli_options import add_bdgd_source_arguments, build_options_from_args
 from gridsense_sim.hosting_capacity import (
     DEFAULT_CRITICAL_LOAD_SCALE,
     limits_for,
@@ -743,24 +744,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--network-file", default=None, metavar="PATH",
                    help="pandapower JSON file registered under --network for this run (e.g. a feeder "
                         "converted with 'gridsense-bdgd build'). Its SHA-256 is recorded with the result.")
-    p.add_argument("--bdgd-source", default=None, metavar="PATH",
-                   help="BDGD export (directory of CSV/Parquet layers, or .gdb/.gpkg): build the LV network of "
-                        "each --bdgd-transformer in process and study them all. Excludes --network/--network-file.")
-    p.add_argument("--bdgd-transformer", action="append", default=[], metavar="ID",
-                   help="With --bdgd-source: transformer id (COD_ID); repeatable. Default: every transformer.")
-    p.add_argument("--bdgd-mv-kv", type=float, default=None,
-                   help="With --bdgd-source (required): primary voltage, kV line-to-line.")
-    p.add_argument("--bdgd-lv-kv", type=float, default=0.38,
-                   help="With --bdgd-source: secondary voltage, kV line-to-line.")
-    p.add_argument("--bdgd-load-factor", type=float, default=None,
-                   help="With --bdgd-source: mean / peak demand when no typical curve applies.")
-    p.add_argument("--bdgd-vk-percent", type=float, default=None,
-                   help="With --bdgd-source: transformer short-circuit voltage when the data has none.")
-    p.add_argument("--bdgd-source-label", default="BDGD export",
-                   help="With --bdgd-source: origin text stored in the network citation.")
-    p.add_argument("--bdgd-keep-ids", action="store_true",
-                   help="With --bdgd-source: name feeders and buses by their BDGD ids instead of a hash "
-                        "(local use only).")
+    add_bdgd_source_arguments(p)
     p.add_argument("--network-default-framework", default=None, choices=sorted(FRAMEWORKS),
                    help="With --network-file and no sidecar metadata: default voltage framework.")
     p.add_argument("--network-voltage-kv", type=float, nargs="+", default=None,
@@ -981,8 +965,7 @@ def _bdgd_records(args: argparse.Namespace) -> list[dict]:
     ``<id>`` is the builder's anonymised transformer id unless ``--bdgd-keep-ids``.
     """
     schema = BdgdSchema()
-    options = BuildOptions(mv_kv=args.bdgd_mv_kv, lv_kv=args.bdgd_lv_kv, load_factor=args.bdgd_load_factor,
-                           vk_percent=args.bdgd_vk_percent, keep_ids=args.bdgd_keep_ids)
+    options = build_options_from_args(args)
     try:
         tables = read_tables(args.bdgd_source, schema)
     except ValueError as exc:

@@ -99,6 +99,73 @@ effect is an order of magnitude below the voltage change that one search
 tolerance of λ produces (about 6e-4 pu per 0.01 of λ on `cigre_lv`), which is
 why the capacities coincide.
 
+## BDGD feeders
+
+`scripts/validate_bdgd_against_opendss.py` repeats the cross-check on feeders converted from a BDGD
+export (item A4b). It takes the same `--bdgd-*` options as the study runner
+(`--bdgd-source`, `--bdgd-transformer`, `--bdgd-mv-kv`, `--bdgd-lv-kv`, `--bdgd-load-factor`,
+`--bdgd-vk-percent`, `--bdgd-keep-ids`, `--bdgd-source-label`; defined once in
+`gridsense_sim/bdgd/cli_options.py`).
+
+```
+python3 -m pip install -e "simulator[validation]" --break-system-packages
+python3 scripts/validate_bdgd_against_opendss.py --bdgd-source data/raw/bdgd --bdgd-mv-kv 13.8 \
+    --bdgd-transformer 123456 --bdgd-load-factor 0.45 --bdgd-vk-percent 4.5 \
+    --nominal-pair 220/380 --out reports/bdgd-opendss.json
+```
+
+**What is built.** Each selected transformer becomes the balanced pandapower network of the loader
+(`gridsense_sim.bdgd.build_lv_network`), registered under `bdgd_<id>` as the study runner does. The
+same network is solved by pandapower (the engine of the deterministic search), by OpenDSS (the
+translation of this page) and, at the no-PV state, by the batched solver (its NumPy reference).
+
+**What is compared.** Two metrics per feeder:
+
+1. `max_abs_dv_pu`: the largest absolute difference of a bus voltage magnitude between pandapower and
+   OpenDSS, in per unit of the bus nominal voltage, over every bus and over the three states of the
+   critical operating point used above (no PV, PV at the pandapower capacity, PV 20 % above it; load
+   multiplier `--load-scale`, default the critical load scale of the study). The report names the bus
+   (its index in the converted network) and the state where the maximum occurs.
+2. `hosting_capacity.percent_difference`: `100 * |lambda OpenDSS - lambda pandapower| / lambda pandapower`,
+   with the deterministic hosting capacity computed twice by the same bisection (same limits, voltage
+   scope, allocation, load multiplier and search tolerance `--search-tolerance`), once per engine. The
+   criterion is `--framework` (default: the network's own, `prodist_m8_bt`) and, with `--nominal-pair`
+   (for example `220/380`), the Module 8 Annex 8.A band of that pair; the framework name, band and
+   thermal limits used are written to the report. Without a capacity on one side (baseline infeasible,
+   no limit reached) only the two statuses are reported.
+
+Voltages of the batched solver against OpenDSS are a secondary line (`batched_vs_opendss`).
+
+**Output.** A text report on standard output (and `--report FILE`) and a JSON file (`--out FILE`) with
+counts (buses, lines, transformers, loads), the two metrics, the statuses and the settings; no BDGD
+value, identifier or timestamp, so two runs on the same input give byte-identical files. Exit code 0
+when the report was produced, 2 on invalid input (missing source, unknown transformer, bad option);
+without `opendssdirect.py` it stops with the install hint of `validate_against_opendss.py`. The tool
+reports; it does not decide.
+
+**Proposed tolerance (a proposal, not a result).** The option `--tolerance-pu` adds a "within" or
+"outside" line on `max_abs_dv_pu` and has no default. A tolerance of 1e-3 pu is PROPOSED here for the
+owner to commit; until the owner records it (for example in `docs/HYPOTHESES.md` or the protocol that
+uses this check) it is not a pass criterion, and nothing in the repository claims a feeder meets it.
+
+**Limitation.** The BDGD converter builds a balanced positive-sequence equivalent of the feeder. The
+comparison therefore validates the solver on that equivalent network, NOT the unbalanced real feeder.
+Pandapower, the batched solver and OpenDSS all solve the same network construction, so agreement does
+not validate the BDGD data or the converter: a wrong conductor, rating or phase assignment in the
+source passes this check, as in the panel above.
+
+**Results (none yet).** No BDGD feeder has been run for this page: BDGD data is not in the repository
+and the feeders are not chosen (`docs/BDGD.md`, "Selection of the Brazilian feeders", is a draft). One
+row per feeder is added when the owner runs the script; the cells below stay empty ("pending") until
+then. The trace-tag column is empty because `scripts/check_traceability.py` resolves `source=validation`
+tags against the flat report of `validate_against_opendss.py` (`network`, `criterion`, `field`), not
+against the JSON of this script; a resolver for it does not exist yet, so a filled row cannot be tagged
+today and the owner must decide how its numbers are traced before any is cited here.
+
+| feeder | max abs dV | bus | state | hosting-capacity difference | trace tag |
+|---|---|---|---|---|---|
+| (one row per feeder, none run yet) | pending | pending | pending | pending | - |
+
 ## Limits of this validation
 
 * **lv_schutterwald is not covered.** It has 14 external grids and open line

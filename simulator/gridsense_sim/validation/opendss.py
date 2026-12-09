@@ -302,13 +302,15 @@ def compare_power_flow(net: pp.pandapowerNet, buses: list[int] | None = None) ->
 
 def hosting_capacity_with_opendss(net: pp.pandapowerNet, network_name: str, *, framework: str | None = None,
                                   load_scale: float | None = None, tolerance: float | None = None,
-                                  pv_power_factor: float = 1.0) -> dict:
+                                  pv_power_factor: float = 1.0,
+                                  nominal_pair: tuple[int, int] | None = None) -> dict:
     """Deterministic hosting capacity with OpenDSS as the only power-flow engine.
 
     Same question, limits, scope, allocation and bisection as
     :func:`gridsense_sim.hosting_capacity.find_hosting_capacity_deterministic`;
     only the solver differs. The two capacities should agree within the search
-    tolerance.
+    tolerance. ``nominal_pair`` selects the PRODIST Module 8 band of that nominal
+    pair, as in the pandapower search.
     """
     from ..hosting_capacity.allocation import apply_allocation, proportional_to_load, reactive_per_active
     from ..hosting_capacity.conditions import DEFAULT_CRITICAL_LOAD_SCALE, apply_load_scale
@@ -319,7 +321,7 @@ def hosting_capacity_with_opendss(net: pp.pandapowerNet, network_name: str, *, f
     if dss is None:
         raise ImportError(INSTALL_HINT)
     _check_supported(net)                    # refuse before anything is computed
-    limits = limits_for(network_name, framework)
+    limits = limits_for(network_name, framework, nominal_pair)
     load_scale = DEFAULT_CRITICAL_LOAD_SCALE if load_scale is None else load_scale
     tolerance = SEARCH_DEFAULTS.tolerance if tolerance is None else tolerance
     q_per_p = reactive_per_active(pv_power_factor)
