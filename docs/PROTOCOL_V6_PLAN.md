@@ -176,9 +176,23 @@ accept or resolve, and a change of what a frozen hypothesis tests is a deviation
    Remaining owner decisions: (a) which duration criterion file applies to which pair (`--qsts-criterion-file`); (b) which reading
    of the band the frozen H-BR2 text intends. A duration criterion carries a band of its own in pu of 220 V (202/220 to 231/220),
    whatever the pair: for a 127/220 feeder that is the line-line column of Table 4, for a 220/380 feeder it is the phase-neutral
-   column of Table 5 in pu, on a network whose bus scale is line-line 380 V (gap 3 and `docs/BDGD.md`). How that band and the band
-   of the pair combine in one run is a point to settle before freezing; it is not recorded here. The builder does not pass the
-   pair to QSTS runs yet (a later cycle). Group R is also untested while a feeder has no series (gap 2).
+   column of Table 5 in pu, on a network whose bus scale is line-line 380 V (gap 3 and `docs/BDGD.md`). How the two combine in one
+   run is defined by `for_nominal_pair` (`simulator/gridsense_sim/hosting_capacity/duration.py`):
+   * The pair replaces the adequate band of the criterion (both edges); allowances, reading length, window and thermal share stay.
+   * A side with a precarious band (critical edge different from the adequate one) is kept only when its adequate edge already is
+     the pair's edge. Otherwise the pair does not store the outer edge and the combination is refused before any power flow:
+     `prodist_m8_drp_drc` under 220/380 (its edge 202/220 = 0.9182 is not 350/380 = 0.9211), and
+     `protocol/criteria/prodist_m8_127v.json` under 127/220 (its edge 117/127 = 0.9213 is not the pair's line-line edge
+     202/220 = 0.9182). The 380 V file (`prodist_m8_380v.json`) under 220/380 passes, as `prodist_m8_drp_drc` does under 127/220.
+   * Criterion name: when the pair leaves the band unchanged (all adequate edges equal, for example `prodist_m8_drp_drc` or
+     `prodist_m8_zero_tolerance` under 127/220, which is 202/220-231/220), the criterion is returned as it is, name included, so the
+     row stays in the tables that match on the name (`payload['criterion']`, `conditions.framework`, the H4 and criterion tables of
+     `scripts/analyze_protocol.py`). When the band is replaced the name becomes `<name>@<pair>`, because the row is not the named
+     criterion any more; `analyze_protocol.py` lists those rows under "Criterion with a replaced band" and does not include them
+     in the tables that match the exact name. The owner may add one line stating this rule to `protocol/criteria/README.md`
+     (not edited here).
+
+   The builder does not pass the pair to QSTS runs yet (a later cycle). Group R is also untested while a feeder has no series (gap 2).
 9. **Band of the phase-neutral arm of group Q.** The arm has no option by its template, so it applies the framework band
    0.92-1.05 pu (gap 3), not the 202-231 V band over 220 V. It is listed in `criteria_by_pair` with the stochastic and QSTS runs, which the builder does not yet pass the pair
    to (open item for a later cycle, gaps 7 and 8). Unresolved as stated in gap 1 (deviation row).
