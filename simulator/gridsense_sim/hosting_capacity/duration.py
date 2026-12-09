@@ -239,6 +239,12 @@ def for_nominal_pair(
     inventing the outer edge, and the combination is refused rather than
     letting one of the two be dropped silently.
 
+    The name records whether the band was replaced: a pair that changes the
+    band returns the criterion as ``<name>@<pair>`` (it is not the named
+    criterion any more); a pair whose band equals the criterion's returns the
+    criterion unchanged, name included, so its results stay in the tables that
+    match on that name.
+
     Raises:
         ValueError: the pair and a precarious band of the criterion disagree,
             or the pair is not mapped (from ``limits_for``).
@@ -262,10 +268,15 @@ def for_nominal_pair(
                 "see protocol/criteria/), or a criterion without a precarious band, or drop --nominal-pair."
             )
     suffix = band.framework.removeprefix("prodist_m8_bt")          # "@220/380" or "@230/400-transfer"
+    transfer = suffix.endswith("-transfer")
+    if all(abs(getattr(criterion, k) - v) <= tol for k, v in new.items()):
+        # The pair leaves the band as it is: the criterion stays the named one, so a run made with the pair
+        # is still read as that criterion by everything that matches results on the criterion name.
+        return replace(criterion, to_verify=True) if transfer and not criterion.to_verify else criterion
     note = (f" Voltage band replaced by the Module 8 adequate band of nominal pair {nominal_pair[0]}/"
             f"{nominal_pair[1]} ({band.framework}); allowances, reading length and window unchanged.")
     return replace(criterion, name=f"{criterion.name}{suffix}", **new,
-                   to_verify=criterion.to_verify or suffix.endswith("-transfer"),
+                   to_verify=criterion.to_verify or transfer,
                    verification=criterion.verification + note)
 
 

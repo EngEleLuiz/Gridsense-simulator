@@ -32,7 +32,9 @@ from gridsense_sim.hosting_capacity.timeseries import TimeSeries
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
+import analyze_protocol  # noqa: E402
 import run_hosting_capacity_study as study  # noqa: E402
+from gridsense_sim.analysis.results import _record  # noqa: E402
 
 PAIRS = [(127, 220), (220, 380)]
 BT = "prodist_m8_bt"
@@ -131,7 +133,8 @@ def test_duration_qsts_reads_the_band_of_the_pair_into_the_criterion(cigre, monk
     lo, hi = _band(pair)
     assert (r.criterion["adequate_lo_pu"], r.criterion["critical_lo_pu"]) == (lo, lo)
     assert (r.criterion["adequate_hi_pu"], r.criterion["critical_hi_pu"]) == (hi, hi)
-    assert r.criterion["name"] == f"zt_daily@{pair[0]}/{pair[1]}"
+    # 127/220 is the band zt_daily already has (202/220): same criterion, same name; 220/380 replaces it
+    assert r.criterion["name"] == ("zt_daily" if pair == (127, 220) else "zt_daily@220/380")
     assert (r.conditions.v_min_pu, r.conditions.v_max_pu) == (lo, hi)
     assert ZT_DAY.name == "zt_daily"                                  # the registered/given object is untouched
 
@@ -204,8 +207,7 @@ CRITERION_380V = ROOT / "protocol" / "criteria" / "prodist_m8_380v.json"
 def test_builtin_criteria_under_their_own_pair_keep_their_numbers() -> None:
     drp = DURATION_CRITERIA["prodist_m8_drp_drc"]
     out = for_nominal_pair(drp, "cigre_lv", (127, 220))     # Table 4 line-line = the built-in band
-    assert out.name == "prodist_m8_drp_drc@127/220"
-    assert replace(out, name=drp.name, verification=drp.verification) == drp
+    assert out == drp                                       # same numbers: the criterion stays the named one
 
 
 def test_a_precarious_band_that_disagrees_with_the_pair_is_refused_not_half_applied() -> None:
@@ -221,13 +223,21 @@ def test_criterion_file_for_the_pair_is_kept_with_its_allowances() -> None:
     from gridsense_sim.hosting_capacity.duration import criterion_from_dict
     crit = criterion_from_dict(spec)
     out = for_nominal_pair(crit, "cigre_lv", (220, 380))
-    assert out.name == "prodist_m8_drp_drc_380v@220/380"
+    assert out == crit                                       # the file already is the pair's band: same name
     assert (out.adequate_lo_pu, out.adequate_hi_pu) == _band((220, 380))
     assert (out.critical_lo_pu, out.critical_hi_pu) == (crit.critical_lo_pu, crit.critical_hi_pu)   # file's outer edges
     assert (out.upper_precarious_max, out.upper_critical_max, out.thermal_max) == \
            (crit.upper_precarious_max, crit.upper_critical_max, crit.thermal_max)
     with pytest.raises(ValueError, match="precarious band"):         # the 380 V file under the 220 V pair
         for_nominal_pair(crit, "cigre_lv", (127, 220))
+
+
+def test_the_name_gets_the_pair_suffix_only_when_the_band_is_replaced() -> None:
+    zt = DURATION_CRITERIA["prodist_m8_zero_tolerance"]             # 202/220 .. 231/220 = the 127/220 band
+    assert for_nominal_pair(zt, "cigre_lv", (127, 220)) == zt                        # nothing replaced: same name
+    assert for_nominal_pair(zt, "cigre_lv", (220, 380)).name == "prodist_m8_zero_tolerance@220/380"
+    assert for_nominal_pair(replace(zt, name="zt_default", adequate_lo_pu=0.92, critical_lo_pu=0.92),
+                            "cigre_lv", (127, 220)).name == "zt_default@127/220"      # lower edge replaced
 
 
 def test_transfer_pair_marks_the_criterion_to_verify() -> None:
@@ -329,7 +339,7 @@ def test_criterion_file_and_pair_together(tmp_path, monkeypatch) -> None:
     spec = json.loads(CRITERION_380V.read_text(encoding="utf-8"))
     assert q["status"] == "ok", q.get("error")
     assert q["params"]["criterion"] == "prodist_m8_drp_drc_380v" and q["params"]["nominal_pair"] == [220, 380]
-    assert q["criterion"] == "prodist_m8_drp_drc_380v@220/380"
+    assert q["criterion"] == "prodist_m8_drp_drc_380v"                  # the pair did not change the band
     for key in ("upper_precarious_max", "upper_critical_max", "critical_hi_pu", "reading_minutes", "window_days"):
         assert q["criterion_spec"][key] == spec[key], key                # the file's rule, not replaced
     assert q["criterion_spec"]["adequate_lo_pu"] == _band((220, 380))[0]
@@ -340,3 +350,26 @@ def test_criterion_file_and_pair_together(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(study, "build_records", must_not_run)
     with pytest.raises(SystemExit, match=r"precarious band.*pair 127/220"):
         study.main([*base, "--nominal-pair", "127/220", "--output-dir", str(tmp_path / "refused")])
+
+
+# ----------------------------------------------------------- readers of the criterion name
+def _qsts_record(run: str, criterion: str):
+    payload = {"status": "ok", "bounded": True, "lambda_max": 1.5, "criterion": criterion,
+               "params": {"run_label": f"protocol-t/{run}"}, "conditions": {"framework": criterion}}
+    return _record({"network": "netA", "method": "qsts", "raw_value": json.dumps(payload)})
+
+
+def test_the_analysis_lists_rows_whose_band_was_replaced_instead_of_leaving_them_out() -> None:
+    plain = _qsts_record("D-netA-drp-drc", "prodist_m8_drp_drc")
+    paired = _qsts_record("R-netA-drp-drc-220-380", "prodist_m8_zero_tolerance@220/380")
+    inv = analyze_protocol.inventory({(plain.run, "qsts"): plain, (paired.run, "qsts"): paired})
+    assert inv["replaced_band"] == [{"run": "R-netA-drp-drc-220-380", "method": "qsts",
+                                     "criterion": "prodist_m8_zero_tolerance@220/380"}]
+    a = {"inventory": inv, "tolerance": 0.01, "panel": [], "methods": [], "weekly": [], "hypotheses": []}
+    md = analyze_protocol.render_markdown(a)
+    assert "## Criterion with a replaced band" in md and "prodist_m8_zero_tolerance@220/380" in md
+    assert "R-netA-drp-drc-220-380" in md
+    a["inventory"] = analyze_protocol.inventory({(plain.run, "qsts"): plain})
+    assert "replaced band" not in analyze_protocol.render_markdown(a)
+    # rows without '@' leave the inventory exactly as it was: no new key
+    assert "replaced_band" not in analyze_protocol.inventory({(plain.run, "qsts"): plain})

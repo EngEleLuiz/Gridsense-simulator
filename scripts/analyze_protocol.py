@@ -163,7 +163,7 @@ def inventory(records: Records) -> dict:
     blocked = [{"run": r.run, "method": r.method, "reason": not_citable_reason(r)}
                for r in rows if not_citable_reason(r)]
     flagged = [{"run": r.run, "method": r.method, "caveats": caveats(r)} for r in rows if caveats(r)]
-    return {
+    out = {
         "n_rows": len(rows),
         "protocols": sorted({r.protocol for r in rows}),
         "commits": sorted({r.git_commit for r in rows if r.git_commit}),
@@ -171,6 +171,13 @@ def inventory(records: Records) -> dict:
         "not_citable": blocked,
         "with_caveats": flagged,
     }
+    # A '<name>@<pair>' criterion is not the named criterion (its band was replaced by a nominal pair), so the
+    # tables that match on the exact name do not take it in. List it instead of leaving it out unseen.
+    replaced = [{"run": r.run, "method": r.method, "criterion": r.criterion}
+                for r in rows if r.criterion and "@" in r.criterion]
+    if replaced:
+        out["replaced_band"] = replaced
+    return out
 
 
 def panel_table(records: Records, groups: dict[str, str], tolerance: float) -> list[dict]:
@@ -1089,6 +1096,12 @@ def render_markdown(a: dict) -> str:
         out += ["## Rows that must not be cited", "",
                 md_table(["run", "method", "reason"],
                          [[r["run"], r["method"], r["reason"]] for r in inv["not_citable"]]), ""]
+    if inv.get("replaced_band"):
+        out += ["## Criterion with a replaced band", "",
+                "These rows ran with the voltage band of a nominal pair in place of the band of the named criterion "
+                "(`<name>@<pair>`). The tables below match on the exact criterion name and do not include them.", "",
+                md_table(["run", "method", "criterion"],
+                         [[r["run"], r["method"], r["criterion"]] for r in inv["replaced_band"]]), ""]
     if inv["with_caveats"]:
         kinds: dict[str, int] = {}
         for r in inv["with_caveats"]:
