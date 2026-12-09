@@ -109,9 +109,13 @@ class BuildReport:
     nominal_state: dict = field(default_factory=dict)
     options: dict = field(default_factory=dict)
     quality: QualityReport = field(default_factory=lambda: QualityReport("bdgd_lv_feeder"))
+    # Per load of ``net.load`` (same order): what the nominal load was computed from. In memory only, for
+    # :mod:`.series`; it holds BDGD curve codes, so it is left out of ``to_dict`` and so of the saved sidecar.
+    load_inputs: dict = field(default_factory=dict, repr=False)
 
     def to_dict(self) -> dict:
         out = asdict(self)
+        out.pop("load_inputs", None)
         out["quality"] = self.quality.to_dict()          # JSON-safe (numpy scalars, NaN)
         return out
 
@@ -429,6 +433,7 @@ def build_lv_network(
     con = _sorted(con_all[con_all[schema.transformer_link] == tid])
     con["_kwh"] = _annual_kwh(con, schema)
     zero_load = ~(con["_kwh"] > 0)
+    n_consumers, n_zero_load = len(con), int(zero_load.sum())
     if zero_load.any():
         quality.add("ZERO_LOAD_CONSUMER", "warning",
                     "consumer(s) of the transformer with no energy in any month (zero, negative or blank) were "
@@ -448,7 +453,8 @@ def build_lv_network(
     curve_lf = _curve_load_factors(tables, schema)
     codes = con[schema.load_curve_type] if schema.load_curve_type in con else pd.Series("", index=con.index)
     lf = codes.map(curve_lf)
-    from_curve = int(lf.notna().sum())
+    has_curve = lf.notna()
+    from_curve = int(has_curve.sum())
     if lf.isna().any():
         if options.load_factor is None:
             raise BdgdBuildError(
@@ -471,6 +477,14 @@ def build_lv_network(
                     f"the peak load; {int(on_island.sum())} of them on disconnected segments) were left out",
                     int((~attached).sum()))
     con = con[attached]
+    report.load_inputs = {
+        "curve_code": [str(c) for c in codes.loc[con.index]],
+        "annual_kwh": [float(v) for v in con["_kwh"]],
+        "load_factor": [float(v) for v in lf.loc[con.index]],
+        "has_typical_curve": [bool(v) for v in has_curve.loc[con.index]],
+        "consumers_of_transformer": n_consumers,
+        "zero_load_consumers": n_zero_load,
+    }
     missing_phase = int(_blank(branches[schema.phases]).sum()) if schema.phases in branches else 0
     if schema.phases in con:
         missing_phase += int(_blank(con[schema.phases]).sum())

@@ -377,8 +377,97 @@ source and ranks what it is given.
 
 BDGD has no measured load series. For QSTS use a series built with
 `gridsense-data build-series` (Phase 7): INMET irradiance for the site, and a load
-dataset whose transfer to the feeder is an explicit, documented assumption. Turning
-the typical curves of `CRVCRG` into a per-consumer series is not implemented.
+dataset whose transfer to the feeder is an explicit, documented assumption.
+`gridsense-bdgd series` (below) builds the alternative for a BDGD feeder: a load
+series from the typical curves of `CRVCRG`, written in the same file format, with
+the PV column taken from a series file built as above.
+
+### QSTS series from typical curves
+
+```bash
+gridsense-bdgd series data/raw/bdgd --transformer 123456 --mv-kv 13.8 --lv-kv 0.38 \
+    --load-factor 0.45 --vk-percent 4.5 \
+    --day-type <TIP_DIA value> --pv-from data/series/pv_96.parquet \
+    --out data/series/br_feeder_a_typical.parquet [--flat-without-curve]
+python scripts/run_hosting_capacity_study.py --network br_feeder_a \
+    --network-file data/networks/br_feeder_a.json \
+    --methods qsts --qsts-series data/series/br_feeder_a_typical.parquet
+```
+
+The network options are those of `gridsense-bdgd build` and must be the same ones, so the loads of the series
+are the loads of the network (same consumers, same order: `net.load`). `--day-type` has no default; an unknown
+value is refused and the values of `TIP_DIA` found in the source are listed. `--pv-from` is a series file with
+96 steps per day (`gridsense-data build-series --steps-per-day 96`); it supplies the PV column, the calendar
+and the number of days.
+
+**Format.** The file read by `--qsts-series` is the Phase 7 series: a Parquet file with `local_time`,
+`load_mult` and `pv_mult` and an embedded manifest with SHA-256 checks
+(`gridsense_sim.datasets.series.load_series`). It holds **one aggregate load multiplier** applied to every load of
+the network, not one column per load. The tool therefore writes `load_mult(t) = sum_i nominal_i u_i(t) / sum_i
+nominal_i` (the nominal-load-weighted mean of the consumer series, 96 steps of 15 min repeated for each day of
+the PV series). The per-consumer matrix `u_i(t)` (96 rows, one column per load in the order of `net.load`) is
+written next to it as `<stem>.per_load.parquet`; **the study script does not read it yet** (its per-load path,
+`--qsts-network-profiles`, is for SimBench networks only), so a run with `--qsts-series` uses the aggregate.
+The manifest records the day type, the counts below, the build options, the scaling rule and the assumptions.
+
+**Scaling.** For consumer `i` with annual energy `E_i` (the energy the loader reads: monthly `ENE_xx`, months
+without a value filled with the mean of the others) and typical curve `POT_1..POT_96` of the chosen day type:
+
+- `mean_i = E_i / 8760 h`;
+- `nominal_i = mean_i / lf_i`, which is the nominal load (= peak) of the loader, with `lf_i` the load factor it
+  used: mean / peak of the consumer's curve over **all** day types, or `--load-factor` for a consumer without a curve;
+- `u_i(t) = lf_i * POT_t / mean(POT)` in per unit of `nominal_i`, so that `P_i(t) = nominal_i * u_i(t)` has mean
+  `mean_i` over the day: the energy is exact;
+- the peak is not forced: the peak of `u_i` is `lf_i * max(POT) / mean(POT)` of the chosen day. It equals 1
+  only when the chosen day carries the peak of all day types and has the average mean; it is above 1 when the
+  chosen day has a higher peak-to-mean ratio than the average of the day types of that curve. The number of
+  consumers above 1 is reported (`consumers_peak_above_nominal`).
+
+**Counts reported** (stdout and manifest, counts only): consumers of the transformer, consumers in the series,
+with a curve, without a curve (flat), without any curve in the layer, dropped for zero energy, dropped because
+their node is not in the connected network, and with a peak above the nominal load.
+
+**Refusals.** The tool stops, and writes nothing, on: an unknown day type; a source without `CRVCRG`; a consumer
+without a curve for the day type (unless `--flat-without-curve`, which gives it a flat series at its load factor,
+i.e. its mean demand, and is recorded in the manifest); and, for the curves the feeder uses on the chosen day
+type only, a duplicate (`COD_ID`, `TIP_DIA`) record, a blank or non-numeric `POT_xx`, a negative value, or a curve
+that is zero in every quarter hour. A missing `POT_xx` column or a PV series that is not 96 steps per day is also
+refused. Nothing is filled or defaulted silently.
+
+**Assumptions (all of them).**
+
+1. The curves are typologies of a customer class, not measurements of the consumer; two consumers with the same
+   curve code get the same shape.
+2. One day type for the whole horizon: no seasonality and no weekday / weekend / holiday mix. Run the tool once
+   per day type to compare them.
+3. Energy is annual (mean of the monthly values times 12); the monthly profile and the month-to-month
+   variation are ignored.
+4. The 96-step day is repeated unchanged for every day of the PV series; there is no day-to-day variation.
+5. `POT_xx` is used as a shape only (divided by its own mean), so its unit cancels. Its definition and unit
+   (power, per-unit of a peak, or energy per quarter hour) are **unverified** (`schema.py` marks them so);
+   any reading proportional to the mean demand in the quarter hour gives the same series.
+6. Quarter hour 1 is assumed to start at 00:00 local time and the 96 values to run in order through the day;
+   **unverified**, and the day is aligned with the clock of the PV series file by position. Check it
+   against your release before reading the timing of the peak.
+7. The nominal load and the load factor follow the loader (peak convention above); the aggregate is exact only
+   for the sum of the per-consumer series. Because a single multiplier is applied to every load, every load gets the
+   same relative shape, so the diversity between consumers is lost in a `--qsts-series` run; the per-load matrix
+   (`<stem>.per_load.parquet`) is the only place the diversity survives and the study does not read it yet.
+8. Consumers without a curve for the day type are refused, or flat at their load factor with
+   `--flat-without-curve`; the flat series has no daily shape, so it dilutes the aggregate shape.
+9. Consumers the loader leaves out (zero energy, node not in the connected network) carry no load in the
+   series, as in the network; the counts are reported.
+10. The same multiplier applies to P and Q (the loader's power factor); PV self-consumption, voltage dependence
+    of the load and demand response are not modelled; there is no random component, so the output is
+    deterministic.
+11. The balanced-model limitation of the loader applies unchanged.
+12. The tool was only exercised on the synthetic fixture; it has not been run on real BDGD data.
+
+**Limit.** A result obtained with this series is a **typical-curve sensitivity case**: it shows what the study
+gives when every consumer follows the typical shape of its class. It is not a validation against measured load,
+and no claim about a real feeder's QSTS hosting capacity rests on it alone. Compare it with the snapshot run of the same
+feeder at the loader's nominal (peak) load before reading anything into the
+difference.
 
 ## Results in the warehouse
 
