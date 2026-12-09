@@ -258,6 +258,10 @@ def _rows(out: Path) -> dict[str, dict]:
 def test_pair_is_accepted_with_every_method_and_still_refused_without_prodist_m8_bt(capsys) -> None:
     args = study.parse_args(["--network", "cigre_lv", "--framework", BT, "--nominal-pair", "220/380"])
     assert args.nominal_pair == "220/380" and args.methods == list(study.METHODS)
+    for methods in (["stochastic"], ["qsts"], ["deterministic", "qsts"]):
+        args = study.parse_args(["--network", "cigre_lv", "--framework", BT, "--nominal-pair", "127/220",
+                                 "--methods", *methods])
+        assert args.nominal_pair == "127/220" and args.methods == methods
     for extra in ([], ["--framework", "en50160_envelope"]):
         with pytest.raises(SystemExit) as exc:
             study.parse_args(["--network", "cigre_lv", "--nominal-pair", "220/380", *extra, "--methods", "stochastic"])
