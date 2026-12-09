@@ -44,8 +44,16 @@ Params file (JSON object; every key required, no other key accepted, no defaults
 ``bdgd_vk_percent``    number > 0, for ``--bdgd-vk-percent``
 ``load_scale``         number > 0: the operating point of groups S and T and the base level of group V
 ``keep_bdgd_ids``      true or false
-``qsts_series``        path (string) of the documented per-consumer series of group R, or null: group R is then
-                       not expanded and is listed under ``groups_not_expanded`` (reported as untested)
+``qsts_series``        the documented per-consumer series of group R, in one of three forms:
+                       * a path (string): the one series used by the group R runs of every feeder;
+                       * null (or an empty object): group R is not expanded and is listed under
+                         ``groups_not_expanded`` (H-BR2 reported as untested);
+                       * an object keyed by the ``transformer_id`` of the feeders, each value a non-empty path
+                         (string) or null: the path is added to the ``requires`` and to ``--qsts-series`` of the
+                         group R runs of THAT feeder only. A key that is not a transformer_id of the feeder list is
+                         an error. A feeder with no entry, or with null, has its group R runs not expanded and is
+                         listed under ``groups_not_expanded`` with its feeder label (no default, no other feeder's
+                         file is reused).
 ``estimate_min``       object keyed by the ``name_template`` of every expanded template (exactly those), each value a
                        number > 0 or an object ``{feeder label: number > 0}`` covering every feeder of the template
 
@@ -171,6 +179,16 @@ def find_placeholders(node: Any, path: str = "$") -> list[tuple[str, str]]:
 
 
 # --- params -----------------------------------------------------------------------------------------------------
+def _is_path(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip()) and PLACEHOLDER not in value
+
+
+def series_of(params: dict, feeder: dict) -> str | None:
+    """QSTS series of one feeder: the single path, or the entry of its transformer_id (None: no series)."""
+    series = params["qsts_series"]
+    return series.get(feeder["transformer_id"]) if isinstance(series, dict) else series
+
+
 def validate_params(params: Any, transformer_ids: list[str]) -> dict:
     """Check the params file against the schema in the module docstring; return it unchanged."""
     if not isinstance(params, dict):
@@ -191,8 +209,17 @@ def validate_params(params: Any, transformer_ids: list[str]) -> dict:
     if not isinstance(params["keep_bdgd_ids"], bool):
         raise BuildError(f"params key 'keep_bdgd_ids' must be true or false, got {params['keep_bdgd_ids']!r}.")
     series = params["qsts_series"]
-    if series is not None and (not isinstance(series, str) or not series.strip() or PLACEHOLDER in series):
-        raise BuildError(f"params key 'qsts_series' must be a path string or null, got {series!r}.")
+    if isinstance(series, dict):
+        unknown_ids = sorted(set(series) - set(transformer_ids))
+        if unknown_ids:
+            raise BuildError(f"params.qsts_series has key(s) {unknown_ids} that are not transformer ids of the protocol "
+                             f"feeder list {sorted(transformer_ids)}; name each feeder by its transformer_id.")
+        for tid, path in series.items():
+            if path is not None and not _is_path(path):
+                raise BuildError(f"params.qsts_series[{tid!r}] must be a non-empty path string or null, got {path!r}.")
+    elif series is not None and not _is_path(series):
+        raise BuildError(f"params key 'qsts_series' must be a path string, an object keyed by transformer_id or null, "
+                         f"got {series!r}.")
     feeders = params["feeders"]
     if not isinstance(feeders, dict):
         raise BuildError("params key 'feeders' must be an object keyed by transformer_id.")
@@ -255,7 +282,7 @@ def _fill_args(template: list[str], feeder: dict, params: dict, where: str) -> l
         if option in FEEDER_OPTIONS:
             value = feeder[FEEDER_OPTIONS[option]]
         elif option in PARAM_OPTIONS:
-            value = params[PARAM_OPTIONS[option]]
+            value = series_of(params, feeder) if option == "--qsts-series" else params[PARAM_OPTIONS[option]]
         else:
             raise BuildError(f"{where}: placeholder after {option!r} has no source in this builder: {tok[:90]}")
         if _is_placeholder(value) or value is None:
@@ -312,10 +339,19 @@ def expand(v6: dict, params: dict, feeders: list[dict]) -> tuple[list[dict], lis
         subset = _subset_pair(group)
         gfeeders = [f for f in feeders if subset is None or f["nominal_pair"] == pair_text(subset)]
         needs_series = any("--qsts-series" in t["args_template"] for t in group["runs"])
-        if needs_series and params["qsts_series"] is None:
+        if needs_series and not params["qsts_series"]:                        # null, or an empty object
             not_expanded.append({"group": gname, "reason": "params.qsts_series is null: no documented per-consumer "
                                  "series; the group is reported as untested, with this reason"})
             continue
+        if needs_series:
+            for f in [f for f in gfeeders if series_of(params, f) is None]:
+                not_expanded.append({"group": gname, "feeder": f["label"],
+                                     "reason": f"params.qsts_series has no series for feeder {f['transformer_id']} "
+                                               f"({f['label']}): its runs of this group are not expanded and are "
+                                               "reported as untested, with this reason"})
+            gfeeders = [f for f in gfeeders if series_of(params, f) is not None]
+            if not gfeeders:
+                continue
         levels, base = _group_levels(group, params) if "factor" in group else ([None], None)
         before = len(runs)
         for tpl in group["runs"]:
@@ -367,7 +403,7 @@ def _make_run(group: dict, tpl: dict, feeder: dict, level: Any, base: Any, param
         run["baseline"] = {k: (v.format(feeder=label) if isinstance(v, str) else v) for k, v in tpl["baseline"].items()}
     requires = [feeder["bdgd_source"] if _is_placeholder(r) else r for r in tpl.get("requires", [])]
     if "--qsts-series" in args:
-        requires.append(params["qsts_series"])
+        requires.append(series_of(params, feeder))
     if requires:
         run["requires"] = requires
     if "criterion" in tpl:
