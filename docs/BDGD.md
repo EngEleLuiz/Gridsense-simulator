@@ -385,8 +385,13 @@ the PV column taken from a series file built as above.
 ### QSTS series from typical curves
 
 ```bash
-gridsense-bdgd series data/raw/bdgd --transformer 123456 --mv-kv 13.8 --lv-kv 0.38     --load-factor 0.45 --vk-percent 4.5     --day-type <TIP_DIA value> --pv-from data/series/pv_96.parquet     --out data/series/br_feeder_a_typical.parquet [--flat-without-curve]
-python scripts/run_hosting_capacity_study.py --network br_feeder_a --network-file data/networks/br_feeder_a.json     --methods qsts --qsts-series data/series/br_feeder_a_typical.parquet
+gridsense-bdgd series data/raw/bdgd --transformer 123456 --mv-kv 13.8 --lv-kv 0.38 \
+    --load-factor 0.45 --vk-percent 4.5 \
+    --day-type <TIP_DIA value> --pv-from data/series/pv_96.parquet \
+    --out data/series/br_feeder_a_typical.parquet [--flat-without-curve]
+python scripts/run_hosting_capacity_study.py --network br_feeder_a \
+    --network-file data/networks/br_feeder_a.json \
+    --methods qsts --qsts-series data/series/br_feeder_a_typical.parquet
 ```
 
 The network options are those of `gridsense-bdgd build` and must be the same ones, so the loads of the series
@@ -445,7 +450,9 @@ refused. Nothing is filled or defaulted silently.
    **unverified**, and the day is aligned with the clock of the PV series file by position. Check it
    against your release before reading the timing of the peak.
 7. The nominal load and the load factor follow the loader (peak convention above); the aggregate is exact only
-   for the sum of the per-consumer series.
+   for the sum of the per-consumer series. Because a single multiplier is applied to every load, every load gets the
+   same relative shape, so the diversity between consumers is lost in a `--qsts-series` run; the per-load matrix
+   (`<stem>.per_load.parquet`) is the only place the diversity survives and the study does not read it yet.
 8. Consumers without a curve for the day type are refused, or flat at their load factor with
    `--flat-without-curve`; the flat series has no daily shape, so it dilutes the aggregate shape.
 9. Consumers the loader leaves out (zero energy, node not in the connected network) carry no load in the
@@ -454,11 +461,12 @@ refused. Nothing is filled or defaulted silently.
     of the load and demand response are not modelled; there is no random component, so the output is
     deterministic.
 11. The balanced-model limitation of the loader applies unchanged.
+12. The tool was only exercised on the synthetic fixture; it has not been run on real BDGD data.
 
 **Limit.** A result obtained with this series is a **typical-curve sensitivity case**: it shows what the study
 gives when every consumer follows the typical shape of its class. It is not a validation against measured load,
 and no claim about a real feeder's QSTS hosting capacity rests on it alone. Compare it with the snapshot run of the same
-feeder at the loader's nominal load (the flat load-factor convention) before reading anything into the
+feeder at the loader's nominal (peak) load before reading anything into the
 difference.
 
 ## Results in the warehouse
