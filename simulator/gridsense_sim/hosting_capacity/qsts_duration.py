@@ -50,7 +50,7 @@ import pandapower as pp
 
 from .allocation import PVAllocation, apply_allocation, proportional_to_load, reactive_per_active
 from .conditions import StudyConditions
-from .duration import DurationCriterion, WeekThresholds, get_criterion, weekly_capacity
+from .duration import DurationCriterion, WeekThresholds, for_nominal_pair, get_criterion, weekly_capacity
 from .errors import BaselineInfeasibleError, NoDaylightError
 from .limits import limits_for
 from .scope import voltage_scope_buses
@@ -520,6 +520,7 @@ def find_hosting_capacity_duration(
     load_matrix: np.ndarray | None = None,
     shrink_budget: int | None = None,
     pv_power_factor: float = 1.0,
+    nominal_pair: tuple[int, int] | None = None,
 ) -> QstsDurationResult:
     """Hosting capacity under a weekly duration criterion (see module docstring).
 
@@ -533,8 +534,13 @@ def find_hosting_capacity_duration(
         load_matrix: Optional per-load multipliers ``(n_steps, n_loads)`` (diversity).
         shrink_budget: Stop shrinking the bracket at this many evented steps.
         pv_power_factor: Fixed inductive power factor of the PV (1.0 = unity).
+        nominal_pair: (phase-neutral V, line-line V). The criterion's adequate band is read from this
+            pair (:func:`.duration.for_nominal_pair`); the criterion keeps its allowances. A criterion
+            whose precarious band disagrees with the pair is refused. ``None``: the criterion as given.
     """
     crit = get_criterion(criterion)
+    if nominal_pair is not None:
+        crit = for_nominal_pair(crit, network_name, nominal_pair)
     ts = series
     res_min, per_window, matches, notes, wanted = _plan_windows(ts, crit, windows)
     ev = _Evaluator(net, network_name, ts, allocation, crit, load_matrix,

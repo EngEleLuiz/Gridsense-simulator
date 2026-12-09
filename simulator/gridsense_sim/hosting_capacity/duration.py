@@ -61,9 +61,11 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field, fields
+from dataclasses import asdict, dataclass, field, fields, replace
 from pathlib import Path
 from typing import Literal
+
+from .limits import limits_for
 
 EventKind = Literal["precarious", "critical", "thermal"]
 
@@ -215,6 +217,56 @@ def get_criterion(name: str | DurationCriterion) -> DurationCriterion:
         return DURATION_CRITERIA[name]
     except KeyError:
         raise KeyError(f"Unknown duration criterion {name!r}; known: {sorted(DURATION_CRITERIA)}") from None
+
+
+def for_nominal_pair(
+    criterion: DurationCriterion, network_name: str, nominal_pair: tuple[int, int]
+) -> DurationCriterion:
+    """The criterion with its adequate band read from a PRODIST Module 8 nominal pair.
+
+    The band comes from :func:`.limits.limits_for` with the ``prodist_m8_bt``
+    framework, the same lookup the deterministic search uses, so one pair
+    means one band in every method. The criterion keeps everything else it
+    defines (allowances, reading length, window, thermal share): a criterion
+    file decides the duration criterion, the pair decides only the voltage band.
+
+    ``PRODIST_M8_BT_BY_NOMINAL`` stores the adequate band only, not the
+    precarious and critical edges. A side without a precarious band
+    (``critical == adequate``) takes the pair's edge for both. A side that has
+    one is kept only when its adequate edge already is the pair's edge (for
+    example ``prodist_m8_drp_drc`` under ``127/220``, or the 380 V criterion
+    file under ``220/380``); otherwise the pair cannot be applied without
+    inventing the outer edge, and the combination is refused rather than
+    letting one of the two be dropped silently.
+
+    Raises:
+        ValueError: the pair and a precarious band of the criterion disagree,
+            or the pair is not mapped (from ``limits_for``).
+    """
+    band = limits_for(network_name, "prodist_m8_bt", tuple(nominal_pair))
+    tol = 1e-9
+    new: dict[str, float] = {}
+    for side, key, adequate, critical, edge in (
+        ("lower", "lo", criterion.adequate_lo_pu, criterion.critical_lo_pu, band.v_min_pu),
+        ("upper", "hi", criterion.adequate_hi_pu, criterion.critical_hi_pu, band.v_max_pu),
+    ):
+        if abs(critical - adequate) <= tol:          # no precarious band on this side
+            new[f"adequate_{key}_pu"] = edge
+            new[f"critical_{key}_pu"] = edge
+        elif abs(adequate - edge) > tol:
+            raise ValueError(
+                f"Criterion '{criterion.name}' has a precarious band on the {side} side with its adequate edge at "
+                f"{adequate:.6f} pu, but the nominal pair {nominal_pair[0]}/{nominal_pair[1]} has {edge:.6f} pu. "
+                "The pair stores the adequate band only, so its outer (critical) edge cannot be derived. Use a "
+                "criterion whose adequate band is the pair's (e.g. a --qsts-criterion-file written for that pair, "
+                "see protocol/criteria/), or a criterion without a precarious band, or drop --nominal-pair."
+            )
+    suffix = band.framework.removeprefix("prodist_m8_bt")          # "@220/380" or "@230/400-transfer"
+    note = (f" Voltage band replaced by the Module 8 adequate band of nominal pair {nominal_pair[0]}/"
+            f"{nominal_pair[1]} ({band.framework}); allowances, reading length and window unchanged.")
+    return replace(criterion, name=f"{criterion.name}{suffix}", **new,
+                   to_verify=criterion.to_verify or suffix.endswith("-transfer"),
+                   verification=criterion.verification + note)
 
 
 def criterion_from_dict(spec: dict) -> DurationCriterion:

@@ -100,6 +100,7 @@ def find_hosting_capacity(
     strategy: str = "min_over_steps",
     peak_load_mult: float | None = None,
     pv_power_factor: float = 1.0,
+    nominal_pair: tuple[int, int] | None = None,
 ) -> QstsHCResult:
     """Zero-tolerance QSTS HC.
 
@@ -117,6 +118,8 @@ def find_hosting_capacity(
         strategy: ``"min_over_steps"`` (default, fastest) or
             ``"global_bisection"``. Same contract; see the module docstring.
         pv_power_factor: Fixed inductive power factor of the PV (1.0 = unity).
+        nominal_pair: (phase-neutral V, line-line V) of the PRODIST Module 8 band, as in
+            :func:`.deterministic.find_hosting_capacity`; ``None`` keeps the framework's band.
 
     Raises:
         NoDaylightError: the series has no step with PV output > 0.
@@ -126,7 +129,7 @@ def find_hosting_capacity(
         raise ValueError(
             f"strategy must be 'min_over_steps' or 'global_bisection', got {strategy!r}."
         )
-    limits = limits_for(network_name, framework)
+    limits = limits_for(network_name, framework, nominal_pair)
     q_per_p = reactive_per_active(pv_power_factor)
     work = copy.deepcopy(net)
     allocation = allocation or proportional_to_load(work)
