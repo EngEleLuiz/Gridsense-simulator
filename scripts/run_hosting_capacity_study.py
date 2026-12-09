@@ -89,7 +89,7 @@ from gridsense_sim.hosting_capacity import (
 from gridsense_sim.hosting_capacity import limits as _limits_module
 from gridsense_sim.hosting_capacity.allocation import MIN_PV_POWER_FACTOR
 from gridsense_sim.hosting_capacity.limits import PRODIST_M8_BT_BY_NOMINAL
-from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA, load_criterion_file
+from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA, for_nominal_pair, load_criterion_file
 from gridsense_sim.hosting_capacity.qsts import DEFAULT_STEPS_PER_DAY, DEFAULT_TOTAL_STEPS
 from gridsense_sim.hosting_capacity.qsts_duration import find_hosting_capacity_duration, result_to_dict
 from gridsense_sim.hosting_capacity.study_design import RULES as CRITICAL_POINT_RULES
@@ -782,11 +782,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--framework", default=None, choices=sorted(FRAMEWORKS),
                    help="Voltage framework; default = network default (see limits.py).")
     p.add_argument("--nominal-pair", default=None, choices=NOMINAL_PAIRS, metavar="PN/LL",
-                   help="Deterministic runs with --framework prodist_m8_bt: read the Module 8 Annex 8.A band of "
+                   help="With --framework prodist_m8_bt (balanced networks): read the Module 8 Annex 8.A band of "
                         "this nominal pair (phase-neutral V / line-line V) on the line-line base, e.g. 220/380 = "
-                        "350-399 V over 380 V. Choices: " + ", ".join(NOMINAL_PAIRS) + " (230/400 is a transfer, "
-                        "not in the regulation). Default: the framework's own band (0.92-1.05 pu), "
-                        "so existing runs are unchanged.")
+                        "350-399 V over 380 V, in the deterministic, stochastic and QSTS methods alike. "
+                        "Choices: " + ", ".join(NOMINAL_PAIRS) + " (230/400 is a transfer, not in the "
+                        "regulation). Default: the framework's own band (0.92-1.05 pu), so existing runs are "
+                        "unchanged. With a duration --qsts-criterion (built-in or from --qsts-criterion-file) the "
+                        "criterion still decides the duration rule (allowances, window, thermal share) and the "
+                        "pair decides only the voltage band: the criterion's adequate band is replaced by the "
+                        "pair's, and a criterion with a precarious band whose adequate edge differs from the "
+                        "pair's is refused (the pair stores no outer edge), never half-applied.")
     p.add_argument("--load-scale", type=float, default=None,
                    help="Load multiplier at the critical operating point (deterministic/stochastic). "
                         f"Default {DEFAULT_CRITICAL_LOAD_SCALE} for balanced networks; 1.0 (the snapshot "
@@ -888,8 +893,6 @@ def _validate_args(parser: argparse.ArgumentParser, args: argparse.Namespace) ->
     if args.nominal_pair is not None:
         if args.framework != "prodist_m8_bt":
             parser.error("--nominal-pair needs --framework prodist_m8_bt")
-        if set(args.methods) != {"deterministic"}:
-            parser.error("--nominal-pair applies to deterministic runs only: use --methods deterministic")
     checks = [
         (args.load_scale is None or args.load_scale > 0, "--load-scale must be > 0"),
         (args.tolerance > 0, "--tolerance must be > 0"),
@@ -1040,6 +1043,11 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
         pair_kw["nominal_pair"] = tuple(int(v) for v in args.nominal_pair.split("/"))
     if three_phase:
         det_scales.update({"phase_model": args.phase_model, "source_vm_pu": args.source_vm_pu})
+    if pair_kw and "qsts" in args.methods and args.qsts_criterion != "zero_tolerance":
+        try:  # a criterion that disagrees with the pair is refused before any power flow
+            for_nominal_pair(DURATION_CRITERIA[args.qsts_criterion], args.network, pair_kw["nominal_pair"])
+        except ValueError as exc:
+            raise SystemExit(str(exc)) from None
     qsts_series_info = None
     real = None
     if args.qsts_series and ("qsts" in args.methods or args.critical_point_from_series):
@@ -1147,8 +1155,9 @@ def _study_records(args: argparse.Namespace) -> list[dict]:
                 adoption_fraction=(args.mc_adoption_min, args.mc_adoption_max),
                 size_dispersion=args.mc_size_dispersion,
             ),
+            **pair_kw,
         },
-        qsts_kwargs=qsts_kwargs,
+        qsts_kwargs={**qsts_kwargs, **pair_kw},
         stochastic_alpha=args.mc_alpha,
         include_stochastic_scenarios=args.mc_include_scenarios,
         qsts_series=qsts_series,

@@ -169,6 +169,7 @@ def estimate_hosting_capacity(
     pv_scale: float = 1.0,
     load_multipliers=None,
     pv_power_factor: float = 1.0,
+    nominal_pair: tuple[int, int] | None = None,
 ) -> StochasticHCEstimate:
     """Monte Carlo over adoption scenarios; one bisection per scenario.
 
@@ -186,6 +187,8 @@ def estimate_hosting_capacity(
             series). ``lambda`` then measures *installed* capacity, as in
             QSTS; 1.0 keeps the classic snapshot meaning.
         pv_power_factor: Fixed inductive power factor of the PV (1.0 = unity).
+        nominal_pair: (phase-neutral V, line-line V) of the PRODIST Module 8 band, as in
+            :func:`.deterministic.find_hosting_capacity`; ``None`` keeps the framework's band.
 
     Raises:
         BaselineInfeasibleError: violation at PV = 0.
@@ -196,7 +199,7 @@ def estimate_hosting_capacity(
         raise ValueError("pv_scale must be in (0, 1.5].")
     model = adoption_model or AdoptionModel()
     q_per_p = reactive_per_active(pv_power_factor)
-    limits = limits_for(network_name, framework)
+    limits = limits_for(network_name, framework, nominal_pair)
     base_net = copy.deepcopy(net)
     nominal = proportional_to_load(base_net)
     nominal.require_non_empty()

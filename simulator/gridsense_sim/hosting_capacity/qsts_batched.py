@@ -36,7 +36,7 @@ import pandapower as pp
 from ..accel.model import build_model
 from ..accel.solver import BatchedSolver, device_info
 from .allocation import PVAllocation, proportional_to_load, reactive_per_active
-from .duration import DurationCriterion, WeekThresholds, get_criterion, weekly_capacity
+from .duration import DurationCriterion, WeekThresholds, for_nominal_pair, get_criterion, weekly_capacity
 from .errors import BaselineInfeasibleError
 from .limits import limits_for
 from .qsts_duration import (
@@ -253,6 +253,7 @@ def find_hosting_capacity_duration_batched(
     dtype: str = "float64",
     memory_mb: int = 1024,
     pv_power_factor: float = 1.0,
+    nominal_pair: tuple[int, int] | None = None,
 ) -> QstsDurationResult:
     """Hosting capacity under a weekly duration criterion, batched solver.
 
@@ -270,6 +271,8 @@ def find_hosting_capacity_duration_batched(
             represented by the batched model (use the pandapower backend).
     """
     crit = get_criterion(criterion)
+    if nominal_pair is not None:
+        crit = for_nominal_pair(crit, network_name, nominal_pair)
     ts = series
     res_min, per_window, matches, notes, wanted = _plan_windows(ts, crit, windows)
     ev = _BatchedEvaluator(net, network_name, ts, allocation, crit, load_matrix, device, dtype, memory_mb,

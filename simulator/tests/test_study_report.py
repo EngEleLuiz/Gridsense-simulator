@@ -197,8 +197,7 @@ def test_nominal_pair_choices_come_from_limits_and_are_validated(tmp_path, capsy
     assert set(study.NOMINAL_PAIRS) == {f"{a}/{b}" for a, b in PRODIST_M8_BT_BY_NOMINAL}
     base = ["--network", "cigre_lv", "--nominal-pair", "220/380"]
     for extra, msg in (([], "--framework prodist_m8_bt"),
-                       (["--framework", "en50160_envelope"], "--framework prodist_m8_bt"),
-                       (["--framework", "prodist_m8_bt", "--methods", "deterministic", "qsts"], "deterministic runs only")):
+                       (["--framework", "en50160_envelope"], "--framework prodist_m8_bt")):
         with pytest.raises(SystemExit) as exc:
             study.parse_args([*base, *extra])
         assert exc.value.code == 2 and msg in capsys.readouterr().err
