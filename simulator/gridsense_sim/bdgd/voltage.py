@@ -30,8 +30,8 @@ Status
   da Base de Dados Geografica da Distribuidora", revision 5 (in force 2026-03-01,
   Despacho 607/2026), Annex II, section 2.17.3 "Tipo de Tensao (TTEN)", pp. 181-184;
   the UCBT row is on p. 44 and the field rule is item 2.2.6.14, p. 47. Codes 0-23 are
-  identical to the 2022 edition used before (which the current revision table lists as
-  revision 1; earlier mentions of "revision 2" were wrong). Codes 24-102 exist in the
+  identical to the 2022 edition used before (the current revision table lists the 2022
+  act as revision 1, so the earlier "revision 2" label is likely wrong). Codes 24-102 exist in the
   manual but were **not** compared row by row and are not in the table; code 110
   (161 kV) appears only in an ANEEL SQL script, not in the manual, and is not added.
 * ``TEN_FORN`` type: the manual (Annex I, UCBT) says the field carries the nominal

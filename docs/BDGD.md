@@ -178,17 +178,19 @@ is a mismatch at both supported systems.
   applicable" is item 2.2.6.14, p. 47. Codes 0 to 23 are **unchanged** from the 2022 edition
   used before (compared row by row, same volts and descriptions); codes 103 to 109 were added.
   That earlier copy was called "revision 2" in this repository; the current revision table lists
-  the 2022 act (Despacho 3.935/2021, 2022-01-02) as revision 1, so those mentions are corrected.
+  the 2022 act (Despacho 3.935/2021, 2022-01-02) as revision 1, so the earlier "revision 2"
+  label is likely wrong.
   Not done: codes 24 to 102 exist in the manual but were **not** compared row by row and are
   not in the table; code 110 (161 kV) appears only in an ANEEL SQL script of the same archive,
   not in the manual, and is **not** added (the script also calls code 0 "Nao Aplicavel", the
   manual "Nao informado").
 * **Type is inferred.** Annex I (UCBT, item 2.2.6.14) says `TEN_FORN` is the nominal voltage
   between phases when applicable and between phase and neutral otherwise; the manual does not
-  define "when applicable" and `TTEN` has no line-line / phase-neutral attribute. The domain has no line-line / phase-neutral attribute, so a code has no fixed
-  type: 220 V (code 10) is line-line at 220/127 V and phase-neutral at 380/220 V. The check
-  accepts a consumer when the volts of its code equal either voltage of the system (codes 15
-  or 10 at 380/220 V, 10 or 6 at 220/127 V); it does not classify the consumer.
+  define "when applicable", and `TTEN` has no line-line / phase-neutral attribute, so a code
+  has no fixed type. For example, 220 V (code 10) is line-line at 220/127 V and phase-neutral
+  at 380/220 V. The check accepts a consumer when the volts of its code equal either voltage
+  of the system (codes 15 or 10 at 380/220 V, 10 or 6 at 220/127 V); it does not classify the
+  consumer.
 * **Other codes are a genuine mismatch for these systems.** Code 22 means 1 kV, 14 means 254 V,
   and so on: a 380/220 V or 220/127 V network whose consumers carry them is reported as
   `CONSUMER_VOLTAGE_CODE_MISMATCH`, as is a code missing from the table. Whether a distributor
@@ -573,8 +575,9 @@ a public use.
    different metadata. To close: open the Hub BDGD item pages
    (<https://dadosabertos-aneel.opendata.arcgis.com/search?tags=distribuicao>) in a browser
    and note any licence or terms-of-use panel.
-2. **The BDGD manual and PRODIST Module 10 were not read.** To close: download both and search
-   for licence, ODbL and anonymisation.
+2. **The BDGD manual was not searched for licence terms, and PRODIST Module 10 was not read.**
+   The manual was read for the `TTEN` domain (revision 5) only. To close: search the manual and
+   Module 10 for licence, ODbL and anonymisation.
 3. **No ANEEL regulation text published together with the licence was found, and the legal
    instruments the portal cites were not read** (Decreto 8.777/2016, CGINDA Resolucao 3/2017,
    CGU Instrucao Normativa 47/2025, and the open-data plan cited on the home page). To close:
