@@ -109,7 +109,9 @@ export (item A4b). It takes the same `--bdgd-*` options as the study runner
 
 ```
 python3 -m pip install -e "simulator[validation]" --break-system-packages
-python3 scripts/validate_bdgd_against_opendss.py --bdgd-source data/raw/bdgd --bdgd-mv-kv 13.8     --bdgd-transformer 123456 --bdgd-load-factor 0.45 --bdgd-vk-percent 4.5     --nominal-pair 220/380 --out reports/bdgd-opendss.json
+python3 scripts/validate_bdgd_against_opendss.py --bdgd-source data/raw/bdgd --bdgd-mv-kv 13.8 \
+    --bdgd-transformer 123456 --bdgd-load-factor 0.45 --bdgd-vk-percent 4.5 \
+    --nominal-pair 220/380 --out reports/bdgd-opendss.json
 ```
 
 **What is built.** Each selected transformer becomes the balanced pandapower network of the loader
