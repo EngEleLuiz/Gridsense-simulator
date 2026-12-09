@@ -118,7 +118,7 @@ over three phases, so the voltage rise on the loaded phase is under-estimated an
 capacity is **over-estimated**. Phase 7.4 measured this on the IEEE European LV feeder
 (unbalanced capacity about 20 % below the balanced equivalent). Further conventions: a
 two-phase consumer is counted as two phases although, in the one file inspected, its
-`TEN_FORN` was code 15 (380 V; code meanings are from the manual, revision 2, see "The
+`TEN_FORN` was code 15 (380 V; code meanings are from the manual, revision 5, see "The
 `TEN_FORN` domain"; which of the two voltages of a system a code stands for is inferred); a phase code with no `A`, `B` or `C` counts as three phases.
 
 pandapower has `asymmetric_load` and `runpp_3ph`, but they need zero-sequence data for the
@@ -167,22 +167,37 @@ A feeder at another voltage (254/127, 440/220, 208/120 V, ...) is built but repo
 nominal voltage in **volts**. The table is `TEN_FORN_VOLTS` in `gridsense_sim/bdgd/voltage.py`:
 0 = not informed, 1 = 110, 2 = 115, 3 = 120, 4 = 121, 5 = 125, 6 = 127, 7 = 208, 8 = 216,
 9 = 216.5, 10 = 220, 11 = 230, 12 = 231, 13 = 240, 14 = 254, 15 = 380, 16 = 400, 17 = 440,
-18 = 480, 19 = 500, 20 = 600, 21 = 750, 22 = 1000, 23 = 2300 V.
+18 = 480, 19 = 500, 20 = 600, 21 = 750, 22 = 1000, 23 = 2300 V. The MV/HV codes 103 to 109
+(11, 11.5, 13, 20, 68, 85 and 440 kV) are in `TEN_FORN_VOLTS_MV_HV`; a consumer carrying one
+is a mismatch at both supported systems.
 
-* **Source and edition.** ANEEL, "Manual de Instrucoes da BDGD", revision 2 (effective
-  2022-01-02), Annex II, section 2.17, read in a mirrored copy not authenticated by ANEEL. The
-  2025 edition was **not read**; the domain grew after 2022 (later converters list MV and HV
-  codes 103 to 109), so codes 0 to 23 are assumed, not verified, to be unchanged.
-* **Type is inferred.** Annex I (UCBT) says `TEN_FORN` is the nominal voltage between phases
-  when applicable and between phase and neutral otherwise, and does not define "when
-  applicable". The domain has no line-line / phase-neutral attribute, so a code has no fixed
-  type: 220 V (code 10) is line-line at 220/127 V and phase-neutral at 380/220 V. The check
-  accepts a consumer when the volts of its code equal either voltage of the system (codes 15
-  or 10 at 380/220 V, 10 or 6 at 220/127 V); it does not classify the consumer.
+* **Source and edition.** ANEEL, "Manual de Instrucoes da Base de Dados Geografica da
+  Distribuidora", **revision 5, in force 2026-03-01** (Despacho 607/2026, 216 pages), supplied
+  by the owner as a local archive: the `TTEN` table is Annex II, section 2.17.3, pp. 181-184;
+  the `TEN_FORN` row of UCBT is on p. 44 and the rule "nominal voltage between phases, when
+  applicable" is item 2.2.6.14, p. 47. Codes 0 to 23 are **unchanged** from the 2022 edition
+  used before (compared row by row, same volts and descriptions); codes 103 to 109 were added.
+  That earlier copy was called "revision 2" in this repository; the current revision table lists
+  the 2022 act (Despacho 3.935/2021, 2022-01-02) as revision 1, so the earlier "revision 2"
+  label is likely wrong.
+  Not done: codes 24 to 102 exist in the manual but were **not** compared row by row and are
+  not in the table; code 110 (161 kV) appears only in an ANEEL SQL script of the same archive,
+  not in the manual, and is **not** added (the script also calls code 0 "Nao Aplicavel", the
+  manual "Nao informado").
+* **Type is inferred.** Annex I (UCBT, item 2.2.6.14) says `TEN_FORN` is the nominal voltage
+  between phases when applicable and between phase and neutral otherwise; the manual does not
+  define "when applicable", and `TTEN` has no line-line / phase-neutral attribute, so a code
+  has no fixed type. For example, 220 V (code 10) is line-line at 220/127 V and phase-neutral
+  at 380/220 V. The check accepts a consumer when the volts of its code equal either voltage
+  of the system (codes 15 or 10 at 380/220 V, 10 or 6 at 220/127 V); it does not classify the
+  consumer.
 * **Other codes are a genuine mismatch for these systems.** Code 22 means 1 kV, 14 means 254 V,
   and so on: a 380/220 V or 220/127 V network whose consumers carry them is reported as
   `CONSUMER_VOLTAGE_CODE_MISMATCH`, as is a code missing from the table. Whether a distributor
-  fills the field with a placeholder is unverified.
+  fills the field with a placeholder is unverified. The manual defines code 22 as 1 kV and
+  states no restriction. The owner saw code 22 under 0.22 kV transformers in one local V11
+  release (files not committed); whether that is a real 1 kV supply or an entry error is
+  **unverified**, and only the per-distributor cross-tab below can show it.
 * **Owner check.** The layers of a release (does it ship a `TTEN` table?) can be listed with
   `pyogrio.list_layers(path)`, and a table read with
   `pyogrio.read_dataframe(path, layer="TTEN", read_geometry=False)`. A cross-tab of
@@ -365,7 +380,7 @@ force and stops when they disagree.
 **What is supported, and how well.** The builder supports only 380/220 V and 220/127 V; a source at any other
 voltage (254/127, 440/220 V, ...) is reported as `VOLTAGE_LEVEL_UNSUPPORTED` and fails `voltage_level_supported`.
 The `TEN_FORN` codes accepted at 220/127 V (6 and 10) are verified only against the `TTEN` domain table of the
-manual revision 2 (2022) and by the observed releases (6 and 10); the criterion tables for 127 V
+manual revision 5 (2026-03-01) and by the observed releases (6 and 10); the criterion tables for 127 V
 (`protocol/criteria/prodist_m8_127v.json`) are still **unvalidated**.
 
 **A shortlist that mixes systems.** When the selected feeders include both 380/220 V and 220/127 V networks, the
@@ -560,8 +575,9 @@ a public use.
    different metadata. To close: open the Hub BDGD item pages
    (<https://dadosabertos-aneel.opendata.arcgis.com/search?tags=distribuicao>) in a browser
    and note any licence or terms-of-use panel.
-2. **The BDGD manual and PRODIST Module 10 were not read.** To close: download both and search
-   for licence, ODbL and anonymisation.
+2. **The BDGD manual was not searched for licence terms, and PRODIST Module 10 was not read.**
+   The manual was read for the `TTEN` domain (revision 5) only. To close: search the manual and
+   Module 10 for licence, ODbL and anonymisation.
 3. **No ANEEL regulation text published together with the licence was found, and the legal
    instruments the portal cites were not read** (Decreto 8.777/2016, CGINDA Resolucao 3/2017,
    CGU Instrucao Normativa 47/2025, and the open-data plan cited on the home page). To close:
