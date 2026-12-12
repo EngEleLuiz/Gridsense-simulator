@@ -148,3 +148,28 @@ could be added as an extra output (a proposal, not done).
    test (REN 1.000 Art. 73 pars. 1-2 and Art. 73-A) and, if cheap, expose a no-reverse-flow capacity as an
    extra output.
 3. Search REN 1.000 for a transformer loading criterion before stating that none exists.
+
+## 8. Criteria by jurisdiction (checklist M6)
+
+One row per criterion document, with a **status** column. The status values (`verified-in-text`,
+`provisional-to_verify`, `not-read`) are defined in `criteria/jurisdictions/README.md`; a row's status never
+claims more than the "Text read" column says. The files in `criteria/jurisdictions/` are data mirrors: the
+built-ins in `limits.py` and `duration.py` and the files in `protocol/criteria/` stay the executable source, and
+`simulator/tests/test_criteria_jurisdictions.py` compares them. Rows 4 to 6 belong to the rise-limit family
+(they limit the voltage change a connection causes, not an absolute band); no file exists for them, only the
+design note in `criteria/jurisdictions/README.md`.
+
+<!-- trace: parameters -->
+
+| Document | Jurisdiction | Status | Text read | Data file | Open points |
+|---|---|---|---|---|---|
+| PRODIST Module 8, Annex 8.A Tables 4 and 5, items 26 and 28 | Brazil (ANEEL) | `verified-in-text` | Module 8 v13 read (section 2 above); v14 not read | `criteria/jurisdictions/prodist_m8.json` | Consolidated v14 not read; column roles (line-line, phase-neutral) inferred from the nominal designation; the lower edge of the legacy framework is a rounding (section 3 above) |
+| EN 50160, weekly statistical criterion | European Union | `provisional-to_verify` | not read | `criteria/jurisdictions/en50160_weekly.json` | Edition: the repository cites EN 50160:2010+A3:2019 and the owner notes the current edition may be EN 50160:2022+A1:2025 (unresolved); an Austrian DSO leaflet lists 99 % for medium voltage (unresolved) |
+| ANSI C84.1, Range A | United States | `provisional-to_verify` | not read | `criteria/jurisdictions/ansi_c84_range_a.json` | Edition and table unverified |
+| VDE-AR-N 4105 | Germany | `not-read` | not read | none (design note only) | Rise-limit family; the limit value is a statement by the owner; source, edition and scope to be added |
+| Synergrid C10/11 | Belgium | `not-read` | not read | none (design note only) | Rise-limit family; the limit value is a statement by the owner; source, edition and scope to be added |
+| ER P28 | United Kingdom | `not-read` | not read | none (design note only) | Rise-limit family; the limit value is a statement by the owner; source, edition and scope to be added |
+
+The three rise-limit values (3 % total for VDE-AR-N 4105, below 1 % for Synergrid C10/11, a step of 3 % either
+way for ER P28) are statements by the owner, recorded in `criteria/jurisdictions/README.md`. None of the three
+documents has been opened, so nothing in this repository may rely on them.
