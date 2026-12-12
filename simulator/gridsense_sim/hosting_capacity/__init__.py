@@ -26,10 +26,21 @@ side at the capacity. Re-verify if voltage-dependent control (Volt-VAr,
 Volt-Watt) is added: it breaks the proportionality.
 
 No function in this package mutates the ``net`` passed by the caller.
+
+Opt-in curtailment metrics (per-bus export cap, energy criterion only) live in
+:mod:`.curtailment`; its docstring states why its contract differs from the above.
 """
 
 from .allocation import PVAllocation, apply_allocation, proportional_to_load
 from .conditions import DEFAULT_CRITICAL_LOAD_SCALE, StudyConditions
+from .curtailment import (
+    CapacityAtTolerance,
+    CurtailmentMetrics,
+    CurtailmentResult,
+    capped_injection_kw,
+    curtailment_metrics,
+    find_curtailment_hosting_capacity,
+)
 from .deterministic import DeterministicHCResult
 from .deterministic import find_hosting_capacity as find_hosting_capacity_deterministic
 from .errors import BaselineInfeasibleError, HostingCapacityError, NoDaylightError
@@ -58,7 +69,9 @@ from .timeseries import TimeSeries, build_synthetic_series
 from .violations import ViolationReport, assess_violations, check_violations, run_power_flow
 
 __all__ = [
-    "AdoptionModel", "BaselineInfeasibleError", "BisectionOutcome", "CriterionKind",
+    "AdoptionModel", "BaselineInfeasibleError", "BisectionOutcome", "CapacityAtTolerance", "CriterionKind",
+    "CurtailmentMetrics", "CurtailmentResult", "capped_injection_kw", "curtailment_metrics",
+    "find_curtailment_hosting_capacity",
     "DEFAULT_CRITICAL_LOAD_SCALE", "DeterministicHCResult", "FRAMEWORKS",
     "HostingCapacityError", "NETWORK_LIMITS", "NetworkLimits", "NoDaylightError",
     "PVAllocation", "QstsHCResult", "QuantileEstimate", "SEARCH_DEFAULTS", "ScenarioResult", "SearchDefaults",
