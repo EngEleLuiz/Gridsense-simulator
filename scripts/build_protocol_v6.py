@@ -24,16 +24,21 @@ Expansion rules
 * Voltage band. Every DETERMINISTIC run of a feeder carries ``--nominal-pair`` with the pair of that feeder's
   secondary kV (0.22 -> 127/220, 0.38 -> 220/380; any other kV is refused). The one exception is a template
   with ``"nominal_pair": null`` (group Q, phase-neutral arm), which is kept without the option as the template
-  says. A template that names a pair must name the feeder's pair, and the option is never added to stochastic
-  or QSTS runs (the study script rejects it). A group with ``feeder_subset`` "380/220 V feeders only" (group Q)
-  is expanded for the feeders of that pair only.
-* Runs that cannot take the option are NOT given a band by this script. Their criterion is listed per feeder
+  says. A template that names a pair must name the feeder's pair. A group with ``feeder_subset`` "380/220 V
+  feeders only" (group Q) is expanded for the feeders of that pair only.
+* Stochastic and QSTS runs (groups T and R) are NOT given a band by default: the expansion is the one of every
+  earlier version, byte for byte. With the params key ``pair_for_estimators`` true they get the feeder's
+  ``--nominal-pair`` too (same value as the deterministic runs; a template with ``"nominal_pair": null`` is still
+  left without it). A QSTS run whose duration criterion cannot take the pair (``for_nominal_pair`` of
+  ``hosting_capacity/duration.py``: a precarious band whose adequate edge differs from the pair's) is a
+  ``BuildError`` naming the run and the criterion; it is never dropped or passed on silently.
+* Runs that do not carry the option are NOT given a band by this script. Their criterion is listed per feeder
   pair under ``criteria_by_pair`` of the output, read from the code, and the open points are in
   ``docs/PROTOCOL_V6_PLAN.md``.
 * The output is written only when no ``<OWNER`` text remains in it. Otherwise the script exits 2 and lists them.
 
-Params file (JSON object; every key required, no other key accepted, no defaults)
------------------------------------------------------------------------------------
+Params file (JSON object; every key required except the optional one below, no other key accepted, no defaults)
+-----------------------------------------------------------------------------------------------------------------
 ``schema_version``  1
 ``selection_rule``  string, fills ``feeders.selection_rule`` (the A8b rule and the commit that fixes it)
 ``exclusions``      string, fills ``feeders.exclusions``
@@ -56,6 +61,11 @@ Params file (JSON object; every key required, no other key accepted, no defaults
                          file is reused).
 ``estimate_min``       object keyed by the ``name_template`` of every expanded template (exactly those), each value a
                        number > 0 or an object ``{feeder label: number > 0}`` covering every feeder of the template
+``pair_for_estimators``  OPTIONAL, true or false (anything else is an error); default false, and absent means false.
+                       True adds ``--nominal-pair`` of the feeder to the stochastic runs (group T) and the QSTS runs
+                       (group R), as the deterministic runs already have it; false or absent leaves them as before.
+                       It changes the runs of a protocol: the owner decides it before the freeze
+                       (``docs/PROTOCOL_V6_PLAN.md``, gaps 7 to 9). It is recorded in ``owner_parameters`` only when true.
 
 A file in the protocol's feeder list or the params that disagrees with a value already filled in the protocol
 is an error, not an override.
@@ -79,7 +89,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "simulator"))
 
-from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA  # noqa: E402
+from gridsense_sim.hosting_capacity.duration import DURATION_CRITERIA, for_nominal_pair  # noqa: E402
 from gridsense_sim.hosting_capacity.limits import FRAMEWORKS, PRODIST_M8_BT_BY_NOMINAL  # noqa: E402
 
 PROTOCOL_ID = "protocol-v6"
@@ -106,6 +116,10 @@ PARAM_OPTIONS = {"--bdgd-load-factor": "bdgd_load_factor", "--bdgd-vk-percent": 
 
 PARAM_KEYS = ("schema_version", "selection_rule", "exclusions", "feeders", "bdgd_load_factor", "bdgd_vk_percent",
               "load_scale", "keep_bdgd_ids", "qsts_series", "estimate_min")
+OPTIONAL_PARAM_KEYS = ("pair_for_estimators",)
+# Any registered network name does for the criterion check: the framework is fixed to prodist_m8_bt, so the pair
+# alone decides the band (the study script checks with the name of the network it builds).
+CRITERION_CHECK_NETWORK = "cigre_lv"
 
 
 class BuildError(Exception):
@@ -196,9 +210,12 @@ def validate_params(params: Any, transformer_ids: list[str]) -> dict:
     missing = [k for k in PARAM_KEYS if k not in params]
     if missing:
         raise BuildError(f"params file lacks key(s) {missing}; every key is required and has no default.")
-    unknown = sorted(set(params) - set(PARAM_KEYS))
+    unknown = sorted(set(params) - set(PARAM_KEYS) - set(OPTIONAL_PARAM_KEYS))
     if unknown:
-        raise BuildError(f"params file has unknown key(s) {unknown}; known keys: {list(PARAM_KEYS)}.")
+        raise BuildError(f"params file has unknown key(s) {unknown}; known keys: {list(PARAM_KEYS)} "
+                         f"and the optional {list(OPTIONAL_PARAM_KEYS)}.")
+    if "pair_for_estimators" in params and not isinstance(params["pair_for_estimators"], bool):
+        raise BuildError(f"params key 'pair_for_estimators' must be true or false, got {params['pair_for_estimators']!r}.")
     if params["schema_version"] != SCHEMA_VERSION:
         raise BuildError(f"params key 'schema_version' must be {SCHEMA_VERSION}, got {params['schema_version']!r}.")
     _text(params, "selection_rule")
@@ -394,7 +411,7 @@ def _make_run(group: dict, tpl: dict, feeder: dict, level: Any, base: Any, param
             raise BuildError(f"run {name}: keep_bdgd_ids is true but the template has no --bdgd-source-label to follow.")
         at = args.index("--bdgd-source-label") + 2
         args[at:at] = ["--bdgd-keep-ids"]
-    _apply_pair(args, tpl, feeder, name)
+    _apply_pair(args, tpl, feeder, name, params.get("pair_for_estimators", False))
     run: dict[str, Any] = {"group": group["group"], "name": name, "args": args,
                            "estimate_min": _estimate(params, tpl, label, f"run {name}"), "backend": BACKEND}
     if "factor" in group:
@@ -411,14 +428,38 @@ def _make_run(group: dict, tpl: dict, feeder: dict, level: Any, base: Any, param
     return run
 
 
-def _apply_pair(args: list[str], tpl: dict, feeder: dict, name: str) -> None:
-    """Give a deterministic run its feeder's --nominal-pair, unless the template deliberately has none."""
+def _check_criterion_takes_pair(args: list[str], feeder: dict, name: str) -> None:
+    """A QSTS run with --nominal-pair: refuse, before the run exists, a criterion the pair cannot be applied to."""
+    if "--qsts-criterion-file" in args:
+        raise BuildError(f"run {name}: pair_for_estimators is true but the run reads --qsts-criterion-file, which this "
+                         "builder cannot check against the pair; use a built-in --qsts-criterion or set "
+                         "pair_for_estimators to false.")
+    given = option_values(args, "--qsts-criterion")
+    criterion = given[0] if given else "zero_tolerance"
+    if criterion == "zero_tolerance":                     # classic QSTS: the study script takes the pair's band as is
+        return
+    pair = tuple(int(v) for v in feeder["nominal_pair"].split("/"))
+    try:
+        for_nominal_pair(DURATION_CRITERIA[criterion], CRITERION_CHECK_NETWORK, pair)    # type: ignore[arg-type]
+    except (KeyError, ValueError) as exc:
+        raise BuildError(f"run {name}: criterion {criterion!r} cannot take --nominal-pair {feeder['nominal_pair']} "
+                         f"(feeder {feeder['label']}, pair_for_estimators is true): {exc} Change the criterion of the "
+                         "template, or set pair_for_estimators to false.") from exc
+
+
+def _apply_pair(args: list[str], tpl: dict, feeder: dict, name: str, pair_estimators: bool = False) -> None:
+    """Give a deterministic run its feeder's --nominal-pair, unless the template deliberately has none.
+
+    With ``pair_estimators`` the stochastic and QSTS runs follow the same rules.
+    """
     methods = option_values(args, "--methods")
     has = "--nominal-pair" in args
-    if methods != ["deterministic"]:
+    takes_pair = methods == ["deterministic"] or (pair_estimators and methods in (["stochastic"], ["qsts"]))
+    if not takes_pair:
         if has:
             raise BuildError(f"run {name}: --nominal-pair on a {methods} run; the study script accepts it for "
-                             "deterministic runs only.")
+                             "deterministic runs only here (stochastic and QSTS runs take it with the params key "
+                             "pair_for_estimators true).")
         return
     if option_values(args, "--framework") != ["prodist_m8_bt"]:
         raise BuildError(f"run {name}: --nominal-pair needs --framework prodist_m8_bt; the template has "
@@ -432,8 +473,10 @@ def _apply_pair(args: list[str], tpl: dict, feeder: dict, name: str) -> None:
         if given != [feeder["nominal_pair"]] or tpl.get("nominal_pair") not in (None, feeder["nominal_pair"]):
             raise BuildError(f"run {name}: template pair {given} / {tpl.get('nominal_pair')!r} differs from "
                              f"the pair {feeder['nominal_pair']} of feeder {feeder['label']} (secondary {feeder['lv_kv']} kV).")
-        return
-    args += ["--nominal-pair", feeder["nominal_pair"]]
+    if methods == ["qsts"]:
+        _check_criterion_takes_pair(args, feeder, name)
+    if not has:
+        args += ["--nominal-pair", feeder["nominal_pair"]]
 
 
 # --- criteria of the runs that cannot take --nominal-pair --------------------------------------------------------
@@ -504,8 +547,9 @@ def build(v6: dict, params: dict, v6_sha: str, params_sha: str) -> dict:
                    "builder": "scripts/build_protocol_v6.py"},
         "feeders": {"count": meta["count"], "expansion": meta["expansion"], "exclusions": params["exclusions"],
                     "selection_rule": params["selection_rule"], "list": feeders},
-        "owner_parameters": {k: params[k] for k in ("bdgd_load_factor", "bdgd_vk_percent", "load_scale",
-                                                     "keep_bdgd_ids", "qsts_series", "estimate_min")},
+        "owner_parameters": {**{k: params[k] for k in ("bdgd_load_factor", "bdgd_vk_percent", "load_scale",
+                                                        "keep_bdgd_ids", "qsts_series", "estimate_min")},
+                             **({"pair_for_estimators": True} if params.get("pair_for_estimators") else {})},
         "groups": groups,
         "groups_not_expanded": not_expanded,
         "criteria_by_pair": criteria_by_pair(feeders, runs, label_of),
