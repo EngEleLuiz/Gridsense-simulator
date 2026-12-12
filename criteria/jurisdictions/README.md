@@ -11,6 +11,8 @@ protocol files, so a number cannot drift in one place only.
 Regulation values are data with a source and a `to_verify` flag: do not guess them, and do not clear a flag
 without reading the text.
 
+<!-- trace: parameters -->
+
 | file | jurisdiction | status |
 |---|---|---|
 | `prodist_m8.json` | Brazil, ANEEL PRODIST Module 8 (low voltage), Annex 8.A Tables 4 and 5 | `verified-in-text` (Module 8 v13 read; v14 not read) |
