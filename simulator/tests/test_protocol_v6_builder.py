@@ -6,6 +6,7 @@ Nothing here reads the real protocol-v6.json or any BDGD data, and nothing runs 
 from __future__ import annotations
 
 import copy
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -511,3 +512,203 @@ def test_a_placeholder_after_an_unknown_option_is_an_error(files: dict[str, Path
     proto["groups"][2]["runs"][0]["args_template"] += ["--mystery", OWNER]
     _write(files["protocol"], proto)
     assert _run(files) == 2 and "--mystery" in capsys.readouterr().err
+
+
+# --- pair_for_estimators: --nominal-pair for the stochastic runs (group T) and the QSTS runs (group R) ---------------
+# SHA-256 of the expansion of _base() and _params() (key absent) made by the builder BEFORE this option existed
+# (origin/main, b4f73f6). The expansion without the key must stay byte for byte what it was.
+GOLDEN_SHA256_BEFORE_THE_OPTION = "d841fb8df7ee14e4f086a6bf3123a1bcad133069fe77ee25575e8912c20caaf3"
+GOLDEN_RUNS_BEFORE_THE_OPTION = 29
+
+
+def _pair_ok_base() -> dict:
+    """_base() with group R on criteria that every pair accepts (prodist_m8_drp_drc is refused under 220/380)."""
+    proto = _base()
+    for tpl in proto["groups"][1]["runs"]:
+        tpl["args_template"][tpl["args_template"].index("--qsts-criterion") + 1] = "prodist_m8_zero_tolerance"
+    return proto
+
+
+def _expand(files: dict[str, Path], proto: dict, **params_update: Any) -> dict:
+    _write(files["protocol"], proto)
+    _write(files["params"], {**_params(), **params_update})
+    return _built(files)
+
+
+def _signature(doc: dict) -> list[tuple[str, str]]:
+    return [(r["group"], r["name"]) for r in doc["runs"]]
+
+
+def _without_source(doc: dict) -> dict:
+    return {k: v for k, v in doc.items() if k != "source"}       # the params file bytes (hashed there) differ
+
+
+def test_without_the_key_the_expansion_is_byte_identical_to_the_one_before_the_option(files: dict[str, Path]) -> None:
+    data = builder.generate(files["protocol"], files["params"])
+    assert hashlib.sha256(data).hexdigest() == GOLDEN_SHA256_BEFORE_THE_OPTION
+    assert len(json.loads(data)["runs"]) == GOLDEN_RUNS_BEFORE_THE_OPTION
+    assert "pair_for_estimators" not in json.loads(data)["owner_parameters"]
+
+
+def test_with_the_key_false_the_expansion_is_the_one_without_the_key(files: dict[str, Path]) -> None:
+    absent = _built(files)
+    _write(files["params"], {**_params(), "pair_for_estimators": False})
+    explicit = _built(files)
+    assert _without_source(explicit) == _without_source(absent)
+    assert explicit["source"]["protocol_sha256"] == absent["source"]["protocol_sha256"]
+    assert "pair_for_estimators" not in explicit["owner_parameters"]
+    assert all("--nominal-pair" not in r["args"] for r in explicit["runs"] if _methods(r) in (["stochastic"], ["qsts"]))
+
+
+def test_true_adds_the_feeders_pair_to_groups_t_and_r_stochastic_and_qsts_runs_only(files: dict[str, Path]) -> None:
+    proto = _pair_ok_base()
+    before = _expand(files, proto)
+    after = _expand(files, proto, pair_for_estimators=True)
+    assert _signature(after) == _signature(before) and len(after["runs"]) == len(before["runs"])     # same names, order, count
+    changed = []
+    for b, a in zip(before["runs"], after["runs"]):
+        if _methods(b) in (["stochastic"], ["qsts"]):
+            pair = FEEDERS[_feeder_of(b)][2]
+            assert a["args"] == [*b["args"], "--nominal-pair", pair], b["name"]
+            assert a["args"].count("--nominal-pair") == 1
+            changed.append(b["name"])
+        else:
+            assert a == b, b["name"]                                       # nothing else changes: deterministic, sweeps, Q
+    assert sorted(changed) == sorted([f"T-{lab}-stoch" for lab in LABELS.values()] +
+                                     [f"R-{lab}-{k}" for lab in LABELS.values() for k in ("drp", "tau0")])
+    assert {r["group"] for r in after["runs"] if r["name"] in changed} == {"T_br_allocation", "R_br_qsts_duration"}
+    by_name = {r["name"]: r for r in after["runs"]}
+    assert builder.option_values(by_name["T-fa-stoch"]["args"], "--nominal-pair") == ["127/220"]      # two different pairs
+    assert builder.option_values(by_name["T-fb-x-stoch"]["args"], "--nominal-pair") == ["220/380"]
+    assert builder.option_values(by_name["R-fb-x-tau0"]["args"], "--nominal-pair") == ["220/380"]
+    assert builder.option_values(by_name["R-fc-drp"]["args"], "--nominal-pair") == ["127/220"]
+    assert "--nominal-pair" not in by_name["Q-fb-x-pn"]["args"]                # the phase-neutral arm is never given it
+    assert after["owner_parameters"]["pair_for_estimators"] is True
+    # the runs now carrying the option leave the list of runs without it
+    listed = {i["run"] for pair in after["criteria_by_pair"].values() for i in pair["runs_without_nominal_pair"]}
+    assert listed == {"Q-fb-x-pn"}
+
+
+def test_true_is_deterministic_and_the_check_mode_agrees(files: dict[str, Path], tmp_path: Path) -> None:
+    _write(files["protocol"], _pair_ok_base())
+    _write(files["params"], {**_params(), "pair_for_estimators": True})
+    first = builder.generate(files["protocol"], files["params"])
+    assert builder.generate(files["protocol"], files["params"]) == first
+    committed = tmp_path / "committed.json"
+    committed.write_bytes(first)
+    assert _run(files, "--check", str(committed)) == 0
+    assert hashlib.sha256(first).hexdigest() != GOLDEN_SHA256_BEFORE_THE_OPTION
+
+
+def test_true_keeps_a_template_pair_of_null_and_validates_a_named_pair(files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _pair_ok_base()
+    proto["groups"][3]["runs"][1]["nominal_pair"] = None                       # the stochastic template opts out
+    doc = _expand(files, proto, pair_for_estimators=True)
+    stoch = {r["name"]: r for r in doc["runs"] if r["name"].startswith("T-") and r["name"].endswith("-stoch")}
+    assert len(stoch) == 3 and all("--nominal-pair" not in r["args"] for r in stoch.values())
+    proto = _pair_ok_base()
+    proto["groups"][3]["runs"][1]["args_template"] += ["--nominal-pair", "220/380"]       # right for fb-x only
+    _write(files["protocol"], proto)
+    files["out"].unlink()
+    assert _run(files) == 2 and "T-fa-stoch" in capsys.readouterr().err
+    assert not files["out"].exists()
+
+
+def test_true_with_a_criterion_the_pair_cannot_take_is_refused_naming_run_and_criterion(
+        files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    _write(files["protocol"], _base())                                         # R-drp uses prodist_m8_drp_drc, T2 is 220/380
+    _write(files["params"], {**_params(), "pair_for_estimators": True})
+    assert _run(files) == 2 and not files["out"].exists()
+    err = capsys.readouterr().err
+    assert "R-fb-x-drp" in err and "prodist_m8_drp_drc" in err and "220/380" in err and "pair_for_estimators" in err
+    # the same criterion is accepted under 127/220: group R restricted to those feeders expands
+    proto = _base()
+    proto["groups"][1]["feeder_subset"] = "220/127 V feeders only"
+    proto["groups"][1]["runs"].pop()
+    params = {**_params(), "pair_for_estimators": True}
+    del params["estimate_min"]["R-{feeder}-tau0"]
+    _write(files["protocol"], proto)
+    _write(files["params"], params)
+    doc = _built(files)
+    drp = {r["name"]: r for r in doc["runs"] if r["group"].startswith("R_")}
+    assert sorted(drp) == ["R-fa-drp", "R-fc-drp"]
+    assert all(builder.option_values(r["args"], "--nominal-pair") == ["127/220"] for r in drp.values())
+
+
+def test_true_accepts_classic_zero_tolerance_and_refuses_a_criterion_file_it_cannot_check(
+        files: dict[str, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    proto = _pair_ok_base()
+    for tpl in proto["groups"][1]["runs"]:
+        tpl["args_template"][tpl["args_template"].index("--qsts-criterion") + 1] = "zero_tolerance"
+    doc = _expand(files, proto, pair_for_estimators=True)
+    assert all(builder.option_values(r["args"], "--nominal-pair") for r in doc["runs"] if r["group"].startswith("R_"))
+    proto = _pair_ok_base()
+    proto["groups"][1]["runs"][0]["args_template"] += ["--qsts-criterion-file", "protocol/criteria/prodist_m8_380v.json"]
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and "R-fa-drp" in capsys.readouterr().err
+    proto = _pair_ok_base()
+    proto["groups"][1]["runs"][0]["args_template"][proto["groups"][1]["runs"][0]["args_template"].index("--qsts-criterion") + 1] = "nope"
+    _write(files["protocol"], proto)
+    assert _run(files) == 2 and "nope" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("bad", ["true", "false", 1, 0, None, [], {}, "yes", OWNER])
+def test_pair_for_estimators_must_be_a_boolean(files: dict[str, Path], capsys: pytest.CaptureFixture[str], bad: Any) -> None:
+    _write(files["params"], {**_params(), "pair_for_estimators": bad})
+    assert _run(files) == 2 and not files["out"].exists()
+    assert "pair_for_estimators" in capsys.readouterr().err
+
+
+def _real_protocol_params(v6: dict, **extra: Any) -> dict:
+    """Dummy owner values for the real protocol; a label or mv_kv already filled in the file is repeated, not overridden."""
+    feeders = {}
+    for i, f in enumerate(v6["feeders"]["list"]):
+        label = f.get("label") if isinstance(f.get("label"), str) and builder.PLACEHOLDER not in f["label"] else f"feeder{i}"
+        mv = f.get("mv_kv") if isinstance(f.get("mv_kv"), (int, float)) else 13.8
+        feeders[f["transformer_id"]] = {"label": label, "mv_kv": mv}
+    templates = {r["name_template"] for g in v6["groups"] for r in g["runs"]}
+    return {"schema_version": 1, "selection_rule": "dummy rule", "exclusions": "dummy", "bdgd_load_factor": 0.4,
+            "bdgd_vk_percent": 4.0, "load_scale": 0.25, "keep_bdgd_ids": False, "qsts_series": "data/series/dummy.parquet",
+            "feeders": feeders, "estimate_min": {t: 2 for t in templates}, **extra}
+
+
+def test_the_real_protocol_v6_expands_as_before_with_the_key_absent_or_false(tmp_path: Path) -> None:
+    """Read only: the real file is expanded into tmp_path, never written back."""
+    v6_path = ROOT / "protocol" / "protocol-v6.json"
+    v6 = json.loads(v6_path.read_text(encoding="utf-8"))
+    if "runs" in v6:          # a frozen, already expanded file has no templates left: it must carry no placeholder
+        assert not builder.find_placeholders(v6)
+        return
+    before = v6_path.read_bytes()
+    docs = {}
+    for label, extra in (("absent", {}), ("false", {"pair_for_estimators": False})):
+        params = _write(tmp_path / f"{label}.json", _real_protocol_params(v6, **extra))
+        docs[label] = json.loads(builder.generate(v6_path, params))
+    assert v6_path.read_bytes() == before
+    assert _without_source(docs["absent"]) == _without_source(docs["false"])
+    runs = docs["absent"]["runs"]
+    per_group = {g: sum(r["group"] == g for r in runs) for g in sorted({r["group"] for r in runs})}
+    assert per_group == {"Q_br_voltage_base": 2, "R_br_qsts_duration": 6, "S_br_binding_constraint": 3,
+                         "T_br_allocation": 15, "U_br_trafo_limit": 12, "V_br_operating_point": 24,
+                         "W_br_source_voltage": 15, "X_br_power_factor": 6}          # as expanded before the option existed
+    assert any(_methods(r) == ["stochastic"] for r in runs) and any(_methods(r) == ["qsts"] for r in runs)
+    for r in runs:
+        if _methods(r) in (["stochastic"], ["qsts"]):
+            assert "--nominal-pair" not in r["args"], r["name"]
+    det = [r for r in runs if _methods(r) == ["deterministic"]]
+    without = [r["name"] for r in det if "--nominal-pair" not in r["args"]]
+    assert len(without) == 1 and without[0].startswith("Q-")                  # only the phase-neutral arm of group Q
+
+
+def test_the_real_protocol_v6_with_the_key_true_refuses_the_380_v_qsts_criterion_by_name(
+        tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """Finding on the real templates: R-<feeder>-drp-drc uses prodist_m8_drp_drc, which cannot take 220/380."""
+    v6_path = ROOT / "protocol" / "protocol-v6.json"
+    v6 = json.loads(v6_path.read_text(encoding="utf-8"))
+    if "runs" in v6:
+        return
+    params = _write(tmp_path / "true.json", _real_protocol_params(v6, pair_for_estimators=True))
+    assert builder.main(["--protocol", str(v6_path), "--params", str(params), "--out", str(tmp_path / "out.json")]) == 2
+    err = capsys.readouterr().err
+    assert "prodist_m8_drp_drc" in err and "220/380" in err and "-drp-drc" in err
+    assert not (tmp_path / "out.json").exists()
