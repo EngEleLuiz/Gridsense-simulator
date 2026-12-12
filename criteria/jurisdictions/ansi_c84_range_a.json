@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "ansi_c84_range_a",
+  "jurisdiction": "US (ANSI C84.1, Range A)",
+  "status": "provisional-to_verify",
+  "family": "voltage band with tolerance share",
+  "provisional": true,
+  "notes": [
+    "PROVISIONAL, to_verify: ANSI C84.1 has not been read; edition and table are unverified. The numbers are those stated by the owner and the built-in framework.",
+    "Zero tolerance on instantaneous values: every share is 0 and there is no precarious band (critical edges equal the adequate edges). reading_minutes and window_days are null because there is no statistical window.",
+    "Data mirror: the executable source is the framework ansi_c84_range_a in hosting_capacity/limits.py (kind instantaneous, default of the transmission test cases). Nothing in the simulator reads this file.",
+    "Known difference with the built-ins: the framework is a plain voltage band and there is no entry for it in DURATION_CRITERIA, so the zero shares and the null window have no built-in counterpart to compare against; they follow from the framework being instantaneous."
+  ],
+  "adequate_lo_pu": 0.95,
+  "adequate_hi_pu": 1.05,
+  "critical_lo_pu": 0.95,
+  "critical_hi_pu": 1.05,
+  "upper_precarious_max": 0.0,
+  "upper_critical_max": 0.0,
+  "lower_precarious_max": 0.0,
+  "lower_critical_max": 0.0,
+  "thermal_max": 0.0,
+  "reading_minutes": null,
+  "window_days": null,
+  "reference": "ANSI C84.1, Range A (service voltage)",
+  "to_verify": true,
+  "verification": "ANSI C84.1 not read; edition and table unverified"
+}

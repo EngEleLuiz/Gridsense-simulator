@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "id": "prodist_m8",
+  "jurisdiction": "BR (ANEEL PRODIST Module 8, low voltage)",
+  "status": "verified-in-text",
+  "family": "voltage band with tolerance share",
+  "provisional": false,
+  "notes": [
+    "Data mirror: the executable sources stay hosting_capacity/limits.py (framework prodist_m8_bt and PRODIST_M8_BT_BY_NOMINAL), hosting_capacity/duration.py (prodist_m8_drp_drc) and protocol/criteria/prodist_m8_127v.json and prodist_m8_380v.json. Nothing in the simulator reads this file.",
+    "The top-level adequate band 0.92-1.05 pu is the legacy framework band prodist_m8_bt, kept for continuity of frozen results. Its lower edge 0.92 is a rounding of 202/220 (0.9182 pu): 0.0018 pu stricter on the lower side (known deviation).",
+    "Each Annex 8.A table has two unlabelled columns; which one is line-line and which phase-neutral is inferred from the nominal designation, not printed. The per-pair entries keep both columns with their own base voltage, because the same numbers sit on different bases.",
+    "line_line of 127/220 and phase_neutral of 220/380 are the same numbers (202-231 V on a 220 V base, built-in prodist_m8_drp_drc). phase_neutral of 127/220 is protocol/criteria/prodist_m8_127v.json (127 V base); line_line of 220/380 is protocol/criteria/prodist_m8_380v.json (380 V base).",
+    "Consolidated Module 8 v14 was not found and not read: v13 plus the REN 1.137/2025 amendment list (which does not amend Annex 8.A) is the evidence. Write 'v13 plus the REN 1.137/2025 amendments', never 'verified in v14'.",
+    "The 230/400 V transfer framework of limits.py is a modelling assumption and not in the regulation: it is deliberately not mirrored here. The other Annex 8.A tables (254/127, 440/220, 208/120, 230/115, 240/120, 220/110) are not extracted.",
+    "Counting departures of the simulator from the text (any-bus count, every 168-h window, baseline relief, no purge of intervals) are documented in the DurationCriterion docstring and are not repeated here."
+  ],
+  "adequate_lo_pu": 0.92,
+  "adequate_hi_pu": 1.05,
+  "upper_precarious_max": 0.03,
+  "upper_critical_max": 0.005,
+  "lower_precarious_max": 0.03,
+  "lower_critical_max": 0.005,
+  "thermal_max": 0.0,
+  "reading_minutes": 10,
+  "window_days": 7,
+  "nominal_pairs": [
+    {
+      "nominal_pair_v": [
+        127,
+        220
+      ],
+      "table": "Annex 8.A Table 4 (220/127 V)",
+      "line_line": {
+        "base_v": 220,
+        "adequate_lo_v": 202.0,
+        "adequate_hi_v": 231.0,
+        "critical_lo_v": 191.0,
+        "critical_hi_v": 233.0,
+        "adequate_lo_pu": 0.9181818181818182,
+        "adequate_hi_pu": 1.05,
+        "critical_lo_pu": 0.8681818181818182,
+        "critical_hi_pu": 1.059090909090909
+      },
+      "phase_neutral": {
+        "base_v": 127,
+        "adequate_lo_v": 117.0,
+        "adequate_hi_v": 133.0,
+        "critical_lo_v": 110.0,
+        "critical_hi_v": 135.0,
+        "adequate_lo_pu": 0.9212598425196851,
+        "adequate_hi_pu": 1.047244094488189,
+        "critical_lo_pu": 0.8661417322834646,
+        "critical_hi_pu": 1.062992125984252
+      }
+    },
+    {
+      "nominal_pair_v": [
+        220,
+        380
+      ],
+      "table": "Annex 8.A Table 5 (380/220 V)",
+      "line_line": {
+        "base_v": 380,
+        "adequate_lo_v": 350.0,
+        "adequate_hi_v": 399.0,
+        "critical_lo_v": 331.0,
+        "critical_hi_v": 403.0,
+        "adequate_lo_pu": 0.9210526315789473,
+        "adequate_hi_pu": 1.05,
+        "critical_lo_pu": 0.8710526315789474,
+        "critical_hi_pu": 1.0605263157894738
+      },
+      "phase_neutral": {
+        "base_v": 220,
+        "adequate_lo_v": 202.0,
+        "adequate_hi_v": 231.0,
+        "critical_lo_v": 191.0,
+        "critical_hi_v": 233.0,
+        "adequate_lo_pu": 0.9181818181818182,
+        "adequate_hi_pu": 1.05,
+        "critical_lo_pu": 0.8681818181818182,
+        "critical_hi_pu": 1.059090909090909
+      }
+    }
+  ],
+  "reference": "ANEEL PRODIST Module 8, Annex 8.A (Annex VIII of REN 956/2021), Tables 4 and 5; items 26.2 (1008 10-min readings = 168 h), 26.5, 28 (DRP <= 3 %, DRC <= 0.5 %). Revision pinned: the REN 956/2021 text (Module 8 v13)",
+  "to_verify": false,
+  "verification": "Confirmed-primary for REN 956/2021 Module 8 (v13 PDF read via the Internet Archive snapshot of the ANEEL file, 2025-09-24; read on 2026-12-05): Annex 8.A tables 4 and 5, items 26.2/26.5/26.6/28/87; v14 (REN 1.137/2025) PDF NOT read, inferred unchanged for Annex 8.A and items 18-28/79-88 from the amending act text (its Art. 5 rewrites items 171, 172, 173(e), 180, 180-A, 181, 214, 216, 219, 220, 220-A, 225, 226 and 227 and the Annex 8.B tables, none of 18-28, 79-88 or Annex 8.A). Inequality signs read in the text: adequate inclusive at both ends, precarious outer edge inclusive, critical strict. Which table column is line-line and which phase-neutral is inferred from the nominal designation (the tables do not label them). Sources: https://www2.aneel.gov.br/cedoc/aren2021956_prodist_modulo_8_v13.pdf (archive snapshot 2025-09-24) and https://www2.aneel.gov.br/cedoc/ren20251137.pdf (archive snapshot 2025-11-29). The 2012 text (Module 8 revision 4) had other edges (116-133 V and 348-396 V), so this file encodes only the 2021 table"
+}
