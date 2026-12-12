@@ -70,7 +70,7 @@ The dbt mart exposes all of them (`series_source`, `series_block_average_min`, `
 - Weather-year replicates for London (E2): `uk_pv` 5-min data start in 2018 and LCL ends in Feb 2014; it needs a full-year download per PV year.
 - Tap control (C8): delimitation; MV/LV distribution transformers usually have off-load taps. Protocol v3, group H, measures how much a capacity depends on the fixed source voltage.
 - Inverter power factor other than unity: protocol v3, group G.
-- Independent power-flow validation (OpenDSS): done for the six single-source panel networks, see [`VALIDATION.md`](VALIDATION.md).
+- Independent power-flow cross-check against OpenDSS (a solver check, not a validation against measurements): done for the six single-source panel networks, see [`VALIDATION.md`](VALIDATION.md).
 
 ## Protocol v3: sensitivity addendum (Phase 8.1)
 
