@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "id": "en50160_weekly",
+  "jurisdiction": "EU (EN 50160, low voltage)",
+  "status": "provisional-to_verify",
+  "family": "voltage band with tolerance share",
+  "provisional": true,
+  "notes": [
+    "PROVISIONAL, to_verify: the standard has not been read. The numbers are those stated by the owner and the built-in en50160_weekly; the cited edition is EN 50160:2010+A3:2019.",
+    "Edition question, unresolved: the current edition may be EN 50160:2022+A1:2025. Nothing here says which edition the numbers belong to.",
+    "An Austrian DSO leaflet lists 99 % (not 95 %) for medium voltage. Unresolved: it is not known whether this is a medium-voltage clause of the standard, a national or utility rule, or another edition. This file is not a medium-voltage criterion.",
+    "Encoding: 95 % of the weekly 10-min means within Un +-10 % and 100 % within Un +10 % / -15 %. Because nothing may exceed +10 %, the whole 5 % allowance falls on the lower side (lower_precarious_max 0.05); the upper side has no allowance. This split is the built-in's reading, not a statement of the standard.",
+    "Data mirror: the executable source is hosting_capacity/duration.py (en50160_weekly) and limits.py (en50160_envelope, 0.90-1.10 pu). Nothing in the simulator reads this file.",
+    "Known difference with the built-in: the reference of en50160_weekly names no edition; the edition appears only in the verification text of en50160_envelope in limits.py. The 2022+A1:2025 question and the 99 % medium-voltage remark exist only here."
+  ],
+  "adequate_lo_pu": 0.9,
+  "adequate_hi_pu": 1.1,
+  "critical_lo_pu": 0.85,
+  "critical_hi_pu": 1.1,
+  "upper_precarious_max": 0.0,
+  "upper_critical_max": 0.0,
+  "lower_precarious_max": 0.05,
+  "lower_critical_max": 0.0,
+  "thermal_max": 0.0,
+  "reading_minutes": 10,
+  "window_days": 7,
+  "reference": "EN 50160: 95 % of weekly 10-min means within Un +-10 %, all within +10 %/-15 % (upper side: no 10-min mean above +10 %)",
+  "to_verify": true,
+  "verification": "Not checked against the text of EN 50160 (the standard is not open access). Corroborated, not confirmed, by a vendor technical sheet (TSE006 rev 2.1, Oct 1997) on the 1994 edition (95 % of 10-min means per week within Un +/-10 %). The standard itself (cited edition EN 50160:2010+A3:2019; the current edition may be EN 50160:2022+A1:2025), its clause and the 100 % limit were NOT read. An Austrian DSO leaflet lists 99 % for medium voltage: unresolved."
+}
