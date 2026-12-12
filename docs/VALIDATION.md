@@ -179,3 +179,6 @@ today and the owner must decide how its numbers are traced before any is cited h
   (QSTS at τ = 0 never exceeds the snapshot at the critical step).
 * **Same input data.** Both engines read the impedances pandapower holds. A
   wrong line type in the source data would pass this check.
+* **No field measurements.** This page compares two solvers on the same model. It says
+  nothing about whether the model matches a real network, whether a criterion is the
+  regulator's, or whether a capacity is the one a utility would confirm.

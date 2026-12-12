@@ -68,6 +68,11 @@ only (no GitLab, PyPI or Zenodo sweep), so it is not exhaustive.
    pandapower output.
 4. bdgdcase (a UFSC Ararangua author) is the closest in spirit: it declares its modelling decisions, uses the
    PRODIST Module 8 bands and runs a day. It is to be cited and compared. It has no hosting-capacity method.
+5. The one novelty claim the project makes is not about conversion and not about the items of point 3. It is
+   worded once, in `docs/POSITIONING.md` section (f): "To our knowledge, the first open tool that treats the duration
+   rule, the resolution and the quantile as versioned, pre-registered inputs of a QSTS hosting-capacity study, with
+   results traceable to commits and input hashes." It rests on this survey only as far as the survey goes (BDGD
+   converters, GitHub, 2026-12-05); the neighbouring tools named there were not inspected.
 
 ## 4. Where GridSense is weaker
 

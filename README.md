@@ -28,10 +28,10 @@ account, managed service, or paid license is required at any phase.
 | **7.1 — Duration criteria** | ✅ **current** | PRODIST DRP/DRC and EN 50160 weekly criteria with PV attribution (closes C7); deterministic/stochastic take their operating point from the same series; London data (`uk_pv`). See [`docs/CHANGES_phase7.1-duration-criteria.md`](docs/CHANGES_phase7.1-duration-criteria.md). |
 | 7.2 — Study design | ✅ | Experiments E1–E4 (method × criterion, weather-year replicates, resolution bias, transfer checks); London: LCL load 2013 + `uk_pv` PV 2018–2024 with weekday-aligned year transfer. See [`docs/STUDY_DESIGN.md`](docs/STUDY_DESIGN.md). |
 | 7.3 — Network panel | ✅ | Seven LV grids (CIGRE, Kerber, SimBench rural/semi-urban/urban, **real** Schutterwald grid); existing-PV policy; SimBench with its own per-load profiles (no data transfer). See [`docs/CHANGES_phase7.3-network-panel.md`](docs/CHANGES_phase7.3-network-panel.md). |
-| 7.4 — Three-phase + dashboards | ✅ | Unbalanced hosting capacity on the IEEE European LV feeder (UK), balanced-equivalent control on the same solver; five new Grafana dashboards validated against real payloads. See [`docs/CHANGES_phase7.4-unbalanced-and-dashboards.md`](docs/CHANGES_phase7.4-unbalanced-and-dashboards.md). |
+| 7.4 — Three-phase + dashboards | ✅ | Unbalanced hosting capacity on the IEEE European LV feeder (UK), balanced-equivalent control on the same solver; five new Grafana dashboards checked against payloads of real study runs. See [`docs/CHANGES_phase7.4-unbalanced-and-dashboards.md`](docs/CHANGES_phase7.4-unbalanced-and-dashboards.md). |
 | 7.5 — Experiment protocol | ✅ | Frozen protocol v1 (49 runs, ~11 h) with a resumable executor; PRODIST checked against REN 956/2021; series and study conditions exposed in the dbt mart. See [`docs/EXPERIMENT_PROTOCOL.md`](docs/EXPERIMENT_PROTOCOL.md). |
 | 8 — Acceleration + Brazilian networks | ✅ | Batched power flow in PyTorch (CPU or GPU) for the duration-criterion QSTS, checked against pandapower; networks and criteria as registered data (`--network-file`, `--qsts-criterion-file`); converter from the Brazilian BDGD to pandapower feeders (no data shipped). See [`docs/ACCELERATION.md`](docs/ACCELERATION.md), [`docs/BDGD.md`](docs/BDGD.md) and [`docs/CHANGES_phase8.md`](docs/CHANGES_phase8.md). |
-| 8.1 — Rigor: validation, sensitivities, analysis | ✅ | Cross-check against OpenDSS; PV power factor and source voltage as study conditions; protocol v3 (sensitivity addendum); statistics, tables and figures generated from the results; hypotheses and decision rules frozen on 2026-12-05, **post hoc** (written after the v2 and v3 results had been seen, so not confirmatory; the ranking-stability threshold and the qualification rules of the v5 sweeps N, O and P were written after their results as well); verification notes on the criteria. See [`docs/CHANGES_phase8.1-rigor.md`](docs/CHANGES_phase8.1-rigor.md), [`docs/VALIDATION.md`](docs/VALIDATION.md) and [`docs/HYPOTHESES.md`](docs/HYPOTHESES.md). |
+| 8.1 — Rigor: solver cross-check, sensitivities, analysis | ✅ | Cross-check against OpenDSS; PV power factor and source voltage as study conditions; protocol v3 (sensitivity addendum); statistics, tables and figures generated from the results; hypotheses and decision rules frozen on 2026-12-05, **post hoc** (written after the v2 and v3 results had been seen, so not confirmatory; the ranking-stability threshold and the qualification rules of the v5 sweeps N, O and P were written after their results as well); verification notes on the criteria. See [`docs/CHANGES_phase8.1-rigor.md`](docs/CHANGES_phase8.1-rigor.md), [`docs/VALIDATION.md`](docs/VALIDATION.md) and [`docs/HYPOTHESES.md`](docs/HYPOTHESES.md). |
 | 9 — Certified surrogate + open dataset | 🔲 planned (prototype outside the repo) | Physics prior (LinDistFlow) + learned residual with conformal screening, as an accelerator inside the Phase 6 estimators. Renumbered from 7, then 8: its large speed-up needs the duration criterion τ̄ and benefits from real-data training. |
 | 10 — Streaming HC / operating envelope | 🔲 planned | Continuous envelope recomputation over the existing Kafka pipeline. |
 
@@ -124,7 +124,8 @@ recorded modelling choice.
 
 ## Phase 7 — real data
 
-The synthetic profiles are replaced by measured, open data
+The synthetic profiles are replaced by open, citable datasets (measured for INMET, Ausgrid and
+Low Carbon London; satellite or model derived for NASA POWER and PVGIS; benchmark profiles for SimBench)
 ([`docs/DATASETS.md`](docs/DATASETS.md), changelog in
 [`docs/CHANGES_phase7-real-datasets.md`](docs/CHANGES_phase7-real-datasets.md)):
 
@@ -188,6 +189,35 @@ plus ingestion metadata; typing, unnesting and quality checks happen in
 dbt. The API and Grafana read only the Gold layer. Hosting-capacity
 results follow the same pattern but are one-off studies, so they land in
 a plain table instead of a hypertable.
+
+## Scope and limitations
+
+GridSense is a research and benchmarking tool. Read every result with these limits
+(the full version, the claim ladder and the paper outline are in [`docs/POSITIONING.md`](docs/POSITIONING.md)).
+
+- **Model.** It models balanced, positive-sequence LV networks. A limited three-phase unbalanced module
+  exists (`simulator/gridsense_sim/hosting_capacity/unbalanced.py`, pandapower `runpp_3ph`) and is **not**
+  cross-validated against OpenDSS.
+- **Use.** It is not a compliance or interconnection-approval tool.
+- **Criteria.** Some shipped criteria are provisional readings of the standards. The authors have not read EN 50160
+  (weekly 95 % / 100 %) or ANSI C84.1 Range A (0.95-1.05 pu): both are `to_verify=True` in `limits.py` and
+  `duration.py`. PRODIST Module 8 differs in the code: it is `to_verify=False`, because Annex 8.A and the items on
+  DRP and DRC were read in the text of revision 13 (revision 14 not read, table columns inferred, lower edge
+  rounded; see [`docs/REGULATORY_MAP.md`](docs/REGULATORY_MAP.md)).
+- **No field data.** The OpenDSS comparison is a solver cross-check on benchmark networks
+  ([`docs/VALIDATION.md`](docs/VALIDATION.md)). No result has been compared with field measurements or with a
+  utility-confirmed hosting capacity.
+- **Panel and BDGD.** The panel is seven European benchmark networks, not a sample of feeders. The Brazilian BDGD
+  converter has been tested on a synthetic export only.
+- **Rules in practice** (statements by the authors; source to be added). No EU or US rule or DSO found uses a weekly
+  EN 50160-style duration criterion for hosting capacity; research precedents are Bartecka 2020 and the ENWL /
+  University of Manchester LVNS work. Duration-like mechanisms in practice are energy- or contract-based (German
+  EnWG 11(2) 3 % annual peak curtailment, NGED curtailment hours, Dutch 85 % guaranteed hours, Enedis non-injected
+  energy). EU law (Directive 2019/944 art. 31(3) and art. 6a) requires capacity transparency, not a method.
+- **Neighbouring open tools** (statement by the authors): DISCO (NLR/NREL, OpenDSS-based), pandapower (Fraunhofer
+  IEE / University of Kassel) and Power Grid Model (Alliander, LF Energy). GridSense is built on pandapower.
+
+> To our knowledge, the first open tool that treats the duration rule, the resolution and the quantile as versioned, pre-registered inputs of a QSTS hosting-capacity study, with results traceable to commits and input hashes.
 
 ## Requirements
 
