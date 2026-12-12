@@ -1,13 +1,26 @@
-"""Protocol v6 (checklist A8c): the partially filled, not frozen protocol; structure only, nothing is run."""
+"""Protocol v6 (checklist A8c): structure only, nothing is run.
+
+The file may be in one of two states, and both are accepted: the partial state (frozen false, status "not frozen"
+and "partially filled", placeholders may remain) or a frozen file (frozen true, no "<OWNER" left, no "sha256" field:
+the hash lives in the deviation log). Every check takes the document, so in-memory documents go through the same code.
+"""
 
 from __future__ import annotations
 
+import copy
 import json
 import re
+import sys
 from pathlib import Path
 from typing import Any, Iterator
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from build_protocol_v6 import find_placeholders  # noqa: E402  the placeholder scan of the builder
+
 PROTOCOL_DIR = ROOT / "protocol"
 V6 = PROTOCOL_DIR / "protocol-v6.json"
 SKELETON = PROTOCOL_DIR / "protocol-v6.skeleton.json"
@@ -101,22 +114,44 @@ def _selected() -> list[dict]:
     return [{**sel, "source_record": sources[sel["source"]]} for sel in sorted(sl["selected"], key=lambda r: r["rank"])]
 
 
-def test_v6_parses_is_not_frozen_and_has_no_results_or_hash_claim() -> None:
-    raw = V6.read_bytes()
-    doc = json.loads(raw)
+def _state(doc: dict) -> str:
+    """"partial" (frozen false) or "frozen" (frozen true); anything else is rejected."""
+    assert isinstance(doc.get("frozen"), bool), f"'frozen' must be true or false, got {doc.get('frozen')!r}"
+    return "frozen" if doc["frozen"] else "partial"
+
+
+def check_header(doc: dict, raw: bytes | None = None) -> str:
+    """Both states: identity, the state rules, no result keys, file format. Returns the state.
+
+    partial: frozen false, status says "not frozen" and "partially filled", placeholders may remain.
+    frozen:  frozen true, no "<OWNER" left anywhere (the scan of the builder), no "sha256" field (the hash lives
+             in the deviation log, not in the file), status no longer says "not frozen".
+    """
     assert doc["id"] == "protocol-v6"
-    assert doc["frozen"] is False
-    assert "not frozen" in doc["status"] and "partially filled" in doc["status"]
+    state = _state(doc)
+    status = doc["status"]
+    if state == "partial":
+        assert "not frozen" in status and "partially filled" in status, f"partial state needs the status text: {status!r}"
+    else:
+        assert "not frozen" not in status.lower(), f"frozen true but the status still says not frozen: {status!r}"
+        left = find_placeholders(doc)
+        assert not left, f"frozen true but {len(left)} placeholder(s) remain, first: {left[0]}"
+        assert "sha256" not in doc, "a frozen file does not carry its own hash; record it in the deviation log"
     for forbidden in RESULT_KEYS:
-        assert forbidden not in doc
-        assert all(forbidden not in g for g in doc["groups"])
+        assert forbidden not in doc, f"result key {forbidden!r} at the top level"
+        assert all(forbidden not in g for g in doc["groups"]), f"result key {forbidden!r} in a group"
+    if raw is None:
+        raw = (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode("ascii")
     assert b"\r" not in raw and raw.endswith(b"\n")
-    assert raw == (json.dumps(doc, indent=1, sort_keys=True) + "\n").encode("ascii")   # sorted keys, LF, ASCII
-    assert doc["freeze_checklist"] == _skeleton()["freeze_checklist"]
+    assert raw == (json.dumps(json.loads(raw), indent=1, sort_keys=True) + "\n").encode("ascii")   # sorted keys, LF, ASCII
+    if state == "partial":
+        # partial only: the checklist is the skeleton's; a frozen file written by the builder replaces it
+        assert doc["freeze_checklist"] == _skeleton()["freeze_checklist"]
+    return state
 
 
-def test_v6_keeps_groups_q_to_x_and_references_every_hypothesis() -> None:
-    doc = _v6()
+def check_groups_and_hypotheses(doc: dict) -> None:
+    """Both states: groups Q to X, H-BR1 to H-BR6, H-BR2 and H-BR6 untested."""
     assert [g["group"] for g in doc["groups"]] == GROUPS
     in_groups = {g["hypothesis"] for g in doc["groups"]}
     untested = {u["hypothesis"] for u in doc["untested"]}
@@ -125,10 +160,6 @@ def test_v6_keeps_groups_q_to_x_and_references_every_hypothesis() -> None:
     assert in_groups | untested == HYPOTHESES
     assert [u["runs"] for u in doc["untested"]] == [[]]
     assert doc["untested"][0]["status"].startswith("untested")
-
-
-def test_v6_lists_h_br2_and_h_br6_as_untested() -> None:
-    doc = _v6()
     (group_r,) = [g for g in doc["groups"] if g["hypothesis"] == "H-BR2"]
     assert group_r["group"] == "R_br_qsts_duration"
     assert group_r["runnable_with_current_runner"] is False
@@ -138,8 +169,9 @@ def test_v6_lists_h_br2_and_h_br6_as_untested() -> None:
     assert [g["group"] for g in doc["groups"] if not g["runnable_with_current_runner"]] == ["R_br_qsts_duration"]
 
 
-def test_feeders_are_filled_from_the_manifests_in_rank_order() -> None:
-    feeders = _v6()["feeders"]
+def check_feeders_from_manifests(doc: dict) -> None:
+    """Both states: the manifest-filled fields of the feeders, in rank order, and no placeholder in them."""
+    feeders = doc["feeders"]
     selected = _selected()
     assert feeders["count"] == len(selected) == 3
     assert [f["transformer_id"] for f in feeders["list"]] == ["GUA04263", "RIC08441", "1_156"]
@@ -155,8 +187,8 @@ def test_feeders_are_filled_from_the_manifests_in_rank_order() -> None:
     assert [f["source_label"].split(",")[0] for f in feeders["list"]] == ["Neoenergia Elektro", "Neoenergia Elektro", "Mux Energia"]
 
 
-def test_no_placeholder_remains_in_a_field_filled_from_a_manifest() -> None:
-    doc = _v6()
+def check_no_placeholder_in_filled_fields(doc: dict) -> None:
+    """Both states."""
     for path, node in _walk(doc):
         if path in FILLED:
             assert not (isinstance(node, str) and "<OWNER" in node), f"placeholder left in filled field {path}"
@@ -167,8 +199,8 @@ def test_no_placeholder_remains_in_a_field_filled_from_a_manifest() -> None:
         assert not isinstance(node, str) or "<OWNER" not in node
 
 
-def test_placeholders_left_are_only_values_the_owner_must_still_supply() -> None:
-    doc = _v6()
+def check_placeholders_are_owner_values_only(doc: dict) -> None:
+    """Partial state only: what may still be a placeholder. (The frozen state has none: see check_header.)"""
     found = _placeholders(doc)
     assert found, "the file is partially filled: placeholders are expected until the owner supplies the rest"
     kinds = {_kind(m) for _, m in found}
@@ -180,18 +212,18 @@ def test_placeholders_left_are_only_values_the_owner_must_still_supply() -> None
     assert len(found) == len(_placeholders(_skeleton())) - 13
 
 
-def test_only_the_manifest_fields_and_the_notes_differ_from_the_skeleton() -> None:
-    """Nothing else was filled, defaulted or invented: load factor, vk, load scale, estimate_min, series, ..."""
-    v6, sk = _v6(), _skeleton()
+def check_only_manifest_fields_differ_from_skeleton(doc: dict) -> None:
+    """Partial state only: nothing else was filled, defaulted or invented (a frozen file is the owner's)."""
+    v6, sk = copy.deepcopy(doc), _skeleton()
     for path in CHANGED:
-        for doc in (v6, sk):
-            parent: Any = doc
+        for d in (v6, sk):
+            parent: Any = d
             for key in path[:-1]:
                 parent = parent[key]
             parent[path[-1]] = None
     assert v6 == sk
     # the owner-only run parameters still carry their placeholder in every group
-    for g in _v6()["groups"]:
+    for g in doc["groups"]:
         for run in g["runs"]:
             assert _PLACEHOLDER.search(run["estimate_min"]), (g["group"], run["name_template"])
             args = run["args_template"]
@@ -203,8 +235,8 @@ def test_only_the_manifest_fields_and_the_notes_differ_from_the_skeleton() -> No
                 assert args[args.index("--qsts-series") + 1].startswith("<OWNER:")
 
 
-def test_the_note_says_what_was_filled_and_what_remains() -> None:
-    doc = _v6()
+def check_partial_note(doc: dict) -> None:
+    """Partial state only: the description says what was filled and what remains."""
     note = doc["description"]
     assert "PARTIALLY" in note and "NOT frozen" in note
     assert "data-manifests/shortlist.json" in note and "a49a913" in note
@@ -214,13 +246,162 @@ def test_the_note_says_what_was_filled_and_what_remains() -> None:
     assert set(doc) == set(_skeleton())                     # no new top-level key
 
 
-def test_group_q_applies_only_to_the_380_220_feeder_of_the_manifest() -> None:
-    doc = _v6()
+def check_group_q_feeders(doc: dict) -> None:
+    """Both states: group Q applies only to the 380/220 V feeder of the manifest."""
     assert "380/220" in doc["feeders"]["expansion"]
     selected = _selected()
     dual = [s["id"] for s in selected if s["source_record"]["lv_kv"] == 0.38]
     assert dual == ["1_156"]
     assert [f["transformer_id"] for f in doc["feeders"]["list"] if f["lv_kv"] == 0.38] == dual
+
+
+def check_protocol(doc: dict, raw: bytes | None = None) -> str:
+    """Every check, for the real file and for in-memory documents alike. Returns the state."""
+    state = check_header(doc, raw)
+    check_groups_and_hypotheses(doc)
+    check_feeders_from_manifests(doc)
+    check_no_placeholder_in_filled_fields(doc)
+    check_group_q_feeders(doc)
+    if state == "partial":
+        check_placeholders_are_owner_values_only(doc)
+        check_only_manifest_fields_differ_from_skeleton(doc)
+        check_partial_note(doc)
+    return state
+
+
+def _frozen_shaped(doc: dict) -> dict:
+    """A copy of ``doc`` as a frozen file would look: frozen true, no placeholder, no hash, status updated."""
+    out = copy.deepcopy(doc)
+
+    def fill(node: Any) -> Any:
+        if isinstance(node, str):
+            return re.sub(r"<OWNER[^>]*>", "dummy", node)
+        if isinstance(node, dict):
+            return {k: fill(v) for k, v in node.items()}
+        if isinstance(node, list):
+            return [fill(v) for v in node]
+        return node
+
+    out = fill(out)
+    out["frozen"] = True
+    out["status"] = "frozen (in-memory test document)"
+    out.pop("sha256", None)
+    assert not find_placeholders(out)
+    return out
+
+
+def test_v6_parses_and_is_in_a_consistent_state() -> None:
+    raw = V6.read_bytes()
+    doc = json.loads(raw)
+    assert check_header(doc, raw) in ("partial", "frozen")
+
+
+def test_v6_keeps_groups_q_to_x_and_references_every_hypothesis() -> None:
+    doc = _v6()
+    check_groups_and_hypotheses(doc)
+    assert [g["group"] for g in doc["groups"]] == GROUPS
+
+
+def test_v6_lists_h_br2_and_h_br6_as_untested() -> None:
+    check_groups_and_hypotheses(_v6())
+
+
+def test_feeders_are_filled_from_the_manifests_in_rank_order() -> None:
+    check_feeders_from_manifests(_v6())
+
+
+def test_no_placeholder_remains_in_a_field_filled_from_a_manifest() -> None:
+    check_no_placeholder_in_filled_fields(_v6())
+
+
+def test_placeholders_left_are_only_values_the_owner_must_still_supply() -> None:
+    doc = _v6()
+    if _state(doc) == "frozen":       # the frozen counterpart: nothing may be left
+        assert not find_placeholders(doc)
+        return
+    check_placeholders_are_owner_values_only(doc)
+
+
+def test_only_the_manifest_fields_and_the_notes_differ_from_the_skeleton() -> None:
+    doc = _v6()
+    if _state(doc) == "frozen":       # partial-state comparison with the skeleton; a frozen file is the owner's
+        assert not find_placeholders(doc)
+        return
+    check_only_manifest_fields_differ_from_skeleton(doc)
+
+
+def test_the_note_says_what_was_filled_and_what_remains() -> None:
+    doc = _v6()
+    if _state(doc) == "frozen":       # the note describes the partial file only
+        assert not find_placeholders(doc)
+        return
+    check_partial_note(doc)
+
+
+def test_the_real_file_passes_the_whole_check() -> None:
+    raw = V6.read_bytes()
+    assert check_protocol(json.loads(raw), raw) in ("partial", "frozen")
+
+
+def test_a_frozen_shaped_document_passes_the_same_checks() -> None:
+    doc = _frozen_shaped(_v6())
+    assert doc["frozen"] is True and not find_placeholders(doc) and "sha256" not in doc
+    assert check_protocol(doc) == "frozen"
+
+
+def _mutations() -> dict[str, Any]:
+    def placeholder_left(d: dict) -> None:
+        d["feeders"]["selection_rule"] = "<OWNER: deterministic selection rule of checklist item A8b>"
+
+    def placeholder_in_a_run(d: dict) -> None:
+        d["groups"][0]["runs"][0]["estimate_min"] = "<OWNER: estimate_min from a timing run>"
+
+    def sha_field(d: dict) -> None:
+        d["sha256"] = "0" * 64
+
+    def still_not_frozen(d: dict) -> None:
+        d["status"] = "skeleton / not frozen"
+
+    def frozen_flag_as_text(d: dict) -> None:
+        d["frozen"] = "true"
+
+    return {"placeholder": placeholder_left, "placeholder_in_run": placeholder_in_a_run, "sha256": sha_field,
+            "not_frozen_status": still_not_frozen, "frozen_not_bool": frozen_flag_as_text}
+
+
+@pytest.mark.parametrize("name", sorted(_mutations()))
+def test_a_frozen_document_that_breaks_a_rule_is_rejected(name: str) -> None:
+    doc = _frozen_shaped(_v6())
+    _mutations()[name](doc)
+    with pytest.raises(AssertionError):
+        check_protocol(doc)
+
+
+@pytest.mark.parametrize("key", RESULT_KEYS)
+def test_a_result_key_is_rejected_in_both_states_at_the_top_level_and_in_a_group(key: str) -> None:
+    for make in (_frozen_shaped, copy.deepcopy):
+        top = make(_v6())
+        top[key] = "x"
+        with pytest.raises(AssertionError):
+            check_header(top)
+        grouped = make(_v6())
+        grouped["groups"][0][key] = "x"
+        with pytest.raises(AssertionError):
+            check_header(grouped)
+
+
+@pytest.mark.parametrize("status", ["frozen", "not frozen", "partially filled", ""])
+def test_a_document_with_frozen_false_must_say_it_is_not_frozen_and_partially_filled(status: str) -> None:
+    bad = _frozen_shaped(_v6())
+    bad["frozen"] = False
+    bad["status"] = status
+    bad["freeze_checklist"] = _skeleton()["freeze_checklist"]      # so only the status can be what is rejected
+    with pytest.raises(AssertionError):
+        check_header(bad)
+
+
+def test_group_q_applies_only_to_the_380_220_feeder_of_the_manifest() -> None:
+    check_group_q_feeders(_v6())
 
 
 def test_the_skeleton_is_kept_unfilled_next_to_v6() -> None:
