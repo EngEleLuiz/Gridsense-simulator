@@ -63,10 +63,15 @@ These are the same facts as the README section "Scope and limitations".
 
 ### Neighbouring open tools
 
-Statement by the authors, not inspected in this repository: DISCO (NLR/NREL, OpenDSS-based), pandapower (Fraunhofer
-IEE and University of Kassel) and Power Grid Model (Alliander, LF Energy) are neighbouring open tools. GridSense is
-built on pandapower and uses OpenDSS only as an independent reference in its cross-check. No capability comparison
-with these three is made here, because their code was not read for this work (note 1).
+DISCO (NLR, formerly NREL; BSD-3-Clause; OpenDSS based) was read for this work through its PVSC 2022 paper, its
+documentation, its licence and two of its source files, and not executed (`docs/LITERATURE.md`, 11.6;
+`docs/STATE_OF_THE_FIELD.md`, section 8). It computes snapshot and QSTS hosting capacity, impact and upgrade cost.
+Stochastic and QSTS hosting capacity are therefore available in an open tool other than GridSense, and GridSense makes
+no claim to the contrary. What DISCO is stronger at is stated in `docs/STATE_OF_THE_FIELD.md`, section 8, with its
+reading status. Statement by the authors, not inspected in this repository: pandapower (Fraunhofer IEE and
+University of Kassel) and Power Grid Model (Alliander, LF Energy) are neighbouring open tools. GridSense is built on
+pandapower and uses OpenDSS only as an independent reference in its cross-check. No capability comparison with these
+two is made here, because their code was not read for this work (note 1).
 
 What the repository does support is the scope comparison with open BDGD converters (`docs/STATE_OF_THE_FIELD.md`,
 inspection of 2026-12-05, no tool executed): bdgd2opendss, bdgd-tools and bdgdcase are MIT-licensed converters to
@@ -79,8 +84,11 @@ conversion.
   art. 6a) requires capacity transparency; it does not prescribe a calculation method.
 - **No duration criterion for hosting capacity in force (statement by the authors).** No EU or US rule or DSO was
   found that uses a weekly EN 50160-style duration criterion for hosting capacity. The research precedents are
-  Bartecka (2020) and the ENWL / University of Manchester LVNS work. The second is supported by this repository: its
-  Deliverable 3.6 is row 1 of `docs/LITERATURE.md` and applies the EN 50160 weekly 95 % criterion.
+  Bartecka (2020) and the ENWL / University of Manchester LVNS work, and both are cited in `docs/LITERATURE.md`, section 11, from the
+  reading notes (neither is reproduced here, and the statement above stays a statement by the authors).
+  Bartecka et al. apply the EN 50160 weekly rule (a violation counts above 5 % of the 10-minute segments) in a
+  time-series run on one feeder (`docs/LITERATURE.md`, 11.1). Deliverable 3.6 is row 1 of `docs/LITERATURE.md`; it
+  applies the EN 50160 per-customer check to daily profiles, and the text read does not show a weekly profile (11.2).
 - **Duration-like mechanisms in practice are energy- or contract-based (statement by the authors):** the German
   EnWG 11(2) rule of 3 % annual peak curtailment, NGED curtailment hours, the Dutch 85 % guaranteed hours and
   Enedis non-injected energy.
@@ -134,8 +142,8 @@ Before a marker was written, each of levels 0 to 3 was checked against the repos
   qualification rules of the v5 sweeps and the ranking threshold were written after the results (DEV-14, DEV-16).
   Only H-BR1 to H-BR6 were frozen before their runs, and protocol v6 has not been run. `protocol/frozen.sha256`
   does not exist yet; the freeze is the git history plus the protocol hash in every run marker. So the inputs are
-  fixed in advance, the hypotheses of the SimBench panel are not pre-registered, and the word "pre-registered" in
-  the novelty sentence (f) means the first of these only.
+  fixed in advance and the hypotheses of the SimBench panel are not pre-registered. The sentence of section (f)
+  therefore does not call the hypotheses pre-registered, and marks the H1 result as exploratory and post hoc.
 
 ### Level 3: results are reproducible and traceable to commits and input hashes. PARTIALLY SUPPORTED TODAY
 
@@ -190,7 +198,12 @@ inputs". Section layout (statement of need, state of the field, functionality, v
    on the capacity and on the ranking of networks. Numbers are inserted with trace tags from
    `docs/SENSITIVITY_RESULTS.md`; all are exploratory and post hoc, and the panel is "illustrative", not a
    population.
-5. **Limits.** Everything in (b), plus the thin halves of levels 2 and 3.
+5. **Limits.** Everything in (b), plus the thin halves of levels 2 and 3, and one anticipated objection: Deliverable
+   3.6 of the ENWL / University of Manchester project reports that balanced single-phase modelling and coarse time
+   resolution underestimate PV impact (`docs/LITERATURE.md`, 11.2). GridSense's answer is that this is a stated limit:
+   the core is balanced and positive-sequence, the unbalanced module is not cross-validated, and the direction of the
+   underestimation is inherited with no magnitude claimed. Resolution is a study variable of the protocols (groups of
+   v2 and v3), not a constant.
 
 ### Contribution claims (at most three)
 
@@ -212,36 +225,65 @@ not by this outline.
 
 | Work | What it does (as read in this repository) | Position of GridSense |
 |---|---|---|
-| Navarro Espinosa and Ochoa (2014), ENWL LV Network Solutions, University of Manchester (`LITERATURE.md` row 1) | Monte Carlo on real UK LV feeders with the EN 50160 weekly 95 % criterion | Same style of weekly criterion; GridSense adds versioned, hashed protocols and traceable rows, and has no field feeders |
-| Bartecka (2020) (statement by the authors, source to be added) | Research precedent of a duration-based criterion for hosting capacity | Position to be written once the source is read |
+| Navarro Espinosa and Ochoa (2014), ENWL LV Network Solutions, University of Manchester (`LITERATURE.md` row 1 and section 11, entry on the ENWL deliverable) | Monte Carlo on 128 real UK LV feeders, unbalanced OpenDSS, five-minute daily profiles, EN 50160 per-customer check; reports that balanced modelling and 15 to 60 minute data underestimate PV impact | A similar criterion, not a weekly series; GridSense adds versioned, hashed protocols and traceable rows, has no field feeders, and its balanced core inherits the underestimation reported there (stated limit) |
+| Bartecka, Barchi, Paska (2020), Energies 13(10) 2524 (`LITERATURE.md` section 11, entry Bartecka; full text read) | One real ENWL feeder, three-phase OpenDSS, one typical week, EN 50160 weekly duration rule against a snapshot; the time-series capacity is higher | The closest published analogue of the duration-versus-snapshot contrast. The direction is not claimed as new; GridSense adds named versioned criteria, a panel, a quantile estimator and traceable rows, and has no storage study |
 | Hartvigsson et al. (2021), Renewable Energy 171 | National averages from modelled generic LV grids (`LITERATURE.md` row 2) | GridSense uses named benchmark networks; a coincidence of one value is not agreement |
 | Deakin et al. (2019), IEEE PES General Meeting | Stochastic hosting capacity with a linearised three-phase model (`LITERATURE.md` row 5) | Different adoption model; GridSense reports a quantile of the critical penetration; only the ordering stochastic below deterministic is common |
 | Wajahat et al. (2019), Energies 12(15) 2964 | CIGRE LV capacity as the limit of a performance index (`LITERATURE.md` row 3) | Not comparable: other criterion and network variant |
 | Benzerga et al., University of Liege (ORBi 2268/262549) | Energy-spilled criterion on random configurations (`LITERATURE.md` row 9) | An energy-based, duration-like criterion; GridSense counts readings, not energy |
 | Ali et al. (2025), ACM SIGENERGY Energy Informatics Review | Optimal siting on a real Swiss grid (`LITERATURE.md` row 6) | Bracket only; GridSense uses load-proportional allocation |
 | bdgd2opendss, bdgd-tools, bdgdcase (`STATE_OF_THE_FIELD.md`) | Open BDGD to OpenDSS converters; no hosting-capacity method found at the date of inspection | No novelty claim in conversion; GridSense adds capacity methods and traceable protocols |
-| DISCO, pandapower, Power Grid Model (statement by the authors) | Neighbouring open tools (c) | pandapower is the engine; the others were not inspected, so no comparison is written |
+| Wang et al. (2022), IEEE PVSC, and the DISCO repository (`LITERATURE.md` section 11, entry DISCO; paper and documentation read, code not run) | Open, OpenDSS-based, BSD-3-Clause; snapshot and QSTS hosting capacity, impact, upgrade cost; stochastic multi-point snapshot method; parallel on a cluster | The reading note expects it to be stronger on upgrade cost, scale and maturity (and, not verified as capabilities, on native three-phase modelling and volt-var and volt-watt controls). GridSense differs in named versioned frameworks with a duration or percentile rule, LV benchmark networks, frozen protocols and traceability, and a single-machine run; these are differences of design, not a ranking |
+| Benzerga, Bahmanyar, Derval, Ernst (2025), IEEE Access 13 (`LITERATURE.md` section 11, entry Benzerga; full text read) | A formal definition of hosting capacity, with a duration condition and a probability threshold; reviews static studies | Vocabulary, not a tool: each GridSense estimator can be written in its terms |
+| Mousa, Mahmoud, Lehtonen (2024), IEEE Access 12 (likely paper, to be confirmed; `LITERATURE.md` section 11, entry Mousa) | Narrative review of methods and tools; standards listed as fixed bands | Overview only; no numbers taken from it |
+| Almeida Neto (2023), PhD thesis, University of Sao Paulo (`LITERATURE.md` section 11, entry Almeida Neto; full text read) | Five real LV networks from BDGD, one per distributor, solved in OpenDSS against the PRODIST Module 8 bands; one compensation scenario; not a hosting-capacity search | Prior BDGD-to-OpenDSS work: no novelty is claimed in conversion; GridSense adds capacity estimators and traceable protocols and has run no real BDGD feeder |
+| Abud (2023), ambiguous: a PhD thesis, a Monte Carlo review and a journal paper (`LITERATURE.md` section 11, entry Abud) | Adoption modelled with a diffusion model for hosting capacity in LV networks (from snippets; not verified) | Not read: the thesis must be obtained. GridSense's random adoption is a stated, bounded choice |
+| pandapower, Power Grid Model (statement by the authors) | Neighbouring open tools (c) | pandapower is the engine; Power Grid Model was not inspected, so no comparison is written |
 
-The notes on `research/*.md` that the owner mentioned are not in this repository; they were not used.
+The reading notes behind `LITERATURE.md` section 11 are local and git-ignored; section 11 records what each work says
+and how far it was read. Widen et al. (2010) is not in this table because its content is not verified, and "Duque et
+al. (2024)" because the reference was not identified.
 
-## (f) The sentence for the novelty claim
+## (f) The sentence for the claim of contribution
 
-Use this sentence verbatim, and no shorter or stronger form:
+Use this sentence, and no shorter or stronger form. It describes what the repository does and the comparison that
+the sentence is about; it makes no claim of priority (it does not say first, only or unique):
 
-> To our knowledge, the first open tool that treats the duration rule, the resolution and the quantile as versioned, pre-registered inputs of a QSTS hosting-capacity study, with results traceable to commits and input hashes.
+> GridSense is a transparent benchmark and method layer for voltage-quality hosting capacity with versioned, standards-parametrised criteria (the EN 50160 and ANSI C84.1 readings are provisional) and results traceable to commits and input hashes; on three SimBench low-voltage networks it measured how the PRODIST DRP/DRC duration allowance changes the QSTS capacity against zero tolerance (hypothesis H1, exploratory and post hoc).
 
-How to read it, so that it stays true:
+What the repository backs, word by word:
 
-- "To our knowledge" is a statement about a non-exhaustive survey: the repository inspected BDGD converters only
-  (`docs/STATE_OF_THE_FIELD.md`); DISCO, pandapower and Power Grid Model were not inspected.
-- "Pre-registered" refers to the inputs: the protocol file and its hash are fixed in the git history before the
-  results are cited (level 2, supported half). It does not say that the hypotheses of the SimBench panel were
-  pre-registered; they were not (level 2, thin half).
-- "Traceable" is level 3, supported half. It does not say that a third party has reproduced the results.
-- The sentence says nothing about accuracy, field validity or regulatory validity (levels 4 to 6).
+- "Versioned, standards-parametrised criteria": the criteria are named, versioned frameworks, each with a source and
+  a `to_verify` flag (`limits.py`, `duration.py`, `protocol/criteria/`). The parenthesis in the sentence is there
+  because EN 50160 (both criteria) and ANSI C84.1 are `to_verify` and the standards were not read (level 4); only
+  the PRODIST Module 8 reading has been read, with the caveats of (b) item 3.
+- "Transparent" and "traceable to commits and input hashes": the protocol files are hashed and fixed in the git
+  history before the results are cited, and every cited number resolves to a result row (level 2 supported half,
+  level 3 supported half). The sentence does not say "reproducible": the result files are git-ignored, PyTorch is not
+  pinned and no re-run by a third party is recorded (level 3, thin half).
+- "Measured how the PRODIST DRP/DRC duration allowance changes the QSTS capacity against zero tolerance, on three
+  SimBench low-voltage networks": hypothesis H1 of `docs/HYPOTHESES.md` compares the annual QSTS capacity under the
+  PRODIST Module 8 duration allowance (DRP and DRC) with the zero-tolerance capacity (no reading outside the band) on
+  `simbench_lv_rural1`, `simbench_lv_semiurb4` and `simbench_lv_urban6` (protocol v2, group D). The result is recorded
+  in `provenance/analysis/a5-v5-analysis.json` and `provenance/results-summary.csv`: the allowance raises the capacity
+  in all three networks, by between about 2 % and about 10 %. This is the only duration comparison the sentence
+  covers. The weekly EN 50160 criterion is a different duration criterion with other gaps (it is provisional, and its
+  group D runs in `provenance/results-summary.csv` are not part of H1); the sentence says nothing about it, and the
+  documents must not generalise "the duration criterion" from H1. The comparison is exploratory and post hoc: the
+  hypotheses were written after these results had been seen (DEV-04), n is three networks, and the smallest
+  attainable Wilcoxon p for n = 3 is 0.25. It covers no Brazilian feeder and no field data.
+- The direction of the effect is not new. Bartecka et al. (2020) report a higher capacity from a time-series run with
+  a weekly duration rule than from a snapshot on one ENWL feeder (`LITERATURE.md`, section 11). The documents must
+  not present the sign of the difference as a finding of GridSense. What the repository records is the size of the
+  difference between the duration allowance and zero tolerance on the same series, under named, versioned criteria,
+  on three networks, with traceable rows.
+- The sentence says nothing about accuracy, field validity or regulatory validity (levels 4 to 6), and it does not
+  rank GridSense against other tools: DISCO, for example, computes snapshot and QSTS hosting capacity
+  (`STATE_OF_THE_FIELD.md`, section 8).
 
 ## Notes
 
-1. The statements marked as statements by the authors (EU and US rules, DSO practice, the neighbouring tools, the
-   Bartecka reference) come from the owner and are not verified in this repository; source to be added before
-   any of them is used in a paper. No citation or URL has been invented for them.
+1. The statements marked as statements by the authors (EU and US rules, DSO practice, pandapower and Power Grid Model
+   as neighbouring tools) come from the owner and are not verified in this repository; source to be added before
+   any of them is used in a paper. No citation or URL has been invented for them. The Bartecka reference and DISCO,
+   earlier in this list, have since been read (`docs/LITERATURE.md`, 11.1 and 11.6).

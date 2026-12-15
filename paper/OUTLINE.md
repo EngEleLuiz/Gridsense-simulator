@@ -9,10 +9,15 @@ exists. No result number is quoted here; numbers are to be inserted later with t
 
 - Working title: "GridSense: a traceable, regulation-aware toolkit for PV hosting capacity on low-voltage
   networks".
+- One-sentence statement of contribution (`docs/POSITIONING.md` section (f); no claim of priority): "GridSense is
+  a transparent benchmark and method layer for voltage-quality hosting capacity with versioned,
+  standards-parametrised criteria (the EN 50160 and ANSI C84.1 readings are provisional) and results traceable to
+  commits and input hashes; on three SimBench low-voltage networks it measured how the PRODIST DRP/DRC duration
+  allowance changes the QSTS capacity against zero tolerance (hypothesis H1, exploratory and post hoc)."
 - Summary (to write, about 150 words):
   - What it is: a Python package and experiment protocol around pandapower that computes PV hosting
     capacity of LV feeders with deterministic, stochastic and quasi-static time-series (QSTS) methods.
-  - What is distinctive: criteria stored as data with a source and a `to_verify` flag (PRODIST Module 8;
+  - What the toolkit adds: criteria stored as data with a source and a `to_verify` flag (PRODIST Module 8;
     EN 50160 rows provisional), duration criteria (DRP/DRC), frozen protocol files, and result tables whose
     numbers resolve to result rows through trace tags.
   - What was checked: the solver against OpenDSS on benchmark networks (a cross-check, not field data).
@@ -40,12 +45,30 @@ researcher) and `docs/STATE_OF_THE_FIELD.md` (open BDGD tools, GitHub inspection
 executed). Positioning follows those documents: the comparison is apples-to-oranges in almost every row, an
 order-of-magnitude bracket, not a validation.
 
-### 3.1 Published hosting-capacity studies (LITERATURE.md, section 3)
+### 3.1 Published hosting-capacity studies (LITERATURE.md, sections 3 and 11)
 
 - Navarro Espinosa, A. and Ochoa, L. (2014), Deliverable 3.6 "What-if Scenario Impact Studies based on real
-  LV networks", ENWL LV Network Solutions project (row 1): Monte Carlo on a real UK feeder. GridSense: no
-  field feeder, instantaneous criterion at one operating point; differences explained in section 6.4 of
-  that document.
+  LV networks", ENWL LV Network Solutions project (row 1): Monte Carlo on 128 real UK feeders with unbalanced
+  OpenDSS and 5-minute daily profiles, EN 50160 per-customer check (the text read does not show a weekly
+  profile). The report itself finds that balanced single-phase modelling and 15 to 60 minute data underestimate PV
+  impact. GridSense: no field feeder, a balanced core, snapshot or series with load-proportional allocation;
+  differences explained in section 6.4 and 11.2 of `docs/LITERATURE.md`. Grey literature, marked confidential in
+  its footer with no stated reuse licence; the dates 9 Sep 2014 (cover) and 30 Jun 2014 (closedown page) differ.
+- Bartecka, M., Barchi, G., Paska, J. (2020), Energies 13(10), 2524, doi:10.3390/en13102524
+  (`docs/LITERATURE.md` 11.1, full text read): one ENWL feeder in three-phase OpenDSS, one typical week, the EN 50160
+  weekly duration rule against a snapshot; the time-series capacity is higher. The closest published analogue of
+  the duration-versus-snapshot contrast, so GridSense does not present the direction of that contrast as new.
+  GridSense: named versioned criteria, a panel, a quantile estimator, traceable rows; no storage study.
+- Benzerga, A., Bahmanyar, A., Derval, G., Ernst, D. (2025), IEEE Access 13, 7819-7836,
+  doi:10.1109/ACCESS.2024.3521223 (11.9, full text read): a formal definition of hosting capacity with a duration
+  condition and a probability threshold. Used as vocabulary: a table maps each GridSense estimator (snapshot,
+  stochastic, QSTS) to the elements of the definition.
+- Mousa, H.H.H., Mahmoud, K., Lehtonen, M. (2024), IEEE Access 12, 18545-18593, doi:10.1109/ACCESS.2024.3359431
+  (11.8; likely paper, the owner must confirm): a review of methods and tools; used for the overview only, no
+  numbers.
+- Widen, J. et al. (2010), Electric Power Systems Research 80(12), 1562-1571 (11.3): **content not verified**
+  (metadata only); not to be cited until the owner has read it. "Duque et al. (2024)": **reference not
+  identified**; not to be cited until the owner supplies the source.
 - Hartvigsson, E., Odenberger, M., Chen, P., Nyholm, E. (2021), Renewable Energy 171, 915-926,
   doi:10.1016/j.renene.2021.02.073 (row 2): national averages from modelled generic LV grids. GridSense:
   named benchmark networks; a coincidence of one value is explicitly not cited as agreement.
@@ -62,6 +85,8 @@ order-of-magnitude bracket, not a validation.
 - Benzerga, A., Mathieu, S., Bahmanyar, A., Ernst, D., "Probabilistic capacity assessment for three-phase
   low-voltage distribution networks", University of Liege, ORBi 2268/262549 (row 9): energy-spilled
   criterion, random configurations. Venue, year and DOI: details to complete from the source.
+- Benzerga et al. 2021 (row 9): venue and DOI, from Crossref and not from the IEEE page, in 11.9 of
+  `docs/LITERATURE.md` (CPE-POWERENG 2021, doi:10.1109/CPE-POWERENG50821.2021.9501226).
 - Not used as comparison: row 2b (secondary), rows 7 and 8 (no comparison possible), row 4 (MSc thesis,
   lower bound at a study target). All as stated in `docs/LITERATURE.md`.
 
@@ -78,12 +103,33 @@ All statements in this subsection belong to the BDGD part of the paper and are *
 - bdgdcase (github.com/constantinipmc/bdgdcase, MIT licence): closest in spirit (declared modelling
   decisions, PRODIST Module 8 bands, a daily run); no hosting-capacity method found. To be cited and
   compared. [pending]
-- Safe wording for the gap, as STATE_OF_THE_FIELD.md section 3 fixes it: "among the open tools inspected,
-  none ships a hosting-capacity method", with the three packages and the date 2026-12-05. It does not cover
-  the UFAM repository that states a hosting-capacity study (method not read: capability unverified).
+- Safe wording for the gap, as STATE_OF_THE_FIELD.md section 3 fixes it: "among the three BDGD converters
+  inspected, none ships a hosting-capacity method", with the three packages and the date 2026-12-05. It covers
+  BDGD converters only. It does not cover the UFAM repository that states a hosting-capacity study (method not
+  read: capability unverified), nor DISCO, which does ship hosting-capacity methods (section 3.3).
   [pending]
 - Where GridSense is weaker (same document, section 4): balanced positive-sequence only, one LV network
   per build, no cross-validation of the converter, a small synthetic-fixture test suite. [pending]
+
+### 3.3 Open hosting-capacity tools and Brazilian work with BDGD
+
+- DISCO (NLR, formerly NREL; BSD-3-Clause; OpenDSS based) and Wang et al. (2022), IEEE PVSC,
+  doi:10.1109/PVSC48317.2022.9938653 (`docs/LITERATURE.md` 11.6; paper and documentation read, code not run):
+  snapshot and QSTS hosting capacity, impact and upgrade cost, with a stochastic multi-point snapshot method in the
+  paper. GridSense is therefore not described as the only open tool for stochastic or QSTS hosting capacity.
+  The reading note expects DISCO to be stronger on upgrade cost, scale and maturity, and, not verified as
+  capabilities in the note, on native three-phase modelling through OpenDSS and volt-var and volt-watt controls in
+  QSTS. GridSense differs in
+  named versioned frameworks with a duration or percentile rule, LV benchmark networks, frozen protocols and
+  traceability, and a single-machine run (as far as read; not searched exhaustively).
+- Almeida Neto (2023), PhD thesis, University of Sao Paulo (11.4, full text read): five real LV networks from BDGD
+  solved in OpenDSS against PRODIST Module 8; not a hosting-capacity study. Prior work for the BDGD converter, so
+  no novelty is claimed in conversion. **[pending]**
+- Abud (2023): ambiguous (a PhD thesis, a Monte Carlo review, a journal paper; 11.5); the thesis on a modified Bass
+  model for hosting capacity must be obtained and read before it is described. **[pending]**
+- Felber et al. (2024), J. Control Autom. Electr. Syst. 35(5) (11.10): BDGD to OpenDSS for distributed-generation
+  impact assessment, from a snippet and metadata; **read before any sentence about a gap in the BDGD literature.**
+  **[pending]**
 
 ## 4. Functionality
 
@@ -154,6 +200,10 @@ Evidence:
   `framework`, so provenance/results-summary.csv alone does not show the duration criterion (unverified
   from provenance). It is shown by the definition of the run in `protocol/protocol-v2.json` (group
   D_simbench_annual, field `args`: `--qsts-criterion prodist_m8_drp_drc`).
+- Duration allowance against zero tolerance on three networks (the comparison named in the sentence of section
+  1; hypothesis H1): runs D-simbench_lv_rural1-drp-drc and D-simbench_lv_rural1-tau0, and the same pair for
+  simbench_lv_semiurb4 and simbench_lv_urban6, `method` = qsts; summary in
+  `provenance/analysis/a5-v5-analysis.json` (hypothesis H1). Exploratory: checklist A1 (post hoc, DEV-04).
 - Provisional counterpart, not headline: A-cigre_lv-en50160_envelope (`framework` = en50160_envelope in
   the row). That the criterion is `to_verify` = true is not shown by the row (unverified from provenance);
   it is the flag of the criterion definitions in `simulator/gridsense_sim/hosting_capacity/duration.py`
@@ -197,13 +247,24 @@ Evidence:
   hypotheses H-BR1 to H-BR6 were frozen on 2026-12-06 (DEV-18, `docs/HYPOTHESES.md`) and no protocol v6 run exists yet; checklist A4 (a Brazilian
   feeder in the cross-check), A8b, A8c and A9 remain open; the comparison with bdgd2opendss,
   bdgd-tools and bdgdcase is a scope comparison from READMEs and code search, not a behaviour test.
+- Anticipated objection, balanced core: Deliverable 3.6 (row 1 of `docs/LITERATURE.md`) reports that balanced
+  single-phase modelling and 15 to 60 minute data underestimate PV impact. This is a stated limit of GridSense: the
+  core is balanced and positive-sequence, the unbalanced module (`runpp_3ph`) is not cross-validated against
+  OpenDSS, and the direction of the underestimation is inherited with no magnitude claimed. Resolution is a study
+  variable (groups of protocols v2 and v3).
+- Anticipated objection, adoption: a Brazilian thesis models PV adoption as a diffusion process (Abud, ambiguous
+  reference, not read); GridSense draws random adoption per scenario. The stochastic estimator is a stated, bounded
+  choice (`docs/HYPOTHESES.md`), not a claim about adoption dynamics.
+- The duration-versus-snapshot contrast is not new in direction (Bartecka et al. 2020); the evidence here is the size
+  of the effect under named criteria on three SimBench networks (exploratory, post hoc: DEV-04).
 - Unverified in the state of the field: the UFAM hosting-capacity script, the bdgdcase code, the SBAI article
   of bdgd2opendss (`docs/STATE_OF_THE_FIELD.md`, sections 6 and 7).
 
 ## 8. References to write
 
-- The six published studies of section 3.1, with the exact bibliographic data of `docs/LITERATURE.md`
-  (complete the Benzerga et al. entry from the source).
+- The published studies of section 3.1 and the works of section 3.3, with the exact bibliographic data of
+  `docs/LITERATURE.md` (section 11 for the added works; Benzerga et al. 2021: venue and DOI from Crossref, to be
+  checked on the IEEE page).
 - bdgd2opendss, bdgd-tools (grei-ufc and eniocc), bdgdcase: repository, commit and access date 2026-12-05
   **[pending]**.
 - pandapower; OpenDSS and OpenDSSDirect.py (versions as recorded in `docs/VALIDATION.md`).
