@@ -398,14 +398,17 @@ def test_the_real_protocol_with_dummy_params_is_not_ready_and_nothing_is_written
     capsys.readouterr()
     doc = json.loads(out.read_text(encoding="ascii"))
     assert doc["ready"] is False and {"owner_placeholder", "expansion_error"} <= set(_codes(doc))
-    # complete dummy params: it expands (83 runs, as the builder's own test) and is not ready for what is really missing
+    # complete dummy params: it expands (27 runs per feeder plus 2 for each 380/220 V feeder, as the builder's own test)
+    # and is not ready for what is really missing
+    n = len(v6["feeders"]["list"])
+    n_dual = sum(f["lv_kv"] == 0.38 for f in v6["feeders"]["list"])
     assert checker.main(["--protocol", str(v6_path), "--params", str(complete), "--root", str(empty_root),
                          "--out", str(out)]) == 1
     text = capsys.readouterr().out
     doc = json.loads(out.read_text(encoding="ascii"))
-    assert doc["runs_total"] == sum(doc["runs_per_group"].values()) == 83 and "cli_parse_error" not in _codes(doc)
+    assert doc["runs_total"] == sum(doc["runs_per_group"].values()) == 27 * n + 2 * n_dual and "cli_parse_error" not in _codes(doc)
     assert set(_codes(doc)) == {"required_path_missing", "manifest_hash_not_recorded"}
-    assert _codes(doc).count("manifest_hash_not_recorded") == 3 and "NOT READY" in text
+    assert _codes(doc).count("manifest_hash_not_recorded") == n and "NOT READY" in text
     assert {p: p.read_bytes() for p in (ROOT / "protocol").glob("*") if p.is_file()} == before
     for tid in (f["transformer_id"] for f in v6["feeders"]["list"]):
         assert tid not in text and tid not in out.read_text(encoding="ascii")

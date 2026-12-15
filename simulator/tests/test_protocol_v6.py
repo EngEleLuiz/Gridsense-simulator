@@ -25,6 +25,8 @@ PROTOCOL_DIR = ROOT / "protocol"
 V6 = PROTOCOL_DIR / "protocol-v6.json"
 SKELETON = PROTOCOL_DIR / "protocol-v6.skeleton.json"
 SHORTLIST = ROOT / "data-manifests" / "shortlist.json"
+FEEDER_MANIFESTS = ROOT / "data-manifests" / "feeders"
+SHORTLIST_COMMIT = "224ea4f"      # the commit that records the shortlist the protocol is filled from
 
 GROUPS = [
     "Q_br_voltage_base", "R_br_qsts_duration", "S_br_binding_constraint", "T_br_allocation",
@@ -66,17 +68,6 @@ ALLOWED_KINDS = {
     "estimate_min of each run, from a timing run",
     "documented per-consumer series for group R, if one is ever built",
 }
-# Placeholders that must remain because no manifest records the value (inventing one would be a guess).
-MUST_REMAIN = {
-    ("feeders", "selection_rule"), ("feeders", "exclusions"),
-    *{("feeders", "list", i, k) for i in range(3) for k in ("label", "mv_kv")},
-}
-# Fields filled from the manifests: no placeholder may remain in any of them.
-FILLED = {("feeders", "count"), *{("feeders", "list", i, k) for i in range(3)
-                                  for k in ("transformer_id", "lv_kv", "bdgd_source", "source_label")}}
-# The only places where v6 differs from the skeleton.
-CHANGED = FILLED | {("status",), ("description",)}
-
 _PLACEHOLDER = re.compile(r"<OWNER: (.*?)>")
 
 
@@ -86,6 +77,22 @@ def _v6() -> dict:
 
 def _skeleton() -> dict:
     return json.loads(SKELETON.read_text(encoding="utf-8"))
+
+
+def _skeleton_for(n: int) -> dict:
+    """The skeleton with its per-feeder slots extended (or cut) to ``n`` entries, numbered like the existing ones.
+
+    The skeleton file itself is not edited: it keeps the slots it was written with, and a slot beyond them is the
+    last one with its trailing number replaced.
+    """
+    sk = _skeleton()
+    slots = sk["feeders"]["list"]
+    last = slots[-1]
+    while len(slots) < n:
+        k = len(slots) + 1
+        slots.append({key: re.sub(r"\d+(?=>)", str(k), val) for key, val in last.items()})
+    del slots[n:]
+    return sk
 
 
 def _walk(node: Any, path: tuple = ()) -> Iterator[tuple[tuple, Any]]:
@@ -112,6 +119,18 @@ def _selected() -> list[dict]:
     assert sl["status"] == "ok"
     sources = {s["label"]: s for s in sl["sources"]}
     return [{**sel, "source_record": sources[sel["source"]]} for sel in sorted(sl["selected"], key=lambda r: r["rank"])]
+
+
+# Placeholders that must remain because no manifest records the value (inventing one would be a guess).
+MUST_REMAIN = {
+    ("feeders", "selection_rule"), ("feeders", "exclusions"),
+    *{("feeders", "list", i, k) for i in range(len(_selected())) for k in ("label", "mv_kv")},
+}
+# Fields filled from the manifests: no placeholder may remain in any of them.
+FILLED = {("feeders", "count"), *{("feeders", "list", i, k) for i in range(len(_selected()))
+                                  for k in ("transformer_id", "lv_kv", "bdgd_source", "source_label")}}
+# The only places where v6 differs from the skeleton.
+CHANGED = FILLED | {("status",), ("description",)}
 
 
 def _state(doc: dict) -> str:
@@ -169,22 +188,48 @@ def check_groups_and_hypotheses(doc: dict) -> None:
     assert [g["group"] for g in doc["groups"] if not g["runnable_with_current_runner"]] == ["R_br_qsts_duration"]
 
 
+def _feeder_manifests() -> dict[tuple[str, str], dict]:
+    """data-manifests/feeders/*.json keyed by (source label, transformer id)."""
+    out: dict[tuple[str, str], dict] = {}
+    for path in sorted(FEEDER_MANIFESTS.glob("*.json")):
+        m = json.loads(path.read_text(encoding="utf-8"))
+        key = (m["source"]["label"], m["feeder"]["id"])
+        assert key not in out, f"two manifests for {key}"
+        assert path.name == f"{key[0]}__{key[1]}.json", path.name
+        out[key] = m
+    return out
+
+
 def check_feeders_from_manifests(doc: dict) -> None:
-    """Both states: the manifest-filled fields of the feeders, in rank order, and no placeholder in them."""
+    """Both states: the manifest-filled fields of the feeders, in rank order, and no placeholder in them.
+
+    Count, ids, sources, source labels and voltages are read from data-manifests/shortlist.json and
+    data-manifests/feeders/*.json, never written here.
+    """
     feeders = doc["feeders"]
     selected = _selected()
-    assert feeders["count"] == len(selected) == 3
-    assert [f["transformer_id"] for f in feeders["list"]] == ["GUA04263", "RIC08441", "1_156"]
-    assert [s["source"] for s in selected] == ["elektro", "elektro", "mux-energia"]
+    manifests = _feeder_manifests()
+    # no extra and no missing entry: the shortlist, the per-feeder manifests and the protocol list agree
+    assert {(s["source"], s["id"]) for s in selected} == set(manifests), "a feeder manifest is missing or extra"
+    assert feeders["count"] == len(selected) == len(feeders["list"]) == len(manifests)
+    assert [s["rank"] for s in selected] == sorted(s["rank"] for s in selected)
+    ids = [f["transformer_id"] for f in feeders["list"]]
+    assert ids == [s["id"] for s in selected]                       # the protocol order is the shortlist rank order
+    assert len(set(ids)) == len(ids)
     for slot, sel in zip(feeders["list"], selected):
         src = sel["source_record"]
+        manifest = manifests[(sel["source"], sel["id"])]
+        assert manifest["feeder"]["rank"] == sel["rank"]
+        assert manifest["source"]["lv_kv"] == src["lv_kv"] == sel["lv_kv"]
+        assert manifest["source"]["distributor"] == src["distributor"]
         assert slot["transformer_id"] == sel["id"]
         assert slot["lv_kv"] == src["lv_kv"] and isinstance(slot["lv_kv"], float)
         assert slot["bdgd_source"] == f"data/raw/bdgd/{src['path_name']}"
+        assert slot["bdgd_source"].endswith(src["path_name"])
         assert slot["source_label"] == f"{src['distributor']}, BDGD edition {src['edition']}, position date {src['date']}"
+        assert slot["source_label"].split(",")[0] == src["distributor"]
         assert ":" not in slot["bdgd_source"] and "\\" not in slot["bdgd_source"]      # a relative name, not a machine path
-    assert [f["lv_kv"] for f in feeders["list"]] == [0.22, 0.22, 0.38]
-    assert [f["source_label"].split(",")[0] for f in feeders["list"]] == ["Neoenergia Elektro", "Neoenergia Elektro", "Mux Energia"]
+    assert [f["lv_kv"] for f in feeders["list"]] == [s["source_record"]["lv_kv"] for s in selected]
 
 
 def check_no_placeholder_in_filled_fields(doc: dict) -> None:
@@ -208,13 +253,15 @@ def check_placeholders_are_owner_values_only(doc: dict) -> None:
     located = {p for p, _ in found}
     assert MUST_REMAIN <= located, f"a value no manifest records was invented: {sorted(MUST_REMAIN - located)}"
     assert not located & FILLED
-    # strictly fewer placeholders than the skeleton: the manifest fields were really filled
-    assert len(found) == len(_placeholders(_skeleton())) - 13
+    # strictly fewer placeholders than the skeleton: the manifest fields were really filled (the count and the four
+    # fields of every feeder)
+    n = len(_selected())
+    assert len(found) == len(_placeholders(_skeleton_for(n))) - (1 + 4 * n)
 
 
 def check_only_manifest_fields_differ_from_skeleton(doc: dict) -> None:
     """Partial state only: nothing else was filled, defaulted or invented (a frozen file is the owner's)."""
-    v6, sk = copy.deepcopy(doc), _skeleton()
+    v6, sk = copy.deepcopy(doc), _skeleton_for(len(_selected()))
     for path in CHANGED:
         for d in (v6, sk):
             parent: Any = d
@@ -239,7 +286,11 @@ def check_partial_note(doc: dict) -> None:
     """Partial state only: the description says what was filled and what remains."""
     note = doc["description"]
     assert "PARTIALLY" in note and "NOT frozen" in note
-    assert "data-manifests/shortlist.json" in note and "a49a913" in note
+    assert "data-manifests/shortlist.json" in note and SHORTLIST_COMMIT in note
+    assert "adopted" in note and "DRAFT" not in note
+    ids = [s["id"] for s in _selected()]
+    positions = [note.index(i) for i in ids]
+    assert positions == sorted(positions), "the note names the feeders in rank order"
     for word in ("selection_rule", "exclusions", "mv_kv", "--bdgd-load-factor", "--bdgd-vk-percent", "--load-scale",
                  "estimate_min", "--qsts-series", "path_name"):
         assert word in note, word
@@ -247,11 +298,11 @@ def check_partial_note(doc: dict) -> None:
 
 
 def check_group_q_feeders(doc: dict) -> None:
-    """Both states: group Q applies only to the 380/220 V feeder of the manifest."""
+    """Both states: group Q applies only to the 380/220 V feeders of the manifests."""
     assert "380/220" in doc["feeders"]["expansion"]
     selected = _selected()
     dual = [s["id"] for s in selected if s["source_record"]["lv_kv"] == 0.38]
-    assert dual == ["1_156"]
+    assert dual and len(dual) < len(selected)           # both classes are present, so the subset rule is exercised
     assert [f["transformer_id"] for f in doc["feeders"]["list"] if f["lv_kv"] == 0.38] == dual
 
 
@@ -400,8 +451,45 @@ def test_a_document_with_frozen_false_must_say_it_is_not_frozen_and_partially_fi
         check_header(bad)
 
 
-def test_group_q_applies_only_to_the_380_220_feeder_of_the_manifest() -> None:
+def test_group_q_applies_only_to_the_380_220_feeders_of_the_manifests() -> None:
     check_group_q_feeders(_v6())
+
+
+def _feeder_mutations() -> dict[str, Any]:
+    def drop_last(d: dict) -> None:
+        d["feeders"]["list"].pop()
+
+    def drop_first(d: dict) -> None:
+        d["feeders"]["list"].pop(0)
+
+    def count_only(d: dict) -> None:
+        d["feeders"]["count"] += 1
+
+    def swap_first_two(d: dict) -> None:
+        lst = d["feeders"]["list"]
+        lst[0], lst[1] = lst[1], lst[0]
+
+    def other_lv_kv(d: dict) -> None:
+        slot = d["feeders"]["list"][-1]
+        slot["lv_kv"] = 0.22 if slot["lv_kv"] != 0.22 else 0.38
+
+    def other_source_file(d: dict) -> None:
+        d["feeders"]["list"][0]["bdgd_source"] += ".old"
+
+    def extra_entry(d: dict) -> None:
+        d["feeders"]["list"].append(copy.deepcopy(d["feeders"]["list"][-1]))
+        d["feeders"]["count"] += 1
+
+    return {"drop_last": drop_last, "drop_first": drop_first, "count_only": count_only, "swap": swap_first_two,
+            "lv_kv": other_lv_kv, "bdgd_source": other_source_file, "extra": extra_entry}
+
+
+@pytest.mark.parametrize("name", sorted(_feeder_mutations()))
+def test_a_feeder_list_that_departs_from_the_committed_manifests_is_rejected(name: str) -> None:
+    doc = _v6()
+    _feeder_mutations()[name](doc)
+    with pytest.raises(AssertionError):
+        check_feeders_from_manifests(doc)
 
 
 def test_the_skeleton_is_kept_unfilled_next_to_v6() -> None:
