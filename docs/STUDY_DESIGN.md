@@ -96,6 +96,21 @@ The gaps therefore separate two effects: the cost of choosing the critical point
 | One capacity = one week of one year | Weekly distribution, gap to the second-lowest week and a block-bootstrap interval for p10 in the report; between-year variability is not measured |
 | Conclusions chosen after the results | The rules are **post hoc**, not written first: [`HYPOTHESES.md`](HYPOTHESES.md) froze H1 to H5 and the v3 sensitivity rules on 2026-12-05, after the v2 and v3 results had been seen (DEV-04), and the qualification rules of groups N, O and P were written after the v5 results (DEV-14), as was the ranking-stability threshold, set by the owner after the tau-b values had been seen (DEV-16). Mitigation: each rule states how it is checked, any later change is a dated row of the deviation log, and the results are read as exploratory; only a hypothesis frozen before the runs that test it would be confirmatory, and H-BR1 to H-BR6 were frozen on 2026-12-06 (DEV-18) before any protocol v6 run, which does not exist yet, so the v2 to v5 rules stay post hoc |
 
+## Threats to validity of the Brazilian case study
+
+The Brazilian case study (the BDGD feeders and the hypotheses H-BR1 to H-BR6) has threats of its own, listed here by
+name. What each affects, the direction of its bias where it is known, and its mitigation or explicit limit are in
+[`CASE_STUDY_BR.md`](CASE_STUDY_BR.md), section 6, which is a skeleton: it records no result.
+
+- Balanced positive-sequence equivalent of unbalanced real feeders.
+- Typical load curves instead of measurements.
+- `TEN_FORN` code 22 and the voltage-class guard of the feeder selection.
+- The rounded lower edge of the low-voltage band.
+- Post hoc rules of protocols v2 to v5, and the freeze order of protocol v6.
+- Primary voltage, load factor, short-circuit voltage, existing-PV policy and the DRAFT shortlist thresholds.
+- Few feeders per voltage class, chosen by availability of exports, not by sampling.
+- The anticipated objection on balanced modelling.
+
 ## Commands (one PV year)
 
 ```bash
