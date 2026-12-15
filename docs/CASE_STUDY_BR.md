@@ -84,23 +84,19 @@ Detail is in `docs/BDGD.md`, "Licence, attribution and data policy"; only the po
 ## 4. The hypotheses as frozen
 
 As frozen in `docs/HYPOTHESES.md`, H-BR section; that file is the authority. The statements, metrics and decision rules
-are reproduced from the frozen table without change; none is reinterpreted, extended or softened here. Common rules of
+are reproduced from the frozen table without change, including its last column, the run design; none is reinterpreted, extended or softened here. Common rules of
 the frozen section: capacities are lower ends of a bracket of the width given in "Measurement resolution" of that file; a
 difference at or below that width is a tie and counts as no support; a hypothesis that cannot be tested stays frozen and
 is reported as untested with its reason, not replaced by a weaker claim.
 
-| Id | Statement (falsifiable) | Metric | Decision rule |
-|---|---|---|---|
-| H-BR1 | On a 380/220 V feeder, reading the Module 8 band on the 220 V phase-neutral base instead of the 380 V line-line base changes the deterministic capacity | difference of the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`, per feeder | supported if the difference exceeds the resolution in every 380/220 V feeder; reported with its sign |
-| H-BR2 | Allowing DRP and DRC within the Module 8 limits raises the QSTS capacity above the zero-tolerance capacity on Brazilian feeders, as H1 states for the SimBench grids | g as defined in H1, per feeder, on the documented series | supported if g exceeds the resolution in every feeder; if in some feeders only, those are named |
-| H-BR3 | The binding constraint depends on the transformer rating: the feeder with the smallest transformer is thermally bound and the feeder with the largest is voltage bound | kind of binding constraint of the deterministic run, against transformer rating, per feeder | supported only if both ends of the ordering hold; any other pattern is reported as not supported, with the rating and constraint of every feeder |
-| H-BR4 | Load-proportional allocation is not conservative on Brazilian feeders either: the stochastic capacity at alpha equal to the H3 value is below the deterministic one at the same operating point | as H3: relative difference of both rows, and the upper end of the 95 % interval of the stochastic one | supported if the stochastic capacity is lower by more than the resolution and the upper end of its interval is below the deterministic capacity, in every feeder |
-| H-BR5 | The ranking of the Brazilian feeders by capacity is stable under the sensitivities of checklist A5 | rank of each feeder under the transformer-limit, operating-point, source-voltage and power-factor sweeps | the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption |
-| H-BR6 | Single-phase and two-phase connections change the capacity relative to the balanced equivalent | capacity of an unbalanced build against the balanced equivalent | not testable with the current loader; kept so that it is not added after seeing a result |
-
-The frozen row of H-BR1 adds a dependence: the assignment of the Table 5 columns to line-line and phase-neutral is
-inferred from the nominal designation, the tables do not label them (DEV-08, DEV-13); if the assignment were reversed,
-H-BR1 would not test what it states.
+| Id | Statement (falsifiable) | Metric | Threshold | Protocol run group (planned) |
+|---|---|---|---|---|
+| H-BR1 | On a 380/220 V feeder, reading the Module 8 band on the 220 V phase-neutral base instead of the 380 V line-line base changes the deterministic capacity | difference of the capacity under `prodist_m8_drp_drc` and `prodist_m8_drp_drc_380v`, per feeder | supported if the difference exceeds the resolution in every 380/220 V feeder; reported with its sign | deterministic runs, both criteria, per feeder (group to be named in the Brazilian protocol). Depends on an inference that is not confirmed: the assignment of the Table 5 columns to line-line and phase-neutral is inferred from the nominal designation, the tables do not label them (DEV-08). If the assignment were reversed, the 380 V criterion would not be the line-line reading and H-BR1 would not test what it states |
+| H-BR2 | Allowing DRP and DRC within the Module 8 limits raises the QSTS capacity above the zero-tolerance capacity on Brazilian feeders, as H1 states for the SimBench grids | g as defined in H1, per feeder, on the documented series | supported if g exceeds the resolution in every feeder; if in some feeders only, those are named | QSTS runs with `prodist_m8_drp_drc` and `prodist_m8_zero_tolerance`, per feeder |
+| H-BR3 | The binding constraint depends on the transformer rating: the feeder with the smallest transformer is thermally bound and the feeder with the largest is voltage bound | kind of binding constraint of the deterministic run, against transformer rating, per feeder | supported only if both ends of the ordering hold; any other pattern is reported as not supported, with the rating and constraint of every feeder | deterministic runs under the Module 8 framework on the right base, per feeder |
+| H-BR4 | Load-proportional allocation is not conservative on Brazilian feeders either: the stochastic capacity at alpha equal to the H3 value is below the deterministic one at the same operating point | as H3: relative difference of both rows, and the upper end of the 95 % interval of the stochastic one | supported if the stochastic capacity is lower by more than the resolution and the upper end of its interval is below the deterministic capacity, in every feeder | deterministic and stochastic runs at one operating point, per feeder, with the adoption-range check of group J of v3 repeated |
+| H-BR5 | The ranking of the Brazilian feeders by capacity is stable under the sensitivities of checklist A5 | rank of each feeder under the transformer-limit, operating-point, source-voltage and power-factor sweeps | the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption | sweeps added to the Brazilian protocol, one factor per group as in v3 |
+| H-BR6 | Single-phase and two-phase connections change the capacity relative to the balanced equivalent | capacity of an unbalanced build against the balanced equivalent | not testable with the current loader; kept so that it is not added after seeing a result | none until an unbalanced BDGD build exists |
 
 Run group of protocol v6 that tests each hypothesis (`docs/PROTOCOL_V6_PLAN.md`, "Mapping from hypothesis to run group";
 `protocol/protocol-v6.json`). Every group runs once per selected feeder.
@@ -206,7 +202,7 @@ safe wording of `docs/REGULATORY_MAP.md` is "v13 plus the REN 1.137/2025 amendme
 is line-line and which is phase-neutral (DEV-13), and the 127 V criterion file, which is unvalidated (`docs/BDGD.md`).
 
 **(e) Post hoc rules of protocol v5 and earlier.** Affects how the Brazilian results may be read, not their values. The
-hypotheses H1 to H5 and the rules for protocols v2 and v3 were written after the runs (DEV-04), and the qualification
+hypotheses H1 to H5 and the rules for protocols v2 and v3 were written after the runs had been seen (`docs/HYPOTHESES.md`, "Freeze date"; DEV-04 records only that the file was committed as a draft while its own rule, to be frozen before v2 and v3 run on a clean tree, was not met), and the qualification
 rules of groups N, O and P and the ranking-stability threshold after the v5 results (DEV-14 to DEV-17, DEV-19); they are
 exploratory. H-BR1 to H-BR6 are the confirmatory part only because they were frozen before any protocol v6 run (DEV-18),
 and only if protocol v6 is frozen before its first run. The repository records no v6 run; a run made on the owner's
