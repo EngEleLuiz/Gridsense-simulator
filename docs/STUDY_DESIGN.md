@@ -107,7 +107,7 @@ name. What each affects, the direction of its bias where it is known, and its mi
 - `TEN_FORN` code 22 and the voltage-class guard of the feeder selection.
 - The rounded lower edge of the low-voltage band.
 - Post hoc rules of protocols v2 to v5, and the freeze order of protocol v6.
-- Primary voltage, load factor, short-circuit voltage, existing-PV policy and the DRAFT shortlist thresholds.
+- Primary voltage, load factor, short-circuit voltage, existing-PV policy and the shortlist thresholds (the defaults of the tool, adopted with the selection rule, DEV-21).
 - Few feeders per voltage class, chosen by availability of exports, not by sampling.
 - The anticipated objection on balanced modelling.
 

@@ -14,9 +14,10 @@ Written at the time of writing against commit `b3bd003` of `origin/main`.
 - The hypotheses H-BR1 to H-BR6 are frozen (`docs/HYPOTHESES.md`, section "H-BR, the Brazilian BDGD case", DEV-18).
 - Protocol v6 is **not frozen and not runnable**. `protocol/protocol-v6.json` exists and says of itself that it is
   partially filled and not frozen (`frozen` is false, no frozen hash, no results). It was filled from the manifests of
-  `data-manifests/`; the selection rule, the exclusions, the label and primary voltage of every feeder, the load factor,
-  the short-circuit voltage, the operating point, the run times and the series of group R are still owner
-  placeholders. The steps to freeze it are in `docs/PROTOCOL_V6_PLAN.md` ("Freeze procedure"); the freeze and its
+  `data-manifests/` (commit `224ea4f`), which hold a shortlist of four feeders: its feeder list has those four, in
+  rank order. The `selection_rule` and `exclusions` fields, the label and primary voltage of every feeder, the load
+  factor, the short-circuit voltage, the operating point, the run times and the series of group R are still owner
+  placeholders (the rule is adopted, see section 3, but the protocol field that names it is not yet filled). The steps to freeze it are in `docs/PROTOCOL_V6_PLAN.md` ("Freeze procedure"); the freeze and its
   deviation-log row are the owner's.
 - Inconsistency between documents: the status line of `docs/PROTOCOL_V6_PLAN.md` says that
   `protocol/protocol-v6.json` is not written (only the skeleton), and `docs/HYPOTHESES.md` calls protocol v6 "not yet
@@ -55,24 +56,32 @@ Detail is in `docs/BDGD.md`, "Licence, attribution and data policy"; only the po
 
 ## 3. Feeder selection and its limits
 
-- The selection rule is a **DRAFT** until the owner commits it in their own commit and records it in the deviation log
-  (`docs/BDGD.md`, "Selection of the Brazilian feeders (DRAFT)"). Until then nothing selected with it may be presented
-  as chosen by a documented rule. Every threshold of the rule is a proposal and a command-line parameter of
-  `scripts/bdgd_shortlist.py`.
-- The tool selects the number of feeders given by `--feeders` (default three) with pairwise different transformer
-  ratings from at least `--min-groups` distributors or regions. `--min-per-class` (default 0, off) asks for a minimum
-  number of feeders in each secondary voltage class; it is also a DRAFT proposal. In the manifests committed at the time
-  of writing the option was not used (no `min_per_class` key), and one voltage class has a single selected feeder.
+- The selection rule is **adopted** (`docs/BDGD.md`, "Selection of the Brazilian feeders", status ADOPTED: it is the
+  selection rule of checklist item A8b from the commit that adds that text, recorded in the deviation log as DEV-21,
+  commit `224ea4f`). The shortlist was produced with `--feeders 4 --min-per-class 2 --diversity-by distributor
+  --mv-kv 13.8` and the default admission thresholds. Where a column or an option of that section still reads DRAFT,
+  that label names the default value of the tool and is not a pending decision. Every threshold is a command-line
+  parameter of `scripts/bdgd_shortlist.py`. Still open: `feeders.selection_rule` and `feeders.exclusions` of
+  `protocol/protocol-v6.json` are owner placeholders (the protocol does not yet carry the rule or the exclusions), and
+  the per-feeder `rule` field of the committed manifests still reads "DRAFT" as written by the tool.
+- The tool selects the number of feeders given by `--feeders` (default three; four were asked for) with pairwise
+  different transformer ratings from at least `--min-groups` distributors or regions. `--min-per-class` (default 0,
+  off) asks for a minimum number of feeders in each secondary voltage class; the committed manifests record it
+  (`min_per_class`, minimum 2, met): two 0.22 kV feeders (Neoenergia Elektro) and two 0.38 kV feeders (Mux Energia)
+  were selected. DEV-21 notes that the two 0.38 kV feeders come from one distributor, so H-BR1 compares two feeders of
+  one distributor.
 - What this means for inference, with n per voltage class small by construction:
   - no sampling claim: feeders are chosen by a deterministic rule among the candidates of the releases the owner
     holds, not drawn from a population;
-  - no statistical generalisation: "Three feeders give a count, not a significance level" (`docs/HYPOTHESES.md`);
-  - a statement about a voltage class rests on very few feeders and, for a class with one selected feeder, on one;
+  - no statistical generalisation: "Three feeders give a count, not a significance level" (`docs/HYPOTHESES.md`;
+    that sentence was written for three feeders and is not edited here, the selected number is now four);
+  - a statement about a voltage class rests on very few feeders (two per class in the committed shortlist);
     H-BR1 is evaluated per 380/220 V feeder only, so its support depends on how many of the selected feeders are in that
     class (`protocol/protocol-v6.json`: group Q is expanded for 380/220 V feeders only);
   - the shortlist can mix 220/127 V and 380/220 V systems; the owner must state, when committing the rule, either one
     system only or both with a reason, and the tool does not decide it (`docs/BDGD.md`, "A shortlist that mixes
-    systems"). Not stated in the repository: which was chosen.
+    systems"). The committed shortlist holds both: two 0.22 kV and two 0.38 kV feeders (DEV-21). A reason for mixing
+    the systems is not worded in `docs/BDGD.md` or in DEV-21: not stated in the repository.
 - Who the distributors are: they are the releases available to the owner as exports; the selection is by availability,
   not by sampling, and no argument for their representativeness is stated in the repository. The diversity rule asks
   for at least two distributors or regions, and a region is a label the owner writes in the sources file, not a BDGD
@@ -187,7 +196,8 @@ edition; those files are not committed. Unverified: whether that is a real 1 kV 
 a distributor fills the field with a placeholder; only a per-distributor cross-tab of `UNTRMT.TEN_LIN_SE` and
 `UCBT_tab.TEN_FORN` can show it, and the repository does not record that it was done. `docs/BDGD.md` says the effect on
 which candidates pass is not known until the shortlist is rerun; the manifests were regenerated at `a49a913` with the
-explicit voltage level, and whether that closes the point is not stated in the repository. Direction of the bias on the selection: unknown. Research notes
+explicit voltage level and again at `224ea4f` (shortlist of four feeders), and whether that closes the point is not
+stated in the repository. Direction of the bias on the selection: unknown. Research notes
 (`research/`) are not in the repository. Mitigation: the code is not silently accepted; the check names the mismatch.
 
 **(d) The rounded lower band edge.** Affects deterministic runs read on the framework band `prodist_m8_bt` and the
@@ -227,8 +237,9 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
   It bears directly on H-BR3.
 - Existing PV. Protocol v6 fixes `existing_pv` to `remove`: the empty feeder is studied; `keep` studies additional
   capacity (`docs/BDGD.md`, modelling choices). The capacity is that of an empty feeder, not of the feeder as built.
-- Thresholds of the shortlist are DRAFT, and the preference for larger networks is a proposal with no regulatory source
-  (`docs/BDGD.md`). A different threshold can select other feeders; direction unknown.
+- The thresholds of the shortlist are the default values of the tool, adopted with the rule (`docs/BDGD.md`); the
+  preference for larger networks has no regulatory source. A different threshold can select other feeders; direction
+  unknown.
 - Transformer rating for H-BR3 is read from the network of the run, and a network with more than one transformer was not
   exercised; the three-phase path of `--nominal-pair` was not run; the mapping of secondary kV to nominal pair is not
   checked against `--bdgd-lv-kv` by the study script (`docs/PROTOCOL_V6_PLAN.md`, gaps 4, 10 and 11).
@@ -252,7 +263,7 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
 
 - Not a compliance or interconnection-approval study (`docs/POSITIONING.md`, section (b), item 2; level 6, out of scope).
   Capacity here is not the regulatory no-flow-inversion limit (`docs/REGULATORY_MAP.md`).
-- No claim about real Brazilian feeders as a population: the feeders are chosen by a draft rule from the releases
+- No claim about real Brazilian feeders as a population: the feeders are chosen by a rule (adopted, DEV-21) from the releases
   available; a statement is about the selected feeders only (`docs/HYPOTHESES.md`, "What is not claimed").
 - No validation against field measurements. The OpenDSS comparison is a solver check on the same balanced network; it
   does not validate the BDGD data or the converter (`docs/VALIDATION.md`, "BDGD feeders" and "Limits of this validation").
@@ -271,8 +282,8 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
 
 Only items the repository itself lists as open.
 
-- Commit the selection rule (and `--min-per-class`, if wanted) in its own commit and record it in the deviation log;
-  state whether the shortlist uses one voltage system or both, with a reason (`docs/BDGD.md`).
+- The selection rule is adopted (DEV-21). Open: fill `feeders.selection_rule` and `feeders.exclusions` of
+  `protocol/protocol-v6.json`, and state the reason for using both voltage systems in the shortlist (`docs/BDGD.md`).
 - Supply the open parameters of protocol v6: exclusions with names, label and primary voltage of every feeder, load
   factor, short-circuit voltage, the operating point shared by groups S and T and the sweeps, whether to keep ids, and
   the run time of each run (`docs/PROTOCOL_V6_PLAN.md`, "Open parameters the owner must supply").
@@ -284,7 +295,7 @@ Only items the repository itself lists as open.
   mapping and the freeze commit); only then run, and commit the provenance of the results separately.
 - Attribution notice and the open points 1 to 5 of "Licence, attribution and data policy" in `docs/BDGD.md`; the notice in
   the README data section once Brazilian feeders are used.
-- The per-distributor cross-tab for `TEN_FORN` code 22 and a rerun of the shortlist (`docs/BDGD.md`).
+- The per-distributor cross-tab for `TEN_FORN` code 22 (`docs/BDGD.md`); the shortlist was rerun for DEV-21.
 - The proposed OpenDSS tolerance for BDGD feeders is a proposal until the owner records it (`docs/VALIDATION.md`).
 - Sources still to be added or read: the statements by the authors in `docs/POSITIONING.md` (Notes, item 1); the works
   of `docs/LITERATURE.md`, section 11.10 ("To read before citing"), in particular the BDGD-to-OpenDSS work read only as a
