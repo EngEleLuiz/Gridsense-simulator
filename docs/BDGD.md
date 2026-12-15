@@ -259,12 +259,9 @@ test (`tests/_bdgd_fixtures.py`, CSV, Parquet or an OpenFileGDB written with `py
 alone); the `.gdb` tests are skipped when `pyogrio` is not installed
 (`pip install -e "simulator[bdgd]"`).
 
-## Selection of the Brazilian feeders (DRAFT)
+## Selection of the Brazilian feeders
 
-**Status: DRAFT.** This rule, and every number in it, is a proposal. It becomes the selection rule of
-checklist item A8b only when the owner commits it in their own commit and records it in the deviation log.
-Until then nothing selected with it may be presented as chosen by a documented rule. No BDGD data is in the
-repository: the tool below runs on the owner's machine and writes manifests only.
+**Status: ADOPTED.** This rule is the selection rule of checklist item A8b from the commit that adds this text, and the owner records it in the deviation log as DEV-21. The shortlist was produced with `--feeders 4 --min-per-class 2 --diversity-by distributor --mv-kv 13.8` and the default admission thresholds below; where a column or an option is still labelled DRAFT, that label names the default value of the tool and is not a pending decision. No BDGD data is in the repository: the tool below runs on the owner machine and writes manifests only.
 
 **The rule.** A feeder is the LV network behind one distribution transformer (`gridsense-bdgd build`).
 Candidates are evaluated per distributor; the shortlist must satisfy all of:

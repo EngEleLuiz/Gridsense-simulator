@@ -1,7 +1,7 @@
 # data-manifests
 
 Manifests written by `scripts/bdgd_shortlist.py` for the Brazilian feeder shortlist (checklist item A8b).
-The selection rule is a DRAFT: see "Selection of the Brazilian feeders (DRAFT)" in `docs/BDGD.md`.
+The selection rule is adopted (DEV-21): see "Selection of the Brazilian feeders" in `docs/BDGD.md`.
 
 - `shortlist.json` is the authoritative file: status (`ok` or `no_valid_shortlist`, with the reasons), the
   thresholds used, one record per source (label, distributor, region, edition, date, SHA-256 and how it was

@@ -13501,26 +13501,54 @@
     }
   ],
   "manifest_version": 1,
+  "min_per_class": {
+    "classes": [
+      {
+        "admitted": 95,
+        "lv_kv": 0.22,
+        "met": true,
+        "selected": 2
+      },
+      {
+        "admitted": 23,
+        "lv_kv": 0.38,
+        "met": true,
+        "selected": 2
+      }
+    ],
+    "met": true,
+    "minimum": 2
+  },
   "reasons": [],
   "refused_sources": [],
   "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
   "selected": [
     {
       "id": "GUA04263",
+      "lv_kv": 0.22,
       "rank": 1,
       "rated_kva": 225.0,
       "source": "elektro"
     },
     {
       "id": "RIC08441",
+      "lv_kv": 0.22,
       "rank": 2,
       "rated_kva": 150.0,
       "source": "elektro"
     },
     {
       "id": "1_156",
+      "lv_kv": 0.38,
       "rank": 4,
       "rated_kva": 112.5,
+      "source": "mux-energia"
+    },
+    {
+      "id": "1_43",
+      "lv_kv": 0.38,
+      "rank": 9,
+      "rated_kva": 75.0,
       "source": "mux-energia"
     }
   ],
@@ -13613,7 +13641,7 @@
   "status": "ok",
   "thresholds": {
     "diversity_by": "distributor",
-    "feeders": 3,
+    "feeders": 4,
     "max_dropped_load_share": 0.02,
     "max_island_share": 0.1,
     "max_loops": 0,
