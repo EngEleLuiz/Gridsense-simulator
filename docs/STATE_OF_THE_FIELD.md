@@ -62,7 +62,7 @@ only (no GitLab, PyPI or Zenodo sweep), so it is not exhaustive.
    method"**, followed by the list (bdgd2opendss at 5b33938, bdgd-tools at 7f76a65, bdgdcase at 9eb9ddb) and the
    date 2026-12-05. The sentence covers the three packages of section 1, whose code was searched. It does not
    cover the UFAM repository of section 2, which states a hosting-capacity study in its README and whose
-   method was not read. No sentence of the form "no tool does X" should be written about a capability that this
+   method was not read, nor DISCO or the published work of section 8. No sentence of the form "no tool does X" should be written about a capability that this
    document marks unverified.
 3. Not found in any inspected tool, and so not claimed as unique: a batched solver, PRODIST Module 8 DRP/DRC
    duration counting, per-transformer LV extraction with a quality report keyed to a capacity study, a
@@ -109,11 +109,53 @@ converter available without field data. It has **not** been done. The licence of
 confirmed before any redistribution (an earlier research note says ODbL; not re-checked), and raw BDGD is never
 committed to this repository.
 
-Before any "none does X" sentence is submitted: read the UFAM hosting-capacity script and the bdgdcase code, and
-open the SBAI article of bdgd2opendss. An earlier note of the project attributed bdgd2opendss to EPRI; the
+Before any "none does X" sentence is submitted: read the UFAM hosting-capacity script and the bdgdcase code, read
+Felber et al. (2024, section 8), and open the SBAI article of bdgd2opendss. An earlier note of the project attributed bdgd2opendss to EPRI; the
 README read on 2026-12-05 does not mention EPRI, so that attribution is unverified and is not repeated here.
 
 ## 7. Not checked
 
 CI behaviour of bdgd2opendss and bdgdcase; fidelity of their three-phase models; the UFAM script; any tool
-outside GitHub search; the code of fredsanches/grid-connection-compliance; the SBAI article; the UFC thesis.
+outside GitHub search; the code of fredsanches/grid-connection-compliance; the SBAI article; the UFC thesis;
+Felber et al. (2024), the UnB 2024 and UFC 2025 theses (section 8); the executed behaviour of DISCO.
+
+## 8. Added 2026-12-15: an open hosting-capacity tool, and published BDGD work
+
+Sections 1 to 7 are about BDGD converters and are unchanged. This section records two additions that bear on
+statements about tools. Details and reading status: `docs/LITERATURE.md`, section 11.
+
+**DISCO (NLR, formerly NREL)** is a general open hosting-capacity tool, not a BDGD converter, and was not covered
+above. Read: the PVSC 2022 paper (Wang et al.), the documentation, the licence file and two source files
+(`disco/postprocess/hosting_capacity.py`, `hc_thresholds.toml`), on 2026-12-15. **Not executed.**
+
+- Licence and base: BSD-3-Clause, OpenDSS based, run through PyDSS and the JADE job runner; the repository moved from
+  github.com/NREL/disco to github.com/NatLabRockies/disco (date of the rename not verified).
+- Capabilities, from the documentation: snapshot hosting capacity and impact; dynamic hosting capacity and impact by
+  quasi-static time series (voltage, thermal, PV curtailment, regulator and capacitor operations, losses); upgrade
+  cost for thermal and voltage violations from an equipment catalogue. The paper's method is a stochastic Monte Carlo
+  of PV placements with a worst case over several snapshot points; its case study (a large synthetic set of feeders)
+  runs the snapshot method only, and describes the dynamic method as future work.
+- Default limits in the code: voltage 0.95 to 1.05 pu with counters of violating nodes and time points bounded by a
+  threshold (the meaning of the value was not verified); loading limits for lines and transformers as an
+  instantaneous value and a moving average. The result per feeder is a minimum and a maximum capacity over the
+  samples; no quantile with an interval was seen.
+- Not found, and **not searched exhaustively**: named and versioned regulatory frameworks (no PRODIST Module 8, no
+  EN 50160 weekly percentile rule; the duration handling is by counts and moving averages); a benchmark panel of LV
+  networks; pre-registered protocols; tracing of a result to a commit and an input hash; BDGD or Brazilian
+  inputs.
+- Consequence for wording: a sentence of the form "no open tool does stochastic or QSTS hosting capacity" would be
+  false. Section 3 above already avoids "only" for BDGD; the same care applies to hosting capacity itself. DISCO is
+  stronger than GridSense on native three-phase modelling, inverter controls, upgrade cost, scale and maturity.
+  The differences that remain are of design (the contribution sentence of `docs/POSITIONING.md`, section (f), does not
+  rank the tools).
+
+**Published BDGD work that was not in the searches above.**
+
+- Almeida Neto (2023), PhD thesis, University of Sao Paulo (full text read): five real LV networks built from BDGD,
+  one per distributor, solved in OpenDSS against the PRODIST Module 8 bands. Not a hosting-capacity study. It
+  supports the statement of section 3 that conversion is not a contribution of GridSense.
+- Felber et al. (2024), Journal of Control, Automation and Electrical Systems 35(5), 935-948: Crossref metadata
+  verified; a search snippet says it turns BDGD into OpenDSS feeder models for distributed-generation impact
+  assessment. **Not read.** It must be read before any sentence about a gap in BDGD-to-power-flow work. Two Brazilian
+  undergraduate theses (UnB 2024, UFC 2025) were seen in snippets only.
+- These are added to the list of unchecked items above: published BDGD work was never searched beyond these leads.
