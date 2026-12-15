@@ -17,12 +17,11 @@ Written at the time of writing against commit `b3bd003` of `origin/main`.
   `data-manifests/` (commit `224ea4f`), which hold a shortlist of four feeders: its feeder list has those four, in
   rank order. The `selection_rule` and `exclusions` fields, the label and primary voltage of every feeder, the load
   factor, the short-circuit voltage, the operating point, the run times and the series of group R are still owner
-  placeholders (the rule is adopted, see section 3, but the protocol field that names it is not yet filled). The steps to freeze it are in `docs/PROTOCOL_V6_PLAN.md` ("Freeze procedure"); the freeze and its
-  deviation-log row are the owner's.
-- Inconsistency between documents: the status line of `docs/PROTOCOL_V6_PLAN.md` says that
-  `protocol/protocol-v6.json` is not written (only the skeleton), and `docs/HYPOTHESES.md` calls protocol v6 "not yet
-  written". The file now exists in the partial state above. The frozen section of `docs/HYPOTHESES.md` is not edited
-  here.
+  placeholders (the rule is adopted, see section 3, but the protocol field that names it is not yet filled). The steps
+  to freeze it are in `docs/PROTOCOL_V6_PLAN.md` ("Freeze procedure"); the freeze and its deviation-log row are the
+  owner's.
+- Inconsistency between documents: `docs/HYPOTHESES.md` calls protocol v6 "not yet written". The file now exists in
+  the partial state above. The frozen section of `docs/HYPOTHESES.md` is not edited here.
 - Scope: the converter builds a balanced positive-sequence equivalent of the low-voltage network behind one
   distribution transformer (`docs/BDGD.md`). The study is about the feeders the selection rule picks, and about nothing
   else (section 7).
