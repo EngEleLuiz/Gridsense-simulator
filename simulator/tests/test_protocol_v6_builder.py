@@ -672,6 +672,13 @@ def _real_protocol_params(v6: dict, **extra: Any) -> dict:
             "feeders": feeders, "estimate_min": {t: 2 for t in templates}, **extra}
 
 
+def _committed_feeder_counts() -> tuple[int, int]:
+    """(feeders selected, of them 380/220 V) read from the committed shortlist, not from the protocol under test."""
+    sl = json.loads((ROOT / "data-manifests" / "shortlist.json").read_text(encoding="utf-8"))
+    assert sl["status"] == "ok"
+    return len(sl["selected"]), sum(s["lv_kv"] == 0.38 for s in sl["selected"])
+
+
 def test_the_real_protocol_v6_expands_as_before_with_the_key_absent_or_false(tmp_path: Path) -> None:
     """Read only: the real file is expanded into tmp_path, never written back."""
     v6_path = ROOT / "protocol" / "protocol-v6.json"
@@ -688,16 +695,18 @@ def test_the_real_protocol_v6_expands_as_before_with_the_key_absent_or_false(tmp
     assert _without_source(docs["absent"]) == _without_source(docs["false"])
     runs = docs["absent"]["runs"]
     per_group = {g: sum(r["group"] == g for r in runs) for g in sorted({r["group"] for r in runs})}
-    assert per_group == {"Q_br_voltage_base": 2, "R_br_qsts_duration": 6, "S_br_binding_constraint": 3,
-                         "T_br_allocation": 15, "U_br_trafo_limit": 12, "V_br_operating_point": 24,
-                         "W_br_source_voltage": 15, "X_br_power_factor": 6}          # as expanded before the option existed
+    n, n_dual = _committed_feeder_counts()                       # runs per feeder, times the feeders of the shortlist
+    assert n >= 1 and n_dual >= 1                                # group Q: 380/220 V feeders only
+    assert per_group == {"Q_br_voltage_base": 2 * n_dual, "R_br_qsts_duration": 2 * n, "S_br_binding_constraint": n,
+                         "T_br_allocation": 5 * n, "U_br_trafo_limit": 4 * n, "V_br_operating_point": 8 * n,
+                         "W_br_source_voltage": 5 * n, "X_br_power_factor": 2 * n}   # as expanded before the option existed
     assert any(_methods(r) == ["stochastic"] for r in runs) and any(_methods(r) == ["qsts"] for r in runs)
     for r in runs:
         if _methods(r) in (["stochastic"], ["qsts"]):
             assert "--nominal-pair" not in r["args"], r["name"]
     det = [r for r in runs if _methods(r) == ["deterministic"]]
     without = [r["name"] for r in det if "--nominal-pair" not in r["args"]]
-    assert len(without) == 1 and without[0].startswith("Q-")                  # only the phase-neutral arm of group Q
+    assert len(without) == n_dual and all(w.startswith("Q-") for w in without)   # only the phase-neutral arm of group Q, per feeder
 
 
 def test_the_real_protocol_v6_with_the_key_true_refuses_the_380_v_qsts_criterion_by_name(

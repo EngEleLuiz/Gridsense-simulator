@@ -16,9 +16,9 @@
    "used_for": "transformer limit levels (group N), operating point levels (group O), source voltage 1.05 pu (group P)"
   }
  ],
- "description": "Protocol v6 for the frozen H-BR hypotheses, PARTIALLY filled and NOT frozen: no frozen hash, no results, not runnable. Filled from data-manifests/shortlist.json and data-manifests/feeders/*.json as committed at a49a913 (checklist item A8b, DRAFT rule): feeders.count, and per feeder in rank order (GUA04263, RIC08441 of elektro and 1_156 of mux-energia) the transformer_id, lv_kv (the source's recorded secondary kV: 0.22, 0.22, 0.38), bdgd_source and source_label. The manifests record only the name of each BDGD directory (path_name), so bdgd_source is data/raw/bdgd/<path_name> as docs/BDGD.md lays the data out; the owner confirms the real location. Still <OWNER: ...>: feeders.selection_rule, feeders.exclusions, label and mv_kv of every feeder, and the per-feeder value fields of the run templates, which are expanded once per entry of feeders.list and so are not filled here (--bdgd-source, --bdgd-transformer, --bdgd-mv-kv, --bdgd-lv-kv, --bdgd-source-label, requires), plus --bdgd-load-factor, --bdgd-vk-percent, --load-scale and the base level of group V, estimate_min of every run and --qsts-series of group R. open_parameters is kept as in the skeleton. docs/PROTOCOL_V6_PLAN.md states the freeze procedure.",
+ "description": "Protocol v6 for the frozen H-BR hypotheses, PARTIALLY filled and NOT frozen: no frozen hash, no results, not runnable. Filled from data-manifests/shortlist.json and data-manifests/feeders/*.json as committed at 224ea4f (checklist item A8b, the shortlist of four feeders produced with the adopted selection rule): feeders.count, and per feeder in rank order (GUA04263 and RIC08441 of elektro, 1_156 and 1_43 of mux-energia) the transformer_id, lv_kv (the source's recorded secondary kV: 0.22, 0.22, 0.38, 0.38), bdgd_source and source_label. The rule is now the adopted rule of item A8b as recorded in docs/BDGD.md at 224ea4f (status ADOPTED, deviation log row DEV-21); feeders.selection_rule and feeders.exclusions stay owner placeholders until the owner fills them. The manifests record only the name of each BDGD directory (path_name), so bdgd_source is data/raw/bdgd/<path_name> as docs/BDGD.md lays the data out; the owner confirms the real location. Still <OWNER: ...>: feeders.selection_rule, feeders.exclusions, label and mv_kv of every feeder, and the per-feeder value fields of the run templates, which are expanded once per entry of feeders.list and so are not filled here (--bdgd-source, --bdgd-transformer, --bdgd-mv-kv, --bdgd-lv-kv, --bdgd-source-label, requires), plus --bdgd-load-factor, --bdgd-vk-percent, --load-scale and the base level of group V, estimate_min of every run and --qsts-series of group R. open_parameters is kept as in the skeleton. docs/PROTOCOL_V6_PLAN.md states the freeze procedure.",
  "feeders": {
-  "count": 3,
+  "count": 4,
   "exclusions": "<OWNER: feeders excluded by the rule because their quality report shows an island, a null node or a flagged transformer impedance, each with its name>",
   "expansion": "run templates are expanded once per entry of list; group Q only for entries whose secondary is 380/220 V",
   "list": [
@@ -45,6 +45,14 @@
     "mv_kv": "<OWNER: primary kV 3>",
     "source_label": "Mux Energia, BDGD edition V11, position date 2025-12-31",
     "transformer_id": "1_156"
+   },
+   {
+    "bdgd_source": "data/raw/bdgd/Mux_Energia_401_2025-12-31_V11_20260822-0908.gdb",
+    "label": "<OWNER: feeder label 4>",
+    "lv_kv": 0.38,
+    "mv_kv": "<OWNER: primary kV 4>",
+    "source_label": "Mux Energia, BDGD edition V11, position date 2025-12-31",
+    "transformer_id": "1_43"
    }
   ],
   "selection_rule": "<OWNER: deterministic selection rule of checklist item A8b, with the commit that fixes it>"

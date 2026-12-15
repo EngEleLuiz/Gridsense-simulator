@@ -2,7 +2,10 @@
 
 Status: **draft, nothing here is frozen.** `protocol/protocol-v6.json` exists, partially filled: its `status` reads
 "partially filled from data-manifests / not frozen" and its `frozen` is false, with owner placeholders still in it. It
-holds per-feeder run templates, not runs, and no protocol v6 run has been expanded for the freeze or executed.
+holds per-feeder run templates, not runs, and no protocol v6 run has been expanded for the freeze or executed. Its feeder
+list is the shortlist of four feeders recorded at commit `224ea4f` (selection rule adopted for checklist item A8b,
+`docs/BDGD.md`, DEV-21), in rank order; with the dummy parameters of the dry check it expands to 112 runs (4 in group Q,
+for the two 380/220 V feeders).
 `protocol/protocol-v6.skeleton.json` is the earlier skeleton. This file does not edit `docs/HYPOTHESES.md`, the frozen
 protocol files or `provenance/`.
 
@@ -50,11 +53,12 @@ Sweep levels, taken from the earlier protocols and not chosen here:
 
 The skeleton lists them in `open_parameters`, each as `<OWNER: ...>`.
 
-- The deterministic selection rule of checklist item A8b, the number of feeders it selects (at least three,
-  or the section is withdrawn) and the feeders it excludes, with names.
-- For every feeder: label, transformer id (`COD_ID`), primary kV, secondary kV, the BDGD source path
-  and the origin text (distributor, release, position date). A8b asks for at least two distributors or regions, so
-  the source path is per feeder.
+- The deterministic selection rule of checklist item A8b is adopted (`docs/BDGD.md`, DEV-21) and selected four feeders
+  (at least three, or the section is withdrawn); the protocol fields `feeders.selection_rule` (the rule and the commit
+  that fixes it) and `feeders.exclusions` (the feeders it excludes, with names) are still for the owner to fill.
+- For every feeder: label and primary kV. The transformer id (`COD_ID`), secondary kV, BDGD source path and origin
+  text (distributor, release, position date) are filled from the manifests; A8b asks for at least two distributors or
+  regions, so the source path is per feeder.
 - `--bdgd-load-factor` and `--bdgd-vk-percent`: neither has a default, and the load factor scales every capacity.
 - The operating point (`--load-scale`) shared by groups S and T and by the sweeps. The v2 literature value is in
   `fixed_parameters`; the hypotheses do not say which point v6 uses.
