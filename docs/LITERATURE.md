@@ -317,8 +317,9 @@ Paywalled, blocked or not read; what the owner must download:
 
 ## 11. Works added in the novelty review
 
-Added 2026-12-15 from three local reading notes (git-ignored, not in the repository). The numbered rows 1 to 9 and
-their numbering are unchanged, and nothing here is a new row: the works below add no value to the comparison of
+Added 2026-12-15 from three local reading notes (git-ignored, not in the repository). The numbered rows 1 to 9 keep
+their numbering and their content; two cells got a cross-reference to this section (the source cell of row 1 and of
+row 9) and section 1 got one bullet. Nothing here is a new row: the works below add no value to the comparison of
 sections 5 and 6, and no published figure is copied into a table. Figures that do appear are in prose, with the
 caveat of the source. Each entry gives the citation as verified, a DOI or URL where the reading reached one (the
 literal text "not verified" where it did not), what the work does, what it does not do relative to GridSense, and the
@@ -387,7 +388,9 @@ and read in full (text extraction). Additions to row 1:
   Distribution Systems", IEEE Transactions on Power Systems, pages 2192-2203, May 2016,
   doi:10.1109/TPWRS.2015.2448663: metadata only (Crossref); the paper was not read, so it is not known which D3.6
   statements survived peer review.
-- **Links.** The PDF is the one of row 1. Project page:
+- **DOI.** None: grey literature, a project report. URL of the PDF (the one of row 1):
+  https://www.enwl.co.uk/globalassets/innovation/lvns/lvns-closedown/uom-appendices/university-of-manchester-appendix-i-lvns.pdf
+- **Links.** Project page:
   https://www.enwl.co.uk/zero-carbon/smaller-projects/low-carbon-networks-fund/low-voltage-network-solutions/
 
 ### 11.3 Widen, Wackelgard, Paatero, Lund (2010): likely paper, content not verified
@@ -397,8 +400,8 @@ and read in full (text extraction). Additions to row 1:
   Electric Power Systems Research 80(12), 1562-1571, December 2010. doi:10.1016/j.epsr.2010.07.007
 - **Other candidate.** Widen, J. and Wackelgard, E. (2010), "A high-resolution stochastic model of domestic activity
   patterns and electricity demand", Applied Energy 87(6), 1880-1892, June 2010. doi:10.1016/j.apenergy.2009.11.006.
-  It is the demand model the first paper builds on, and it is the one to cite if the intended topic is
-  high-resolution load series. Other works by the same first author surfaced in search results (a 2009 paper on
+  It is said to be the demand model the first paper builds on (from a web-search summary, not verified), and it is the
+  one to cite if the intended topic is high-resolution load series. Other works by the same first author surfaced in search results (a 2009 paper on
   load matching and an Uppsala thesis); they were not verified and not used.
 - **Reading.** Metadata only (Crossref and OpenAlex). The abstract page and the open-access copies returned an error
   or a redirect, and OpenAlex has no abstract. **The content of the paper is not verified**: nothing about its
@@ -498,8 +501,10 @@ say which sentence the citation supports.
   result to a commit and an input hash were seen; no BDGD or Brazil (a generic OpenDSS input could in principle
   receive a BDGD conversion: an inference, not verified).
 - **Bearing on GridSense.** It contradicts any sentence of the form "no open tool does stochastic or QSTS hosting
-  capacity". DISCO is stronger than GridSense on native three-phase modelling through OpenDSS, QSTS with inverter
-  controls, upgrade costs, scale and maturity; an examiner will say so. The differences that remain are of
+  capacity". The reading note expects DISCO to be stronger than GridSense on upgrade costs, scale (parallel
+  execution) and maturity, and an examiner may say so. The note also lists native three-phase modelling through
+  OpenDSS and volt-var and volt-watt controls in QSTS among the expected strengths, but not as verified capabilities:
+  they are not verified in the reading notes (the three-phase point is an inference from OpenDSS). The differences that remain are of
   design: named versioned frameworks with a duration or percentile rule, LV benchmark networks, frozen protocols and
   traceability, and a run on one machine. See `docs/STATE_OF_THE_FIELD.md`, section 8.
 
@@ -563,7 +568,8 @@ in the repository cites this reference.
   of Liege (ORBi 2268/323245) was seen in a search listing only: not verified.
 - **Row 9 (Benzerga et al., 2021), venue and DOI.** Crossref resolves the exact title to the 15th International
   Conference on Compatibility, Power Electronics and Power Engineering (CPE-POWERENG 2021), 14 Jul 2021,
-  doi:10.1109/CPE-POWERENG50821.2021.9501226. **From Crossref, IEEE page not opened.** The energy-spilled criterion and
+  doi:10.1109/CPE-POWERENG50821.2021.9501226. **From Crossref, IEEE page not opened; venue and DOI not confirmed by
+  reading the paper**, which is why row 9 still says "not read". The energy-spilled criterion and
   the 45 % penetration of row 9 were not re-read and stay as they are in section 3.
 
 ### 11.10 To read before citing

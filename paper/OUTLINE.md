@@ -10,9 +10,10 @@ exists. No result number is quoted here; numbers are to be inserted later with t
 - Working title: "GridSense: a traceable, regulation-aware toolkit for PV hosting capacity on low-voltage
   networks".
 - One-sentence statement of contribution (`docs/POSITIONING.md` section (f); no claim of priority): "GridSense is
-  a transparent, reproducible, standards-parametrised benchmark and method layer for voltage-quality hosting
-  capacity that quantifies how the duration criterion changes the capacity, so far on three SimBench low-voltage
-  networks (hypothesis H1, exploratory)."
+  a transparent benchmark and method layer for voltage-quality hosting capacity with versioned,
+  standards-parametrised criteria (the EN 50160 and ANSI C84.1 readings are provisional) and results traceable to
+  commits and input hashes; on three SimBench low-voltage networks it measured how the PRODIST DRP/DRC duration
+  allowance changes the QSTS capacity against zero tolerance (hypothesis H1, exploratory and post hoc)."
 - Summary (to write, about 150 words):
   - What it is: a Python package and experiment protocol around pandapower that computes PV hosting
     capacity of LV feeders with deterministic, stochastic and quasi-static time-series (QSTS) methods.
@@ -102,9 +103,10 @@ All statements in this subsection belong to the BDGD part of the paper and are *
 - bdgdcase (github.com/constantinipmc/bdgdcase, MIT licence): closest in spirit (declared modelling
   decisions, PRODIST Module 8 bands, a daily run); no hosting-capacity method found. To be cited and
   compared. [pending]
-- Safe wording for the gap, as STATE_OF_THE_FIELD.md section 3 fixes it: "among the open tools inspected,
-  none ships a hosting-capacity method", with the three packages and the date 2026-12-05. It does not cover
-  the UFAM repository that states a hosting-capacity study (method not read: capability unverified).
+- Safe wording for the gap, as STATE_OF_THE_FIELD.md section 3 fixes it: "among the three BDGD converters
+  inspected, none ships a hosting-capacity method", with the three packages and the date 2026-12-05. It covers
+  BDGD converters only. It does not cover the UFAM repository that states a hosting-capacity study (method not
+  read: capability unverified), nor DISCO, which does ship hosting-capacity methods (section 3.3).
   [pending]
 - Where GridSense is weaker (same document, section 4): balanced positive-sequence only, one LV network
   per build, no cross-validation of the converter, a small synthetic-fixture test suite. [pending]
@@ -115,7 +117,9 @@ All statements in this subsection belong to the BDGD part of the paper and are *
   doi:10.1109/PVSC48317.2022.9938653 (`docs/LITERATURE.md` 11.6; paper and documentation read, code not run):
   snapshot and QSTS hosting capacity, impact and upgrade cost, with a stochastic multi-point snapshot method in the
   paper. GridSense is therefore not described as the only open tool for stochastic or QSTS hosting capacity.
-  DISCO is stronger on three-phase modelling, inverter controls, upgrade cost and scale. GridSense differs in
+  The reading note expects DISCO to be stronger on upgrade cost, scale and maturity, and, not verified as
+  capabilities in the note, on native three-phase modelling through OpenDSS and volt-var and volt-watt controls in
+  QSTS. GridSense differs in
   named versioned frameworks with a duration or percentile rule, LV benchmark networks, frozen protocols and
   traceability, and a single-machine run (as far as read; not searched exhaustively).
 - Almeida Neto (2023), PhD thesis, University of Sao Paulo (11.4, full text read): five real LV networks from BDGD

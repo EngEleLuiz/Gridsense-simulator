@@ -58,9 +58,10 @@ only (no GitLab, PyPI or Zenodo sweep), so it is not exhaustive.
 1. Converting BDGD to a power-flow model is already served by open, MIT-licensed tools, all targeting OpenDSS.
    bdgd2opendss is the maintained reference (v1.2.5), covers MV and LV per feeder and has its own validator.
    **GridSense makes no claim of novelty in conversion.**
-2. Safe wording for the hosting-capacity gap: **"among the open tools inspected, none ships a hosting-capacity
-   method"**, followed by the list (bdgd2opendss at 5b33938, bdgd-tools at 7f76a65, bdgdcase at 9eb9ddb) and the
-   date 2026-12-05. The sentence covers the three packages of section 1, whose code was searched. It does not
+2. Safe wording for the hosting-capacity gap: **"among the three BDGD converters inspected, none ships a
+   hosting-capacity method"**, followed by the list (bdgd2opendss at 5b33938, bdgd-tools at 7f76a65, bdgdcase at
+   9eb9ddb) and the date 2026-12-05. The sentence covers the three packages of section 1, whose code was searched,
+   and nothing else: it is not a statement about open hosting-capacity tools in general. It does not
    cover the UFAM repository of section 2, which states a hosting-capacity study in its README and whose
    method was not read, nor DISCO or the published work of section 8. No sentence of the form "no tool does X" should be written about a capability that this
    document marks unverified.
@@ -70,10 +71,11 @@ only (no GitLab, PyPI or Zenodo sweep), so it is not exhaustive.
 4. bdgdcase (a UFSC Ararangua author) is the closest in spirit: it declares its modelling decisions, uses the
    PRODIST Module 8 bands and runs a day. It is to be cited and compared. It has no hosting-capacity method.
 5. The contribution sentence of the project is not about conversion and not about the items of point 3. It is
-   worded once, in `docs/POSITIONING.md` section (f): "GridSense is a transparent, reproducible,
-   standards-parametrised benchmark and method layer for voltage-quality hosting capacity that quantifies how the
-   duration criterion changes the capacity, so far on three SimBench low-voltage networks (hypothesis H1,
-   exploratory)." It makes no claim of priority or exclusivity, so it does not rest on this survey; the survey
+   worded once, in `docs/POSITIONING.md` section (f): "GridSense is a transparent benchmark and method layer for
+   voltage-quality hosting capacity with versioned, standards-parametrised criteria (the EN 50160 and ANSI C84.1
+   readings are provisional) and results traceable to commits and input hashes; on three SimBench low-voltage
+   networks it measured how the PRODIST DRP/DRC duration allowance changes the QSTS capacity against zero
+   tolerance (hypothesis H1, exploratory and post hoc)." It makes no claim of priority or exclusivity, so it does not rest on this survey; the survey
    supports only the narrower statement of point 2.
 
 ## 4. Where GridSense is weaker
@@ -144,9 +146,10 @@ above. Read: the PVSC 2022 paper (Wang et al.), the documentation, the licence f
   networks; pre-registered protocols; tracing of a result to a commit and an input hash; BDGD or Brazilian
   inputs.
 - Consequence for wording: a sentence of the form "no open tool does stochastic or QSTS hosting capacity" would be
-  false. Section 3 above already avoids "only" for BDGD; the same care applies to hosting capacity itself. DISCO is
-  stronger than GridSense on native three-phase modelling, inverter controls, upgrade cost, scale and maturity.
-  The differences that remain are of design (the contribution sentence of `docs/POSITIONING.md`, section (f), does not
+  false. Section 3 above already avoids "only" for BDGD; the same care applies to hosting capacity itself. The reading note
+  expects DISCO to be stronger than GridSense on upgrade cost, scale and maturity, and, not verified as
+  capabilities in the note, on native three-phase modelling through OpenDSS and volt-var and volt-watt controls in
+  QSTS. The differences that remain are of design (the contribution sentence of `docs/POSITIONING.md`, section (f), does not
   rank the tools).
 
 **Published BDGD work that was not in the searches above.**
