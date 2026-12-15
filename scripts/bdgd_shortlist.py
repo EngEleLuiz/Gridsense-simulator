@@ -24,8 +24,13 @@ is refused (not built, not ranked; the reason is in ``sources[].refusal`` and in
 shortlist results). The manifests always show the dominant
 transformer secondary voltage (``TEN_LIN_SE``) of each source next to the level that was used.
 
-Exit code: 0 a valid shortlist was written, 1 no valid shortlist exists (the manifests still say why),
-2 bad arguments or an unreadable source.
+``--min-per-class N`` (default 0 = off, the output is then byte-identical to a run without the option) asks for at
+least N selected feeders in every secondary-voltage class, the class of a feeder being the ``lv_kv`` resolved for its
+source as above. Only when N > 0 are the extra keys written (``min_per_class`` in ``shortlist.json``, ``lv_kv`` in
+``selected``, ``min_per_class`` in each feeder manifest). See ``select`` for the exact semantics.
+
+Exit code: 0 a valid shortlist was written, 1 no valid shortlist exists or the minimum per class cannot be met (the
+manifests still say why), 2 bad arguments or an unreadable source.
 
     python scripts/bdgd_shortlist.py --sources data/raw/bdgd_sources.json --mv-kv 13.8 --load-factor 0.45 \\
         --vk-percent 4.5
@@ -359,35 +364,64 @@ def _group(cand: dict, th: Thresholds) -> str:
     return str(cand["region"] if th.diversity_by == "region" else cand["distributor"])
 
 
-def select(admitted: list[dict], th: Thresholds) -> tuple[list[dict], list[str]]:
+def quota_reasons(admitted: list[dict], th: Thresholds, minimum: int, class_of: dict[str, float],
+                  classes: list[float]) -> list[str]:
+    """Why ``minimum`` feeders per class cannot be met, one reason per cause (empty when no single cause shows)."""
+    reasons = []
+    if minimum * len(classes) > th.feeders:
+        reasons.append(f"{minimum} feeder(s) per class over {len(classes)} class(es) "
+                       f"({', '.join(f'{kv:g} kV' for kv in classes)}) need {minimum * len(classes)} feeders, "
+                       f"but --feeders is {th.feeders}")
+    for kv in classes:
+        have = sum(1 for c in admitted if class_of[c["source"]] == kv)
+        if have < minimum:
+            reasons.append(f"lv_kv class {kv:g} kV has only {have} admitted candidate(s), {minimum} needed")
+    return reasons
+
+
+def select(admitted: list[dict], th: Thresholds, min_per_class: int = 0, class_of: dict[str, float] | None = None,
+           classes: list[float] | None = None) -> tuple[list[dict], list[str]]:
     """First combination, in rank order, of ``feeders`` candidates with different ratings and enough groups.
 
-    Only the best candidate of each (source, rating) pair can matter, since the two conditions look at the
-    rating and the group alone. The search is a depth-first walk over those representatives in rank order, so
-    the answer is deterministic and is the lexicographically best set of ranks.
+    Only the best candidate of each (source, rating) pair can matter, since the conditions look at the rating,
+    the group and the class (a property of the source) alone. The search is a depth-first walk over those
+    representatives in rank order, so the answer is deterministic and is the lexicographically best set of ranks.
+
+    ``min_per_class`` N > 0 adds one constraint to that same search: the set holds at least N feeders of every
+    class in ``classes`` (the lv_kv values of the sources that were built, also those without an admitted
+    candidate; ``class_of`` maps a source label to its class). Rules 2 (distinct ratings) and 3 (``min_groups``)
+    stay in force, and the answer is still the first feasible set in rank order, so with a quota it is not "the
+    default set plus patches": it can leave out a better ranked feeder to make room for a class. It never enlarges
+    ``feeders``. When nothing is feasible the reasons name the classes (by kV) and the sizes; with N = 0 the
+    behaviour and the reasons are exactly those without the option.
     """
+    if min_per_class > 0 and class_of is None:
+        raise ShortlistError("select: min_per_class needs class_of (source label -> lv_kv) and classes.")
+    classes = list(classes or [])
     reps: dict[tuple, dict] = {}
     for cand in admitted:                                     # rank order: the first one of a pair is the best
         reps.setdefault((cand["source"], cand["counters"]["rated_kva"]), cand)
     pool = sorted(reps.values(), key=lambda c: c["rank"])
 
-    def search(start: int, chosen: list[dict], ratings: set, groups: set) -> list[dict] | None:
+    def search(start: int, chosen: list[dict], ratings: set, groups: set, held: dict) -> list[dict] | None:
         left = th.feeders - len(chosen)
+        missing = sum(max(0, min_per_class - held.get(kv, 0)) for kv in classes) if min_per_class > 0 else 0
         if left == 0:
-            return chosen if len(groups) >= th.min_groups else None
-        if len(pool) - start < left or max(0, th.min_groups - len(groups)) > left:
+            return chosen if len(groups) >= th.min_groups and missing == 0 else None
+        if len(pool) - start < left or max(0, th.min_groups - len(groups)) > left or missing > left:
             return None
         for i in range(start, len(pool)):
             cand = pool[i]
             if cand["counters"]["rated_kva"] in ratings:
                 continue
+            kv = class_of[cand["source"]] if min_per_class > 0 else None
             found = search(i + 1, [*chosen, cand], ratings | {cand["counters"]["rated_kva"]},
-                           groups | {_group(cand, th)})
+                           groups | {_group(cand, th)}, {**held, kv: held.get(kv, 0) + 1})
             if found:
                 return found
         return None
 
-    picked = search(0, [], set(), set())
+    picked = search(0, [], set(), set(), {})
     if picked:
         return sorted(picked, key=lambda c: c["rank"]), []
     ratings = {c["counters"]["rated_kva"] for c in admitted}
@@ -401,6 +435,10 @@ def select(admitted: list[dict], th: Thresholds) -> tuple[list[dict], list[str]]
     if len(groups) < th.min_groups:
         reasons.append(f"only {len(groups)} {th.diversity_by}(s) among the admitted candidates, "
                        f"{th.min_groups} needed")
+    if min_per_class > 0:
+        reasons += quota_reasons(admitted, th, min_per_class, class_of, classes)
+        return [], reasons or [f"no set of {th.feeders} admitted candidates has pairwise different ratings, "
+                               f"{th.min_groups} {th.diversity_by}s and {min_per_class} per lv_kv class"]
     return [], reasons or [f"no set of {th.feeders} admitted candidates has pairwise different ratings and "
                            f"{th.min_groups} {th.diversity_by}s"]
 
@@ -426,7 +464,29 @@ def source_record(src: Source, stats: dict) -> dict:
             "files": n_files, "sha256": digest, "sha256_method": method, **stats}
 
 
-def feeder_manifest(cand: dict, record: dict, th: Thresholds) -> dict:
+def class_block(minimum: int, classes: list[float], admitted: list[dict], picked: list[dict],
+                class_of: dict[str, float], ok: bool) -> dict:
+    """The ``min_per_class`` block of ``shortlist.json`` (written only when the minimum is > 0).
+
+    Counts come from the same lists that are written (admitted candidates, selected feeders); ``met`` is true only
+    for a valid shortlist in which every class holds at least ``minimum`` selected feeders.
+    """
+    rows = []
+    for kv in sorted(classes):
+        n_sel = sum(1 for c in picked if class_of[c["source"]] == kv)
+        rows.append({"lv_kv": kv, "admitted": sum(1 for c in admitted if class_of[c["source"]] == kv),
+                     "selected": n_sel, "met": n_sel >= minimum})
+    return {"minimum": minimum, "classes": rows, "met": ok and all(r["met"] for r in rows)}
+
+
+def feeder_manifest(cand: dict, record: dict, th: Thresholds, minimum: int = 0) -> dict:
+    manifest = _feeder_manifest(cand, record, th)
+    if minimum > 0:                                          # extra key only when the option is on
+        manifest["min_per_class"] = {"minimum": minimum, "lv_kv": record["lv_kv"]}
+    return manifest
+
+
+def _feeder_manifest(cand: dict, record: dict, th: Thresholds) -> dict:
     return {"manifest_version": MANIFEST_VERSION, "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
             "thresholds": asdict(th), "source": {k: record[k] for k in ("label", "distributor", "region", "edition",
                                                                        "date", "sha256", "sha256_method", *VOLTAGE_KEYS)},
@@ -452,6 +512,9 @@ def clear_previous_outputs(out: Path) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
+    minimum = args.min_per_class
+    if minimum < 0:
+        raise ShortlistError(f"--min-per-class must be 0 (off) or a positive number of feeders, got {minimum}.")
     th = Thresholds(min_consumers=args.min_consumers, max_dropped_load_share=args.max_dropped_load_share,
                     max_island_share=args.max_island_share, max_loops=args.max_loops,
                     max_zero_length_share=args.max_zero_length_share,
@@ -479,7 +542,9 @@ def run(args: argparse.Namespace) -> int:
         candidates += rows
         records.append(source_record(src, {**voltage, "refused": False, "refusal": None, **stats}))
     admitted = rank(candidates, th)
-    picked, reasons = select(admitted, th)
+    class_of = {r["label"]: r["lv_kv"] for r in records if not r["refused"]}      # the class is the resolved lv_kv
+    classes = sorted(set(class_of.values()))
+    picked, reasons = select(admitted, th, minimum, class_of, classes)
     if not picked:
         reasons = [*(r["reason"] for r in refusals), *reasons]                       # why a source is missing comes first
     ok = bool(picked)
@@ -488,15 +553,21 @@ def run(args: argparse.Namespace) -> int:
     order = sorted(candidates, key=lambda c: (c["distributor"], c["id"], c["source"]))
     for cand in picked:
         write_json(out / "feeders" / f"{_safe(cand['source'])}__{_safe(cand['id'])}.json",
-                   feeder_manifest(cand, by_label[cand["source"]], th))
+                   feeder_manifest(cand, by_label[cand["source"]], th, minimum))
+    block = class_block(minimum, classes, admitted, picked, class_of, ok) if minimum > 0 else {}
     write_json(out / "shortlist.json", {                     # last: a shortlist.json on disk is a complete run
         "manifest_version": MANIFEST_VERSION, "rule": "DRAFT, docs/BDGD.md (Selection of the Brazilian feeders)",
         "status": "ok" if ok else "no_valid_shortlist", "reasons": reasons, "thresholds": asdict(th),
         "refused_sources": refusals, "sources": records, "candidates": order,
         "selected": [{"source": c["source"], "id": c["id"], "rank": c["rank"],
-                      "rated_kva": c["counters"]["rated_kva"]} for c in picked]})
+                      "rated_kva": c["counters"]["rated_kva"],
+                      **({"lv_kv": class_of[c["source"]]} if minimum > 0 else {})} for c in picked],
+        **({"min_per_class": block} if minimum > 0 else {})})
     print(f"{len(candidates)} candidate(s) evaluated, {len(admitted)} admitted, "
           f"{len(picked)} selected: {'ok' if ok else 'NO VALID SHORTLIST'}")
+    if minimum > 0:
+        print(f"minimum {minimum} per class: {'met' if block['met'] else 'NOT MET'} ("
+              + ", ".join(f"{r['lv_kv']:g} kV: {r['selected']}" for r in block["classes"]) + ")")
     for reason in reasons:
         print(f"  cannot select: {reason}", file=sys.stderr)
     print(f"manifests written under {out}")
@@ -509,7 +580,7 @@ def build_parser() -> argparse.ArgumentParser:
         description="Rank candidate single-transformer LV networks of several BDGD releases by the DRAFT rule of "
                     "docs/BDGD.md, select a shortlist and write MANIFESTS ONLY (no network, no data values). "
                     "Every threshold below is a proposal, not a fact; the rule is a draft until the owner commits it.",
-        epilog="Exit code 0: valid shortlist; 1: no valid shortlist (see the reasons in shortlist.json); 2: bad input.")
+        epilog="Exit code 0: valid shortlist; 1: no valid shortlist or minimum per class unmet (see the reasons in shortlist.json); 2: bad input.")
     p.add_argument("--sources", required=True, help="JSON list of sources (label, distributor, edition, date, path).")
     p.add_argument("--out", default=str(DEFAULT_OUT), help="Output directory; nothing is written elsewhere "
                                                            "(default: %(default)s).")
@@ -550,6 +621,10 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument("--feeders", type=int, default=d.feeders, help="Size of the shortlist (default %(default)s).")
     r.add_argument("--min-groups", type=int, default=d.min_groups,
                    help="Distinct distributors (or regions) the shortlist must span (default %(default)s).")
+    r.add_argument("--min-per-class", type=int, default=0, metavar="N",
+                   help="At least N selected feeders per secondary-voltage class (the lv_kv of the source); 0 = off "
+                        "and the output is unchanged (default %(default)s). Never enlarges --feeders: exit 1 if "
+                        "N times the number of classes exceeds it or a class has fewer than N admitted candidates.")
     r.add_argument("--diversity-by", choices=("distributor", "region"), default=d.diversity_by,
                    help="What --min-groups counts; 'region' needs a region in every source (default %(default)s).")
     return p
