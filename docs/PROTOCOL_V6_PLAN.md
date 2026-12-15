@@ -1,13 +1,16 @@
 # Protocol v6: plan for the H-BR run groups
 
-Status: **draft, nothing here is frozen.** `protocol/protocol-v6.skeleton.json` is a skeleton, not
-`protocol/protocol-v6.json`, and no protocol v6 run exists. This file does not edit
-`docs/HYPOTHESES.md`, the frozen protocol files or `provenance/`.
+Status: **draft, nothing here is frozen.** `protocol/protocol-v6.json` exists, partially filled: its `status` reads
+"partially filled from data-manifests / not frozen" and its `frozen` is false, with owner placeholders still in it. It
+holds per-feeder run templates, not runs, and no protocol v6 run has been expanded for the freeze or executed.
+`protocol/protocol-v6.skeleton.json` is the earlier skeleton. This file does not edit `docs/HYPOTHESES.md`, the frozen
+protocol files or `provenance/`.
 
 ## Purpose
 
 The hypotheses H-BR1 to H-BR6 were frozen in `docs/HYPOTHESES.md` at commit 2994650 (DEV-18), and the
-section says their run groups "will be named" in protocol v6, which does not exist yet. Checklist item A1
+section says their run groups "will be named" in protocol v6, which was not a file when this plan was written
+(it exists now, partially filled and not frozen). Checklist item A1
 asks for the hypotheses to be in the git history before the runs that test them. This plan names the
 groups now, so that the groups exist before any v6 run, and lists what only the owner can supply: the
 repository has a synthetic BDGD fixture and nothing else, so feeder identities, paths and electrical
@@ -65,12 +68,38 @@ The skeleton lists them in `open_parameters`, each as `<OWNER: ...>`.
    `estimate_min`, `backend` and, for sweeps, `factor` and `baseline`, as in `protocol/protocol-v5.json`:
    `python3 scripts/build_protocol_v6.py --params <owner params file>` (see "Builder and params file" below).
 3. Decide each runner gap below. A gap that changes what a frozen hypothesis tests is a new dated row of the deviation log, not an edit.
-4. Save the file as `protocol/protocol-v6.json`, with `frozen` true and no `<OWNER` text left, and commit it alone (the freeze commit).
-5. Record the SHA-256 of that file and the group mapping above in the next free DEV row of `docs/HYPOTHESES.md`; check the last
+4. Run the pre-freeze dry check: `python3 scripts/check_protocol_v6_ready.py --params owner_params.json`. It must exit 0
+   (see "Dry check before the freeze" below). It runs no power flow and writes nothing unless `--out FILE` is given.
+5. Save the file as `protocol/protocol-v6.json`, with `frozen` true and no `<OWNER` text left, and commit it alone (the freeze commit).
+6. Record the SHA-256 of that file and the group mapping above in the next free DEV row of `docs/HYPOTHESES.md`; check the last
    row of the log at freeze time rather than relying on a number written here. The owner writes the row; it names the freeze
    commit, because a commit cannot contain its own sha. The hash is not written into the protocol file itself.
-6. Only then run `python3 scripts/run_protocol.py --protocol protocol/protocol-v6.json --list`, then the runs.
-7. Commit the provenance of the results (`scripts/build_results_summary.py`) in a separate commit.
+7. Only then run `python3 scripts/run_protocol.py --protocol protocol/protocol-v6.json --list`, then the runs.
+8. Commit the provenance of the results (`scripts/build_results_summary.py`) in a separate commit.
+
+## Dry check before the freeze
+
+`scripts/check_protocol_v6_ready.py --params owner_params.json` expands the protocol through the builder (read only) and
+lists every reason it could not be frozen and run. Exit 0: ready; 1: not ready (the reasons are listed); 2: invalid input
+(the params file or the protocol cannot be read, or an unknown option). `--out FILE` also writes the result as
+deterministic JSON. The output has counts and names only: runs and `estimate_min` per group, no transformer id, no data
+value. Reason codes:
+
+- `expansion_error`: the builder refused the protocol or the params (its message is given).
+- `owner_placeholder`: a `<OWNER` text remains (JSON path and kind: params, protocol, merged feeders, expanded runs or groups).
+- `cli_parse_error`: the study parser rejects the arguments of a run (run name and the parser's message).
+- `criterion_refused`: a duration criterion cannot take the run's `--nominal-pair` (every refused run is listed).
+- `required_path_missing`: a path of a run's `requires` does not exist (run name and path).
+- `manifest_missing`, `manifest_mismatch`, `manifest_source_hash_invalid`, `manifest_unreadable`: the manifests under
+  `data-manifests/` disagree with what the protocol records (transformer id, distributor, secondary kV, source file name).
+- `manifest_hash_not_recorded`: `protocol-v6.json` records no SHA-256 of the feeder manifests (its feeder entries hold only
+  `bdgd_source`, `transformer_id`, `lv_kv` and `source_label`), so the byte-level match cannot be checked. To make it
+  checkable, add `manifest_sha256` to each entry of `feeders.list` (SHA-256 of the manifest file, `\r\n` read as `\n`). The
+  flag `--allow-unrecorded-manifest-hash` turns this reason into a "not checkable" line of the report: use it only as a
+  conscious decision.
+
+A missing data path is a finding on a machine without the BDGD files, not an error. A `<OWNER` placeholder inside a run
+template that the params fill is not a finding; one that remains after the expansion is.
 
 ## Builder and params file
 
