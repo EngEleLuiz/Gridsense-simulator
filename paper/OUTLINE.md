@@ -9,10 +9,14 @@ exists. No result number is quoted here; numbers are to be inserted later with t
 
 - Working title: "GridSense: a traceable, regulation-aware toolkit for PV hosting capacity on low-voltage
   networks".
+- One-sentence statement of contribution (`docs/POSITIONING.md` section (f); no claim of priority): "GridSense is
+  a transparent, reproducible, standards-parametrised benchmark and method layer for voltage-quality hosting
+  capacity that quantifies how the duration criterion changes the capacity, so far on three SimBench low-voltage
+  networks (hypothesis H1, exploratory)."
 - Summary (to write, about 150 words):
   - What it is: a Python package and experiment protocol around pandapower that computes PV hosting
     capacity of LV feeders with deterministic, stochastic and quasi-static time-series (QSTS) methods.
-  - What is distinctive: criteria stored as data with a source and a `to_verify` flag (PRODIST Module 8;
+  - What the toolkit adds: criteria stored as data with a source and a `to_verify` flag (PRODIST Module 8;
     EN 50160 rows provisional), duration criteria (DRP/DRC), frozen protocol files, and result tables whose
     numbers resolve to result rows through trace tags.
   - What was checked: the solver against OpenDSS on benchmark networks (a cross-check, not field data).

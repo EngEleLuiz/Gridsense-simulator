@@ -37,7 +37,8 @@ not opened.
   OpenDSS files; OpenDSS only; no hosting capacity stated.
 - guilhermemoreiralima/bdgd_opendss_ch_ppgee (MIT, last commit f8ee81d, 2026-12-03): one-line README stating PV,
   BESS and EV hosting capacity on a real BDGD feeder in OpenDSS with volt-var and volt-watt (a course project at
-  UFAM). It is the only BDGD plus hosting-capacity repository found. It is a single script with no tests
+  UFAM). It is one of the repositories found that combine BDGD and hosting capacity, in a GitHub-only search that
+  was not exhaustive (see the end of this section). It is a single script with no tests
   directory, and **its method was not read: its capability is unverified.**
 - fredsanches/grid-connection-compliance (no licence, last commit b78a083, 2026-06-05): BDGD parser, pydantic
   models and tests, aimed at power-flow compliance for distributed-generation connection. The file tree shows
@@ -68,11 +69,12 @@ only (no GitLab, PyPI or Zenodo sweep), so it is not exhaustive.
    pandapower output.
 4. bdgdcase (a UFSC Ararangua author) is the closest in spirit: it declares its modelling decisions, uses the
    PRODIST Module 8 bands and runs a day. It is to be cited and compared. It has no hosting-capacity method.
-5. The one novelty claim the project makes is not about conversion and not about the items of point 3. It is
-   worded once, in `docs/POSITIONING.md` section (f): "To our knowledge, the first open tool that treats the duration
-   rule, the resolution and the quantile as versioned, pre-registered inputs of a QSTS hosting-capacity study, with
-   results traceable to commits and input hashes." It rests on this survey only as far as the survey goes (BDGD
-   converters, GitHub, 2026-12-05); the neighbouring tools named there were not inspected.
+5. The contribution sentence of the project is not about conversion and not about the items of point 3. It is
+   worded once, in `docs/POSITIONING.md` section (f): "GridSense is a transparent, reproducible,
+   standards-parametrised benchmark and method layer for voltage-quality hosting capacity that quantifies how the
+   duration criterion changes the capacity, so far on three SimBench low-voltage networks (hypothesis H1,
+   exploratory)." It makes no claim of priority or exclusivity, so it does not rest on this survey; the survey
+   supports only the narrower statement of point 2.
 
 ## 4. Where GridSense is weaker
 

@@ -134,8 +134,8 @@ Before a marker was written, each of levels 0 to 3 was checked against the repos
   qualification rules of the v5 sweeps and the ranking threshold were written after the results (DEV-14, DEV-16).
   Only H-BR1 to H-BR6 were frozen before their runs, and protocol v6 has not been run. `protocol/frozen.sha256`
   does not exist yet; the freeze is the git history plus the protocol hash in every run marker. So the inputs are
-  fixed in advance, the hypotheses of the SimBench panel are not pre-registered, and the word "pre-registered" in
-  the novelty sentence (f) means the first of these only.
+  fixed in advance and the hypotheses of the SimBench panel are not pre-registered. The sentence of section (f)
+  therefore does not call the hypotheses pre-registered, and marks the H1 result as exploratory.
 
 ### Level 3: results are reproducible and traceable to commits and input hashes. PARTIALLY SUPPORTED TODAY
 
@@ -224,21 +224,39 @@ not by this outline.
 
 The notes on `research/*.md` that the owner mentioned are not in this repository; they were not used.
 
-## (f) The sentence for the novelty claim
+## (f) The sentence for the claim of contribution
 
-Use this sentence verbatim, and no shorter or stronger form:
+Use this sentence, and no shorter or stronger form. It describes what the repository does and the comparison that
+the sentence is about; it makes no claim of priority (it does not say first, only or unique):
 
-> To our knowledge, the first open tool that treats the duration rule, the resolution and the quantile as versioned, pre-registered inputs of a QSTS hosting-capacity study, with results traceable to commits and input hashes.
+> GridSense is a transparent, reproducible, standards-parametrised benchmark and method layer for voltage-quality hosting capacity that quantifies how the duration criterion changes the capacity, so far on three SimBench low-voltage networks (hypothesis H1, exploratory).
 
-How to read it, so that it stays true:
+What the repository backs, word by word:
 
-- "To our knowledge" is a statement about a non-exhaustive survey: the repository inspected BDGD converters only
-  (`docs/STATE_OF_THE_FIELD.md`); DISCO, pandapower and Power Grid Model were not inspected.
-- "Pre-registered" refers to the inputs: the protocol file and its hash are fixed in the git history before the
-  results are cited (level 2, supported half). It does not say that the hypotheses of the SimBench panel were
-  pre-registered; they were not (level 2, thin half).
-- "Traceable" is level 3, supported half. It does not say that a third party has reproduced the results.
-- The sentence says nothing about accuracy, field validity or regulatory validity (levels 4 to 6).
+- "Standards-parametrised": the criteria are named, versioned frameworks, each with a source and a `to_verify` flag
+  (`limits.py`, `duration.py`, `protocol/criteria/`). It does not say that they are verified: three of the shipped
+  criteria are provisional (level 4).
+- "Transparent, reproducible": the protocol files are hashed and fixed in the git history before the results are
+  cited, and every cited number resolves to a result row (level 2 supported half, level 3 supported half).
+  "Reproducible" is meant at that level: the result files are git-ignored and no re-run by a third party is
+  recorded (level 3, thin half).
+- "Quantifies how the duration criterion changes the capacity, so far on three SimBench low-voltage networks":
+  hypothesis H1 of `docs/HYPOTHESES.md` compares the annual QSTS capacity under the PRODIST Module 8 duration
+  allowance (DRP and DRC) with the zero-tolerance capacity (no reading outside the band) on `simbench_lv_rural1`,
+  `simbench_lv_semiurb4` and `simbench_lv_urban6` (protocol v2, group D). The result is recorded in
+  `provenance/analysis/a5-v5-analysis.json` and `provenance/results-summary.csv`: the allowance raises the capacity
+  in all three networks, by between about 2 % and about 10 %. The group D runs of the weekly EN 50160 criterion on the
+  same networks are in `provenance/results-summary.csv`; that criterion is provisional (`to_verify`). The comparison is
+  exploratory: the hypotheses were written after these results had been seen (DEV-04), n is three networks, and the
+  smallest attainable Wilcoxon p for n = 3 is 0.25. It covers no Brazilian feeder and no field data.
+- The direction of the effect is not new. Bartecka et al. (2020) report a higher capacity from a time-series run with
+  a weekly duration rule than from a snapshot on one ENWL feeder (`LITERATURE.md`, section 11). The documents must
+  not present the sign of the difference as a finding of GridSense. What the repository records is the size of the
+  difference between the duration allowance and zero tolerance on the same series, under named, versioned criteria,
+  on three networks, with traceable rows.
+- The sentence says nothing about accuracy, field validity or regulatory validity (levels 4 to 6), and it does not
+  rank GridSense against other tools: DISCO, for example, computes snapshot and QSTS hosting capacity
+  (`STATE_OF_THE_FIELD.md`, section 8).
 
 ## Notes
 

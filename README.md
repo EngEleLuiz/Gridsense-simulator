@@ -217,7 +217,7 @@ GridSense is a research and benchmarking tool. Read every result with these limi
 - **Neighbouring open tools** (statement by the authors): DISCO (NLR/NREL, OpenDSS-based), pandapower (Fraunhofer
   IEE / University of Kassel) and Power Grid Model (Alliander, LF Energy). GridSense is built on pandapower.
 
-> To our knowledge, the first open tool that treats the duration rule, the resolution and the quantile as versioned, pre-registered inputs of a QSTS hosting-capacity study, with results traceable to commits and input hashes.
+> GridSense is a transparent, reproducible, standards-parametrised benchmark and method layer for voltage-quality hosting capacity that quantifies how the duration criterion changes the capacity, so far on three SimBench low-voltage networks (hypothesis H1, exploratory).
 
 ## Requirements
 
