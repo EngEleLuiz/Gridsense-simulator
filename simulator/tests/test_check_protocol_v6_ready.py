@@ -400,8 +400,9 @@ def test_the_real_protocol_with_dummy_params_is_not_ready_and_nothing_is_written
     assert doc["ready"] is False and {"owner_placeholder", "expansion_error"} <= set(_codes(doc))
     # complete dummy params: it expands (27 runs per feeder plus 2 for each 380/220 V feeder, as the builder's own test)
     # and is not ready for what is really missing
-    n = len(v6["feeders"]["list"])
-    n_dual = sum(f["lv_kv"] == 0.38 for f in v6["feeders"]["list"])
+    shortlist = json.loads((ROOT / "data-manifests" / "shortlist.json").read_text(encoding="utf-8"))
+    n = len(shortlist["selected"])                                         # the committed shortlist, not the file under test
+    n_dual = sum(s["lv_kv"] == 0.38 for s in shortlist["selected"])
     assert checker.main(["--protocol", str(v6_path), "--params", str(complete), "--root", str(empty_root),
                          "--out", str(out)]) == 1
     text = capsys.readouterr().out

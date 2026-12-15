@@ -672,6 +672,13 @@ def _real_protocol_params(v6: dict, **extra: Any) -> dict:
             "feeders": feeders, "estimate_min": {t: 2 for t in templates}, **extra}
 
 
+def _committed_feeder_counts() -> tuple[int, int]:
+    """(feeders selected, of them 380/220 V) read from the committed shortlist, not from the protocol under test."""
+    sl = json.loads((ROOT / "data-manifests" / "shortlist.json").read_text(encoding="utf-8"))
+    assert sl["status"] == "ok"
+    return len(sl["selected"]), sum(s["lv_kv"] == 0.38 for s in sl["selected"])
+
+
 def test_the_real_protocol_v6_expands_as_before_with_the_key_absent_or_false(tmp_path: Path) -> None:
     """Read only: the real file is expanded into tmp_path, never written back."""
     v6_path = ROOT / "protocol" / "protocol-v6.json"
@@ -688,9 +695,8 @@ def test_the_real_protocol_v6_expands_as_before_with_the_key_absent_or_false(tmp
     assert _without_source(docs["absent"]) == _without_source(docs["false"])
     runs = docs["absent"]["runs"]
     per_group = {g: sum(r["group"] == g for r in runs) for g in sorted({r["group"] for r in runs})}
-    n = len(v6["feeders"]["list"])                                                  # runs per feeder, times the feeders of the file
-    n_dual = sum(f["lv_kv"] == 0.38 for f in v6["feeders"]["list"])                 # group Q: 380/220 V feeders only
-    assert n >= 1 and n_dual >= 1
+    n, n_dual = _committed_feeder_counts()                       # runs per feeder, times the feeders of the shortlist
+    assert n >= 1 and n_dual >= 1                                # group Q: 380/220 V feeders only
     assert per_group == {"Q_br_voltage_base": 2 * n_dual, "R_br_qsts_duration": 2 * n, "S_br_binding_constraint": n,
                          "T_br_allocation": 5 * n, "U_br_trafo_limit": 4 * n, "V_br_operating_point": 8 * n,
                          "W_br_source_voltage": 5 * n, "X_br_power_factor": 2 * n}   # as expanded before the option existed

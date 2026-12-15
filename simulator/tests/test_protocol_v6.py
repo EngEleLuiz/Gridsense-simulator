@@ -286,7 +286,11 @@ def check_partial_note(doc: dict) -> None:
     """Partial state only: the description says what was filled and what remains."""
     note = doc["description"]
     assert "PARTIALLY" in note and "NOT frozen" in note
-    assert "data-manifests/shortlist.json" in note and SHORTLIST_COMMIT in note
+    assert "data-manifests/shortlist.json" in note
+    assert SHORTLIST_COMMIT in note, (
+        f"the description must cite {SHORTLIST_COMMIT}, the commit that records data-manifests/shortlist.json: when "
+        "the shortlist is regenerated, update SHORTLIST_COMMIT in this test together with the description of "
+        "protocol-v6.json")
     assert "adopted" in note and "DRAFT" not in note
     ids = [s["id"] for s in _selected()]
     positions = [note.index(i) for i in ids]
@@ -300,9 +304,10 @@ def check_partial_note(doc: dict) -> None:
 def check_group_q_feeders(doc: dict) -> None:
     """Both states: group Q applies only to the 380/220 V feeders of the manifests."""
     assert "380/220" in doc["feeders"]["expansion"]
-    selected = _selected()
-    dual = [s["id"] for s in selected if s["source_record"]["lv_kv"] == 0.38]
-    assert dual and len(dual) < len(selected)           # both classes are present, so the subset rule is exercised
+    manifests = _feeder_manifests()
+    # the 380/220 V feeders, in rank order, from the shortlist and (independently) from each feeder manifest
+    dual = [s["id"] for s in _selected() if s["source_record"]["lv_kv"] == 0.38]
+    assert dual == [s["id"] for s in _selected() if manifests[(s["source"], s["id"])]["source"]["lv_kv"] == 0.38]
     assert [f["transformer_id"] for f in doc["feeders"]["list"] if f["lv_kv"] == 0.38] == dual
 
 
