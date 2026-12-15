@@ -214,10 +214,13 @@ GridSense is a research and benchmarking tool. Read every result with these limi
   University of Manchester LVNS work. Duration-like mechanisms in practice are energy- or contract-based (German
   EnWG 11(2) 3 % annual peak curtailment, NGED curtailment hours, Dutch 85 % guaranteed hours, Enedis non-injected
   energy). EU law (Directive 2019/944 art. 31(3) and art. 6a) requires capacity transparency, not a method.
-- **Neighbouring open tools** (statement by the authors): DISCO (NLR/NREL, OpenDSS-based), pandapower (Fraunhofer
-  IEE / University of Kassel) and Power Grid Model (Alliander, LF Energy). GridSense is built on pandapower.
+- **Neighbouring open tools.** DISCO (NLR/NREL, OpenDSS-based, BSD-3-Clause) was read (Wang et al. 2022 and its
+  documentation, code not run; [`docs/LITERATURE.md`](docs/LITERATURE.md) section 11): it computes snapshot and QSTS
+  hosting capacity, so GridSense is not the only open tool for either. Statement by the authors, not inspected:
+  pandapower (Fraunhofer IEE / University of Kassel) and Power Grid Model (Alliander, LF Energy). GridSense is built
+  on pandapower.
 
-> GridSense is a transparent, reproducible, standards-parametrised benchmark and method layer for voltage-quality hosting capacity that quantifies how the duration criterion changes the capacity, so far on three SimBench low-voltage networks (hypothesis H1, exploratory).
+> GridSense is a transparent benchmark and method layer for voltage-quality hosting capacity with versioned, standards-parametrised criteria (the EN 50160 and ANSI C84.1 readings are provisional) and results traceable to commits and input hashes; on three SimBench low-voltage networks it measured how the PRODIST DRP/DRC duration allowance changes the QSTS capacity against zero tolerance (hypothesis H1, exploratory and post hoc).
 
 ## Requirements
 
