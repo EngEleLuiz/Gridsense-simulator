@@ -343,6 +343,37 @@ A sources file is a JSON list of `{label, distributor, edition, date, path}` (op
 the load factor also weights `dropped_load_share`, which is a share of the peak load. Exit code 0: a valid
 shortlist; 1: none exists; 2: bad input.
 
+### Minimum feeders per voltage class (`--min-per-class`, DRAFT)
+
+Like everything in this section this is a proposal, not a decision: it is part of the DRAFT rule and the owner
+commits it, or not, in their own commit. The real releases mix secondary voltages, so a shortlist can end up with
+every feeder on one of them. `--min-per-class N` asks for at least N selected feeders in each class.
+
+- **Class.** The class of a feeder is the `lv_kv` resolved for its source by the logic above (sources file, then
+  `--lv-kv`, then `--assume-lv-kv`), the value written in `sources[].lv_kv`. A refused source has no class and no
+  candidates. Every non-refused source counts, so a class whose candidates are all excluded, or whose source has
+  no candidate at all, is still a class and is named when it cannot be met.
+- **Default.** N is 0, which switches the option off: `shortlist.json` and every `feeders/*.json` are
+  byte-identical to the output of a run without the option (a test pins the SHA-256 of the files of the code
+  before the option). With N at least 1 the manifests gain keys, and only then: `min_per_class` in
+  `shortlist.json` (`minimum`, `met`, and `classes`, sorted by kV, each with `lv_kv`, `admitted`, `selected` and
+  `met`), `lv_kv` in each entry of `selected`, and `min_per_class` (`minimum`, `lv_kv`) in each feeder manifest.
+  Counts come from the admitted candidates and from the selected list. `met` is true only for a valid shortlist
+  in which every class has at least N selected feeders.
+- **Selection.** The quota is one more constraint of the search described under Selection, not a patch on its
+  result. Rules 2 and 3 (pairwise different ratings, `--min-groups` distributors or regions) and the size
+  `--feeders` stay in force; among the sets that satisfy all of them and hold at least N feeders of every
+  class, the tool returns the first one in rank order (the lexicographically smallest list of ranks). That set
+  can leave out a better ranked feeder to make room for a class, and it need not contain the best ranked feeder
+  of each class. `--feeders` is never enlarged.
+- **When it cannot be met** the exit code is 1, the status is the existing `no_valid_shortlist` (no new status),
+  nothing is selected, no `feeders/` file is written, and `reasons` and stderr say why, naming the class by its
+  kV: a class has fewer than N admitted candidates (the reason gives how many it has, possibly 0); N times the
+  number of classes exceeds `--feeders` (the reason lists the classes and both sizes); or each condition can be
+  met alone but not together with rules 2 and 3 (a generic reason). `min_per_class.met` is then false.
+- **Bad input.** A negative N, or one that is not an integer, exits with code 2, like the other bad options.
+- The option does not change which candidates are built, admitted or ranked.
+
 ### Voltage class of each source (`lv_kv`)
 
 **What `lv_kv` means.** `lv_kv` is the line-line secondary voltage, in kV, of the system the network of a
