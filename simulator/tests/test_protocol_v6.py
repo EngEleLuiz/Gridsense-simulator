@@ -410,7 +410,8 @@ def _mutations() -> dict[str, Any]:
         d["feeders"]["selection_rule"] = "<OWNER: deterministic selection rule of checklist item A8b>"
 
     def placeholder_in_a_run(d: dict) -> None:
-        d["groups"][0]["runs"][0]["estimate_min"] = "<OWNER: estimate_min from a timing run>"
+        runs = d["runs"] if d.get("runs") else d["groups"][0]["runs"]
+        runs[0]["estimate_min"] = "<OWNER: estimate_min from a timing run>"
 
     def sha_field(d: dict) -> None:
         d["sha256"] = "0" * 64
