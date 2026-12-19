@@ -109,6 +109,15 @@ def test_selection_does_not_depend_on_row_order() -> None:
         assert ps.dump_json(manifest_of(ps.select_panel(shuffled, given_four()))) == base
 
 
+def test_same_cod_id_in_two_distributors_is_ordered_by_distributor_whatever_the_row_order() -> None:
+    a, b = net("D1", "SHARED", "A-S"), net("D2", "SHARED", "A-S")
+    assert [r.distributor for r in ps.hash_order(SEED, [b, a])] == ["D1", "D2"]
+    quotas = {**dict.fromkeys(ps.CELLS, 0), "A-S": 1}
+    for rows in ([a, b], [b, a]):
+        sel = ps.select_panel(rows, [], quotas=quotas, steps=1)
+        assert (sel.picks[0]["distributor"], sel.picks[0]["cod_id"]) == ("D1", "SHARED")
+
+
 def test_duplicate_network_keys_are_refused() -> None:
     with pytest.raises(ps.SelectionInputError, match="repeats"):
         ps.select_panel([net("D1", "X"), net("D1", "X")], [])
