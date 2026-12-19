@@ -396,16 +396,46 @@ def test_forbidden_keys_are_refused_when_the_manifest_is_built() -> None:
         ps.build_manifest(sel, [{"label": "s", "coordinates": "x"}])
 
 
-def test_descriptor_ranges_are_computed_only_when_descriptors_are_supplied() -> None:
-    pop = [r if r.cod_id != "A-S-0" else net(r.distributor, r.cod_id, "A-S", descriptors={"n_buses": 12.0})
-           for r in population(per_cell=6)]
-    sel = ps.select_panel(pop, [], quotas={**dict.fromkeys(ps.CELLS, 0), "A-S": 4}, steps=4)
-    first = [p["cod_id"] for p in sel.picks]
+def test_descriptor_ranges_come_from_the_supplied_descriptors_and_skip_non_numeric_entries() -> None:
+    sel = ps.select_panel(population(per_cell=6), [], quotas={**dict.fromkeys(ps.CELLS, 0), "A-S": 3}, steps=3)
+    keys = [(p["distributor"], p["cod_id"]) for p in sel.picks]
+    desc = {keys[0]: {"n_bus": 12.0, "radial": True, "notes": ["x"], "origin": "o"},
+            keys[1]: {"n_bus": 30, "vmin": 0.93}, keys[2]: None}
+    m = ps.build_manifest(sel, [], descriptors=desc)
+    dr = m["descriptor_ranges"]
+    assert dr["status"] == "computed" and dr["n_networks"] == 2 and dr["n_failed"] == 1
+    assert dr["ranges"] == {"n_bus": {"min": 12.0, "max": 30.0, "n": 2}, "vmin": {"min": 0.93, "max": 0.93, "n": 1}}
+    none = ps.build_manifest(sel, [], descriptors={}, descriptors_unavailable_reason="why not")["descriptor_ranges"]
+    assert none["status"] == "not_available" and none["reason"] == "why not"
+
+
+def test_manifest_declares_the_g6_dependence_on_the_hosting_capacity_search() -> None:
+    m = manifest_of(ps.select_panel(population(), given_four()))
+    note = m["g6_hosting_capacity_note"]
+    assert m["g6_depends_on_hosting_capacity_search"] is True
+    assert note == ps.G6_HOSTING_CAPACITY_NOTE and note in m["limitations"]
+    for part in ("two solvers", "hosting-capacity search of the converted network", "pass/fail and max abs dV",
+                 "never a hosting-capacity value or result file", "solver disagreement, not a capacity outcome"):
+        assert part in note
+    assert m["cross_check"]["tolerance_pu"] == 1e-3
+    g6 = [c for c in m["conventions"] if c["id"] == "G6_tolerance"][0]
+    assert "fixed by the owner" in g6["basis"] and "DEV-22" not in g6["basis"]
+
+
+def test_quota_shortfall_is_declared_with_the_real_given_networks() -> None:
+    ref = cli.load_reference(REPO / "data-manifests" / "shortlist.json")
+    given = cli.load_given(None, ref)
+    pop = [net("Neoenergia Elektro" if i % 2 else "Mux Energia", r.cod_id, r.cod_id[:3], source="s")
+           for i, r in enumerate(population(per_cell=6))]
+    sel = ps.select_panel(pop, given)
     m = manifest_of(sel)
-    if "A-S-0" in first:
-        assert m["descriptor_ranges"]["ranges"]["n_buses"] == {"min": 12.0, "max": 12.0, "n": 1}
-    else:
-        assert m["descriptor_ranges"]["status"] == "not_available"
+    assert m["quota_shortfall"] == {"B-M": 1} and m["complete"] is True and m["unmet_deficits"] == {}
+    assert any(t.startswith("QUOTA SHORTFALL: B-M 1") and "A-L +1" in t for t in m["limitations"])
+    report = ps.render_report(m)
+    assert report.splitlines()[2].startswith("**QUOTA SHORTFALL: B-M 1")
+    assert ps.SKIPPED_CELL_STATEMENT in report
+    assert ps.build_manifest(ps.select_panel(pop, [], quotas={**dict.fromkeys(ps.CELLS, 0), "A-S": 1}),
+                             [])["quota_shortfall"] == {}
 
 
 # --- result-blind guard ------------------------------------------------------------------------------------------------
@@ -436,9 +466,13 @@ def test_committed_draft_row_is_the_placeholder_rendering_and_is_free_of_decimal
     committed = (REPO / "docs" / "drafts" / "deviation-row-br-selection.md").read_text(encoding="utf-8")
     assert committed == ps.render_draft_row(None)
     row = [ln for ln in committed.splitlines() if ln.startswith("| DEV-<n>")][0]
-    assert row.count(ps.PLACEHOLDER) == 5 and len(row.split(" | ")) == 5
+    assert row.count(ps.PLACEHOLDER) == 6 and len(row.split(" | ")) == 5
     assert not re.search(r"\d\.\d", row) and committed.isascii()
     assert "gridsense-v7-br-2026-12-19" in row and "design choice" in row and "unchanged" in row
+    assert "a cell without an eligible network is skipped and the step goes to the next largest deficit" in row
+    assert "reads only pass or fail and the maximum absolute voltage difference, never a hosting-capacity value or "\
+        "a result file" in row
+    assert "never based on a hosting-capacity result" not in row and "cannot see a hosting-capacity" not in row
 
 
 def test_filled_draft_row_has_the_realised_counts() -> None:
@@ -584,3 +618,49 @@ def test_opendss_adapter_reads_only_status_and_deviation(monkeypatch) -> None:
     check = cli.make_technical_check(SimpleNamespace(build=lambda f: (object(), object())),
                                      lambda n, r, label: ("ok", 1e-3))
     assert check(net("D1", "x")).ok is True                               # the tolerance is inclusive
+
+
+def test_script_computes_descriptor_ranges_with_an_injected_describer_and_with_the_real_one(tmp_path) -> None:
+    p = _setup(tmp_path)
+    seen = []
+
+    def fake(net, meta):
+        seen.append(meta)
+        return {"n_bus": 7.0, "notes": []}
+
+    assert cli.main(_argv(p, "--skip-cross-check"), describe=fake) == 1
+    m = json.loads(p["manifest"].read_text(encoding="utf-8"))
+    assert m["descriptor_ranges"]["ranges"] == {"n_bus": {"min": 7.0, "max": 7.0, "n": 1}}
+    assert seen[0]["origin"] == "bdgd_converter" and seen[0]["consumer_basis"] == "consumer_unit"
+    assert seen[0]["nominal_voltage_v"] == pytest.approx(380.0)
+    assert "characterization_module" not in m["build_inputs"]
+    assert cli.main(_argv(p, "--skip-cross-check")) == 1                        # the real describe_network
+    real = json.loads(p["manifest"].read_text(encoding="utf-8"))["descriptor_ranges"]
+    assert real["status"] == "computed" and real["n_networks"] == 1 and real["ranges"]
+    assert cli.main(_argv(p, "--skip-cross-check", "--skip-descriptors")) == 1
+    skipped = json.loads(p["manifest"].read_text(encoding="utf-8"))["descriptor_ranges"]
+    assert skipped["status"] == "not_available" and "skip-descriptors" in skipped["reason"]
+
+
+def test_an_exception_inside_one_cross_check_is_a_logged_technical_failure(tmp_path) -> None:
+    p = _setup(tmp_path)
+
+    def crashing(net, report, label):
+        raise RuntimeError("solver exploded")
+
+    assert cli.main(_argv(p, "--skip-descriptors"), cross_check=crashing) == 1
+    m = json.loads(p["manifest"].read_text(encoding="utf-8"))
+    assert [(r["cod_id"], r["reason"]) for r in m["replacements"]] == [("T1", "G6_cross_check_failure")]
+    assert "exploded" not in p["manifest"].read_text(encoding="utf-8")
+
+
+def test_failure_to_load_opendss_and_unexpected_errors_exit_2_not_1(tmp_path, monkeypatch) -> None:
+    p = _setup(tmp_path)
+    monkeypatch.setitem(sys.modules, "validate_bdgd_against_opendss", None)       # import raises ImportError
+    assert cli.main(_argv(p, "--skip-descriptors")) == 2
+
+    def boom(args, cross_check=None, describe=None):
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(cli, "run", boom)
+    assert cli.main(_argv(p, "--skip-cross-check")) == 2
