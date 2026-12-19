@@ -1,0 +1,30 @@
+{
+  "source_id": "ieee_european_lv",
+  "title": "IEEE European LV test feeder",
+  "owner": "IEEE PES Distribution System Analysis Subcommittee",
+  "url": null,
+  "doi": null,
+  "retrieved_on": null,
+  "version": "pandapower 3.5.4 (network shipped with pandapower)",
+  "licence_name": null,
+  "licence_url": null,
+  "licence_status": "not_found",
+  "attribution_text": "IEEE PES Distribution System Analysis Subcommittee, European Low Voltage Test Feeder (2015); as implemented in pandapower.",
+  "share_alike": "unknown",
+  "redistribution_in_repository": "not_allowed",
+  "files": [],
+  "expected": {
+    "ieee_european_lv_offpeak": {
+      "lv_buses": 906,
+      "lines": 905,
+      "loads": 55,
+      "transformer_kva": 800.000011920929
+    },
+    "ieee_european_lv_onpeak": {
+      "lv_buses": 906,
+      "lines": 905,
+      "loads": 55,
+      "transformer_kva": 800.000011920929
+    }
+  }
+}

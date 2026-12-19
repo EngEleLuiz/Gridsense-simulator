@@ -14,7 +14,8 @@ dependencies = [
 dev = [
     "pytest>=7.0",
     "pyarrow>=14",
-    "pyyaml>=6",      # provenance tables (docs/characterization), gridsense_sim.characterization
+    "pyyaml>=6",
+    "openpyxl>=3.1",  # the synthetic XLSX of the Porto loader test      # provenance tables (docs/characterization), gridsense_sim.characterization
     "pyogrio>=0.7",   # the .gdb tests of the BDGD loader (tests/_bdgd_fixtures.py)
     "tomli>=1.1; python_version < '3.11'",  # scripts/freeze_environment.py; tomllib is stdlib from 3.11
 ]

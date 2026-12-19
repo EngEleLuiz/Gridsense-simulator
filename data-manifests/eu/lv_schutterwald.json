@@ -1,0 +1,25 @@
+{
+  "source_id": "lv_schutterwald",
+  "title": "LV grid of Schutterwald",
+  "owner": null,
+  "url": null,
+  "doi": null,
+  "retrieved_on": null,
+  "version": "pandapower 3.5.4 (network shipped with pandapower)",
+  "licence_name": null,
+  "licence_url": null,
+  "licence_status": "not_found",
+  "attribution_text": "pandapower network 'lv_schutterwald' (Thurner et al. 2018, pandapower: IEEE TPWRS 33(6)); original grid data from the municipality's utility [source to verify].",
+  "share_alike": "unknown",
+  "redistribution_in_repository": "not_allowed",
+  "files": [],
+  "expected": {
+    "lv_schutterwald": {
+      "lv_buses": 2926,
+      "lines": 3000,
+      "loads": 1506,
+      "transformer_kva": null
+    }
+  },
+  "notes": "14 transformers: transformer_kva is null. Original data owner not confirmed."
+}

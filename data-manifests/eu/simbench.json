@@ -1,0 +1,124 @@
+{
+  "source_id": "simbench",
+  "title": "SimBench benchmark data set (LV grids 1-LV-rural1, rural2, rural3, semiurb4, semiurb5, urban6, scenario 0)",
+  "owner": "SimBench project partners (see https://simbench.de)",
+  "url": "https://simbench.de",
+  "doi": "10.3390/en13123290",
+  "retrieved_on": "2026-12-19",
+  "version": "simbench 1.6.3 (pip); doi is the data-set paper",
+  "licence_name": "Open Database License (ODbL) 1.0",
+  "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "licence_status": "stated_open",
+  "attribution_text": "Meinecke, S. et al. (2020). SimBench - A Benchmark Dataset of Electric Power Systems to Compare Innovative Solutions Based on Power Flow Analysis. Energies 13(12), 3290. doi:10.3390/en13123290. SimBench data are licensed under ODbL 1.0.",
+  "share_alike": true,
+  "redistribution_in_repository": "allowed",
+  "files": [
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Coordinates.csv",
+      "sha256": "3f24db7f4d58543d67c460995291b5760c2a0d937b86ceb6b9d91a3da4f23aa0"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/ExternalNet.csv",
+      "sha256": "5c3cca5f8f2f2494642ff9d6c6e1ba32a5d6d61941b469714a9af01dd777de1d"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Line.csv",
+      "sha256": "ab55c0a74e17bd8a0a416f84da67b79594d6cdffc61a78e904a5d676ba07ec13"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/LineType.csv",
+      "sha256": "5397304a8dd2f2edf01063c7581a66d12532dd79355b9e74f9ce990ff00ffbee"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Load.csv",
+      "sha256": "6823f650cc32a44734ac2861344311928b0c8973af3d7fb24d2736d24da3568e"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/LoadProfile.csv",
+      "sha256": "382a19641b27d304b469f4c06f6f7cce8a70e33227d2d76c9f571ce1a77432b8"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Measurement.csv",
+      "sha256": "275b0c485efcbddb92b47cceb3376466e2b0bd69280d18c9def71f6565637c4c"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Node.csv",
+      "sha256": "a47e8ef775bbd420ba7f3c59789197a036d6d7d06a8751966b87bfcaf707954c"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/PowerPlant.csv",
+      "sha256": "055bf6818a3bf102b49f4ab4478db04f27d54c53ae744a966c4ba3a20310fb8a"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/PowerPlantProfile.csv",
+      "sha256": "5f3e42e576e79c0fb4befe269c15409c53a4ff195e6b1a6ab5eff019c8505708"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/RES.csv",
+      "sha256": "53eab235459f768efca1bf899d8462aaaa2bc60ca26ca4ba3c12e5e4fd0ab028"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/RESProfile.csv",
+      "sha256": "aa817cf34998e9d648cbad219824e5f4e7bdfa4bf6b386fd08bb6e9157f7cbeb"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/StudyCases.csv",
+      "sha256": "834d518fb2408555e0f88f3c8a0431ea73515f21a1dc8edafcaad88b9d89808d"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Substation.csv",
+      "sha256": "3ff21e640b005b709b66aafcabc2c2c2bcc3bb175bbdee945f5bab06ee250d8d"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Switch.csv",
+      "sha256": "e380a71f354243ae336a96ccf2b3cad832fe101a957a39c75231730ca8fbde22"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/Transformer.csv",
+      "sha256": "fa10e4fc0981a481bd0d04bcf4c1953ded66834a86e06c474573f2c40c4329e2"
+    },
+    {
+      "path": "simbench/networks/1-complete_data-mixed-all-0-sw/TransformerType.csv",
+      "sha256": "a7834ecce3d670d652fec12a436f7930f12609a49fb483d0436275525e0b6f4d"
+    }
+  ],
+  "expected": {
+    "simbench_lv_rural1": {
+      "lv_buses": 14,
+      "lines": 13,
+      "loads": 13,
+      "transformer_kva": 160.0
+    },
+    "simbench_lv_semiurb4": {
+      "lv_buses": 43,
+      "lines": 42,
+      "loads": 41,
+      "transformer_kva": 400.0
+    },
+    "simbench_lv_urban6": {
+      "lv_buses": 58,
+      "lines": 57,
+      "loads": 111,
+      "transformer_kva": 630.0
+    },
+    "simbench_lv_rural2": {
+      "lv_buses": 96,
+      "lines": 95,
+      "loads": 99,
+      "transformer_kva": 250.0
+    },
+    "simbench_lv_rural3": {
+      "lv_buses": 128,
+      "lines": 127,
+      "loads": 118,
+      "transformer_kva": 400.0
+    },
+    "simbench_lv_semiurb5": {
+      "lv_buses": 110,
+      "lines": 109,
+      "loads": 104,
+      "transformer_kva": 630.0
+    }
+  },
+  "notes": "Files hashed are the csv tables of the package data set the grids are extracted from (the --no_sw variants are derived from it by the package). Redistribution is allowed by the licence under share-alike and attribution, but no SimBench data is committed to this repository: the package is installed with pip. Counts: LV buses are buses below 1 kV."
+}
