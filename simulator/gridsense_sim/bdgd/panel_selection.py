@@ -10,6 +10,12 @@ by an injectable provider) and the parameters of :func:`select_panel`. This modu
 hosting-capacity code and has no argument through which a result could enter. The pick-time technical check
 is an injected callable that may only say "ok" or "technical failure" (conversion or cross-check).
 
+Declared dependence of G6 (``G6_HOSTING_CAPACITY_NOTE``): the existing OpenDSS cross-check compares two solvers at
+states that the hosting-capacity search of the converted network places (no PV, PV at the capacity found, PV 20
+percent above it), so running it involves such a search. The selection reads only pass or fail and the maximum
+absolute voltage difference, never a hosting-capacity value or a result file, and the technical failure it
+reacts to is solver disagreement, not a capacity outcome. The gate is the one the owner fixed; it is not changed.
+
 Gates, in this order; a network is excluded at the FIRST gate it fails and counted under that reason:
 
 * G1 the shortlisting checks of ``docs/BDGD.md``: unique transformer id, no node shared with another
@@ -114,7 +120,7 @@ CONVENTIONS: tuple[dict, ...] = (
     {"id": "size_classes", "value": {"S_max_kva": SIZE_S_MAX_KVA, "M_max_kva": SIZE_M_MAX_KVA}, "unit": "kVA",
      "basis": "owner design choice of the stratification", "to_verify": False},
     {"id": "G6_tolerance", "value": CROSS_CHECK_TOLERANCE_PU, "unit": "pu",
-     "basis": "tolerance on max_abs_dv_pu recorded in DEV-22 (docs/VALIDATION.md)", "to_verify": False},
+     "basis": "fixed by the owner for this rule; the draft deviation row records it", "to_verify": False},
 )
 GATE_DEFINITIONS = {
     "G1": "unique transformer id; no node shared with a segment of another transformer; connected graph "
@@ -129,9 +135,16 @@ GATE_DEFINITIONS = {
           "at 220 V line-line (220/127 V) or system B at 380 V line-line (380/220 V), other voltages excluded",
     "G6": "OpenDSS cross-check passes at the tolerance on max_abs_dv_pu, applied lazily at pick time",
 }
+G6_HOSTING_CAPACITY_NOTE = (
+    "The G6 cross-check compares two solvers at states placed by the hosting-capacity search of the converted "
+    "network; the selection reads only pass/fail and max abs dV, never a hosting-capacity value or result file, "
+    "and the technical failure it reacts to is solver disagreement, not a capacity outcome.")
+SKIPPED_CELL_STATEMENT = ("A cell without an eligible network is skipped and the step goes to the next largest "
+                          "deficit.")
 RESULT_BLIND_STATEMENT = (
     "The selection reads no result file and imports no hosting-capacity code. Its inputs are the population "
-    "provider and the parameters recorded here; no replacement is ever based on a hosting-capacity result.")
+    "provider and the parameters recorded here; no replacement is based on a hosting-capacity value or a result "
+    "file. " + G6_HOSTING_CAPACITY_NOTE)
 
 
 class SelectionInputError(ValueError):
@@ -518,23 +531,39 @@ def assert_no_forbidden_keys(obj: object, path: str = "$") -> None:
             assert_no_forbidden_keys(value, f"{path}[{i}]")
 
 
-def _descriptor_ranges(sel: PanelSelection, panel_keys: set[tuple[str, str]]) -> dict:
-    members = [r for r in sel.records if r.key in panel_keys and r.descriptors]
+def _numeric(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(value):
+        return None
+    return float(value)
+
+
+def _descriptor_ranges(sel: PanelSelection, panel_keys: set[tuple[str, str]],
+                       descriptors: Mapping[tuple[str, str], Mapping | None] | None, reason: str | None) -> dict:
+    """Min and max of every numeric descriptor over the panel networks that have one.
+
+    ``descriptors`` maps (distributor, cod_id) to the dict of ``describe_network`` (None: it failed). Without it
+    the descriptors carried by the facts are used. Non-numeric entries (notes, flags, labels) are skipped.
+    """
+    if descriptors is None:
+        descriptors = {r.key: r.descriptors for r in sel.records if r.key in panel_keys and r.descriptors}
+    members = {k: d for k, d in descriptors.items() if d}
+    failed = sum(1 for d in descriptors.values() if not d)
     if not members:
-        return {"status": "not_available",
-                "reason": "no network characterization module is present in this repository, or no descriptor "
-                          "was supplied by the provider",
-                "n_networks": 0, "ranges": {}}
-    names = sorted({k for r in members for k in (r.descriptors or {})})
+        return {"status": "not_available", "n_networks": 0, "n_failed": failed, "ranges": {},
+                "reason": reason or "no descriptor was supplied by the provider"}
+    names = sorted({k for d in members.values() for k, v in d.items() if _numeric(v) is not None})
     ranges = {}
     for name in names:
-        values = [float(r.descriptors[name]) for r in members if r.descriptors and name in r.descriptors]
+        values = [v for v in (_numeric(d.get(name)) for d in members.values()) if v is not None]
         ranges[name] = {"min": min(values), "max": max(values), "n": len(values)}
-    return {"status": "computed", "reason": None, "n_networks": len(members), "ranges": ranges}
+    return {"status": "computed", "reason": None, "n_networks": len(members), "n_failed": failed,
+            "ranges": ranges}
 
 
 def build_manifest(sel: PanelSelection, sources: Sequence[Mapping], *, extra_limitations: Sequence[str] = (),
-                   build_inputs: Mapping | None = None) -> dict:
+                   build_inputs: Mapping | None = None,
+                   descriptors: Mapping[tuple[str, str], Mapping | None] | None = None,
+                   descriptors_unavailable_reason: str | None = None) -> dict:
     """The selection manifest: deterministic content (no timestamp), identifiers and hashes only."""
     reason_counts = Counter(o.reason for o in sel.outcomes.values() if o.reason)
     by_reason = {code: int(reason_counts.get(code, 0)) for code in REASONS}
@@ -582,6 +611,14 @@ def build_manifest(sel: PanelSelection, sources: Sequence[Mapping], *, extra_lim
     if sel.cap["limitation"]:
         limitations.append(sel.cap["limitation"])
     unmet = {c: v["unmet_no_eligible_network"] for c, v in cells.items() if v["unmet_no_eligible_network"]}
+    shortfall = {c: v["not_filled_step_budget"] for c, v in cells.items() if v["not_filled_step_budget"]}
+    if shortfall:
+        limitations.append(
+            "QUOTA SHORTFALL: " + ", ".join(f"{c} {n}" for c, n in shortfall.items()) + " not filled because the "
+            f"{sel.steps} steps ran out (the given networks overfill: "
+            + (", ".join(f"{c} +{v['over_quota']}" for c, v in cells.items() if v["over_quota"]) or "none")
+            + "); the exit code stays 0")
+    limitations.append(G6_HOSTING_CAPACITY_NOTE)
     manifest = {
         "manifest_version": MANIFEST_VERSION, "rule": RULE_ID, "seed": sel.seed,
         "hash_string_format": HASH_STRING_FORMAT, "hash_algorithm": HASH_ALGORITHM,
@@ -610,9 +647,12 @@ def build_manifest(sel: PanelSelection, sources: Sequence[Mapping], *, extra_lim
         "selected": list(sel.picks), "replacements": list(sel.replacements),
         "skipped_cells": list(sel.skipped_cells), "unmet_deficits": unmet,
         "complete": sel.complete,
+        "quota_shortfall": shortfall,
         "cross_check": {"applied": sel.cross_check_applied, "tolerance_pu": CROSS_CHECK_TOLERANCE_PU,
                         "scope": "max_abs_dv_pu of the existing cross-check; only its status and this number are used"},
-        "descriptor_ranges": _descriptor_ranges(sel, panel_keys),
+        "g6_depends_on_hosting_capacity_search": True,
+        "g6_hosting_capacity_note": G6_HOSTING_CAPACITY_NOTE,
+        "descriptor_ranges": _descriptor_ranges(sel, panel_keys, descriptors, descriptors_unavailable_reason),
         "declared_delimitations": declared_delimitations(by_reason, ungated),
         "limitations": limitations,
     }
@@ -648,7 +688,11 @@ def render_report(manifest: Mapping) -> str:
              f"Seed: `{m['seed']}`. Hash string: `{m['hash_string_format']}`. Status: "
              f"{'complete' if m['complete'] else 'INCOMPLETE (unmet deficit)'}.", "",
              "The quotas are a design choice of the panel, not a population statistic. The four given networks "
-             "are unchanged and count toward their cells.", ""]
+             "are unchanged and count toward their cells. " + SKIPPED_CELL_STATEMENT, ""]
+    if m["quota_shortfall"]:
+        lines[2:2] = ["**QUOTA SHORTFALL: " + ", ".join(f"{c} {n}" for c, n in m["quota_shortfall"].items())
+                      + f" not filled because the {m['steps']} steps ran out; the given networks overfill other "
+                      "cells. The exit code stays 0.**", ""]
     if m["limitations"]:
         lines += ["## Limitations", ""] + [f"- {t}" for t in m["limitations"]] + [""]
     lines += ["## Counts per cell", "",
@@ -706,11 +750,12 @@ def render_draft_row(manifest: Mapping | None = None) -> str:
     decimal number, so the traceability checker (``--strict-tables``) has nothing to tag in it.
     """
     if manifest is None:
-        pop = elig = replaced = unmet = picked = PLACEHOLDER
+        pop = elig = replaced = unmet = picked = short = PLACEHOLDER
     else:
         pop, elig = str(manifest["population"]["networks"]), str(manifest["population"]["passed_g1_to_g5"])
         replaced, unmet = str(len(manifest["replacements"])), (
             ", ".join(f"{c} {n}" for c, n in manifest["unmet_deficits"].items()) or "none")
+        short = ", ".join(f"{c} {n}" for c, n in manifest["quota_shortfall"].items()) or "none"
         picked = ", ".join(f"{p['cell']} {p['distributor']} {p['cod_id']}" for p in manifest["selected"]) or "none"
     what = (
         "Selection rule R-BR-10 for the six Brazilian low-voltage networks that complete the ten-network panel, "
@@ -730,17 +775,22 @@ def render_draft_row(manifest: Mapping | None = None) -> str:
         "statistic. The four networks of protocol v6 (GUA04263 and RIC08441 of Neoenergia Elektro at 220 V, 1_156 "
         "and 1_43 of Mux Energia at 380 V) are unchanged and count toward their cells (A-L, A-L, B-L, B-M). The "
         "six largest deficits are filled one network per step in the cell order A-S, A-M, A-L, B-S, B-M, B-L, "
-        "recomputing the deficits after each pick; within a cell the candidates are ordered by the SHA-256 hex "
+        "recomputing the deficits after each pick (a cell without an eligible network is skipped and the step goes to "
+        "the next largest deficit; a deficit left by the step budget is reported as a quota shortfall); within a cell the candidates are ordered by the SHA-256 hex "
         f"digest of the string seed, a vertical bar and COD_ID, with seed {DEFAULT_SEED}. A cap of "
         f"{DEFAULT_MAX_PER_DISTRIBUTOR} networks per distributor applies when at least {MIN_DISTRIBUTORS_FOR_CAP} "
         "distributors are present among the networks that pass G1 to G5, otherwise it is disabled and the "
         "limitation is recorded. A replacement is allowed only for a technical failure after selection "
         "(conversion or cross-check), takes the next network of the same cell in hash order, and is logged with "
-        f"its reason; it is never based on a hosting-capacity result. Realised: {pop} networks in the "
-        f"population, {elig} after G1 to G5, selected: {picked}; replacements: {replaced}; unmet deficits: {unmet}")
+        "its reason. G6 is the existing cross-check, which compares two solvers at states placed by the "
+        "hosting-capacity search of the converted network; the selection reads only pass or fail and the maximum "
+        "absolute voltage difference, never a hosting-capacity value or a result file, and a replacement reacts "
+        "to solver disagreement or a conversion failure, not to a capacity outcome. Realised: "
+        f"{pop} networks in the population, {elig} after G1 to G5, selected: {picked}; replacements: {replaced}; "
+        f"unmet deficits: {unmet}; quota shortfall: {short}")
     why = ("checklist A8b and A9: the extra Brazilian networks must be fixed by a rule that is committed before "
-           "any result on them and that cannot see a hosting-capacity value, so no network can be chosen or "
-           "dropped because of an outcome")
+           "any result on them and that reads no hosting-capacity value and no result file, so no network can be "
+           "chosen or dropped because of an outcome")
     effect = ("none; no protocol-v*.json, no provenance/ file, no earlier row, no frozen H-BR text and no "
               "existing file of data-manifests/ is edited, and the four given networks are unchanged")
     return ("# Draft deviation-log row for the R-BR-10 selection\n\n"

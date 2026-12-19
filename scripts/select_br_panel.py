@@ -12,6 +12,15 @@ pick-time check:
   passes G1 and G2 (this is the expensive part of a run on a full release; no timing was measured);
 * G6 is the existing OpenDSS cross-check (``scripts/validate_bdgd_against_opendss.py``, imported lazily), applied
   only to the candidates the selection asks for. Only its status and ``max_abs_dv_pu`` are used.
+  Declared dependence: that cross-check compares two solvers at states placed by the hosting-capacity search of
+  the converted network (no PV, PV at the capacity found, PV 20 percent above it). The selection reads only pass or
+  fail and the maximum absolute voltage difference, never a hosting-capacity value or a result file, and the
+  technical failure it reacts to is solver disagreement, not a capacity outcome. The gate is the one the owner
+  fixed; a stricter variant on the no-PV state alone is possible (``states["no_pv"]["max_abs_dv_pu"]`` of the
+  row) but is not implemented.
+* the realised descriptor ranges come from ``gridsense_sim.descriptors.describe_network`` run on the rebuilt
+  network of each panel member (the selected networks and the given networks found in the population); this
+  needs one more read of each release (``--skip-descriptors`` leaves the field "not_available").
 
 Sources file: the format of ``scripts/bdgd_shortlist.py`` (JSON list of label, distributor, edition, date, path).
 Given networks (``--given``): a JSON list of ``{"distributor", "cod_id", "lv_kv", "rated_kva"}``; by default the
@@ -309,12 +318,49 @@ def make_technical_check(builder: PickBuilder, cross_check: CrossCheck | None,
             return TechnicalOutcome(False, "conversion", note=str(exc))
         if cross_check is None:
             return TechnicalOutcome(True)
-        status, dv = cross_check(net, report, facts.source)
+        try:
+            status, dv = cross_check(net, report, facts.source)
+        except Exception as exc:     # one candidate's solver failure is a technical failure, not a crash
+            print(f"  G6 {facts.distributor} {facts.cod_id}: cross-check raised {type(exc).__name__}: {exc}",
+                  file=sys.stderr)
+            return TechnicalOutcome(False, "cross_check", note=type(exc).__name__)
         if status != "ok" or dv is None or not dv <= tolerance:
             return TechnicalOutcome(False, "cross_check", None if dv is None else float(dv), note=status)
         return TechnicalOutcome(True, None, float(dv))
 
     return check
+
+
+# --- realised descriptors -----------------------------------------------------------------------------------------
+
+BDGD_ORIGIN = "bdgd_converter"
+Describe = Callable[[object, dict], dict]
+
+
+def describe_with_module(net, meta: dict) -> dict:
+    """``gridsense_sim.descriptors.describe_network``, imported lazily."""
+    from gridsense_sim.descriptors import describe_network
+    return describe_network(net, meta)
+
+
+def collect_descriptors(builder: PickBuilder, panel: list[NetworkFacts], describe: Describe) -> dict:
+    """Descriptors of the panel networks found in the population: key -> dict, or None when one failed.
+
+    Networks are rebuilt release by release (the builder keeps one release in memory). The descriptor call
+    is optional and never changes the selection.
+    """
+    out: dict = {}
+    for facts in sorted(panel, key=lambda f: (f.source, f.cod_id)):
+        try:
+            net, _ = builder.build(facts)
+            meta = {"origin": BDGD_ORIGIN, "nominal_voltage_v": float(net.trafo["vn_lv_kv"].iloc[0]) * 1000.0,
+                    "consumer_basis": "consumer_unit",
+                    "source_setpoint_pu": float(net.ext_grid["vm_pu"].iloc[0]) if len(net.ext_grid) else 1.0}
+            out[facts.key] = describe(net, meta)
+        except ValueError as exc:
+            print(f"  descriptors of {facts.distributor} {facts.cod_id} not computed: {exc}", file=sys.stderr)
+            out[facts.key] = None
+    return out
 
 
 # --- command line -------------------------------------------------------------------------------------------------
@@ -338,6 +384,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--out-report", required=True, help="Stratum report (markdown).")
     p.add_argument("--out-draft-row", default=None,
                    help="Optional: the draft deviation-log row filled from the manifest.")
+    p.add_argument("--skip-descriptors", action="store_true",
+                   help="Do not compute the realised descriptor ranges (saves one more read of each release).")
     p.add_argument("--skip-cross-check", action="store_true",
                    help="Do not apply gate G6 (OpenDSS). Recorded as a limitation in the manifest and the report. "
                         "Without this flag the cross-check always runs and its absence is an error.")
@@ -353,7 +401,7 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def run(args: argparse.Namespace, cross_check: CrossCheck | None = None) -> int:
+def run(args: argparse.Namespace, cross_check: CrossCheck | None = None, describe: Describe | None = None) -> int:
     sources = sl.load_sources(Path(args.sources), "distributor")
     ref = load_reference(Path(args.manifest_ref))
     source_records = verify_sources(sources, ref)
@@ -361,13 +409,19 @@ def run(args: argparse.Namespace, cross_check: CrossCheck | None = None) -> int:
     check_fn: CrossCheck | None = None
     if not args.skip_cross_check:
         if cross_check is None:
-            import validate_bdgd_against_opendss as v
-            if not v.opendss_available():
+            try:
+                import validate_bdgd_against_opendss as v
+                available = v.opendss_available()
+                cross_check = opendss_cross_check(args.load_scale) if available else None
+            except Exception as exc:                     # OpenDSS or its solvers cannot be loaded at all
+                raise SelectionInputError(
+                    f"the OpenDSS cross-check cannot be loaded ({type(exc).__name__}: {exc}); fix the installation "
+                    "or pass --skip-cross-check, which is recorded as a limitation.") from exc
+            if cross_check is None:
                 raise SelectionInputError(
                     "OpenDSS is not available, so gate G6 cannot run: install it (see scripts/"
                     "validate_against_opendss.py for the hint) or pass --skip-cross-check, which is recorded as a "
                     "limitation.")
-            cross_check = opendss_cross_check(args.load_scale)
         check_fn = cross_check
     population: list[NetworkFacts] = []
     for src in sources:                                       # one release in memory at a time
@@ -382,9 +436,18 @@ def run(args: argparse.Namespace, cross_check: CrossCheck | None = None) -> int:
                              cross_check_applied=not args.skip_cross_check)
     inputs = {"manifest_ref": Path(args.manifest_ref).name, "mv_kv": args.mv_kv, "lv_kv_fallback": args.lv_kv,
               "load_factor": args.load_factor, "vk_percent": args.vk_percent, "vkr_percent": args.vkr_percent,
-              "power_factor": args.power_factor, "load_scale": args.load_scale,
-              "characterization_module": "absent: no network characterization module exists in this repository"}
-    manifest = build_manifest(selection, source_records, build_inputs=inputs)
+              "power_factor": args.power_factor, "load_scale": args.load_scale}
+    descriptors, why = None, None
+    if args.skip_descriptors:
+        why = "--skip-descriptors was given"
+    else:
+        by_key = {f.key: f for f in population}
+        panel = [by_key[k] for k in sorted({(p["distributor"], p["cod_id"]) for p in selection.picks}
+                                           | {g.key for g in selection.given}) if k in by_key]
+        descriptors = collect_descriptors(builder, panel, describe or describe_with_module)
+        why = "no panel network could be rebuilt and described"
+    manifest = build_manifest(selection, source_records, build_inputs=inputs, descriptors=descriptors,
+                              descriptors_unavailable_reason=why)
     for path, text in ((args.out_manifest, dump_json(manifest)), (args.out_report, render_report(manifest)),
                        *(((args.out_draft_row, render_draft_row(manifest)),) if args.out_draft_row else ())):
         out = Path(path)
@@ -398,12 +461,16 @@ def run(args: argparse.Namespace, cross_check: CrossCheck | None = None) -> int:
     return 0 if selection.complete else 1
 
 
-def main(argv: list[str] | None = None, *, cross_check: CrossCheck | None = None) -> int:
+def main(argv: list[str] | None = None, *, cross_check: CrossCheck | None = None,
+         describe: Describe | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
-        return run(args, cross_check)
+        return run(args, cross_check, describe)
     except (sl.ShortlistError, SelectionInputError, BdgdReadError, ValueError, OSError) as exc:
         print(f"error: {exc}", file=sys.stderr)
+        return 2
+    except Exception as exc:         # exit 1 means "incomplete selection", so a crash must not look like it
+        print(f"error: unexpected {type(exc).__name__}: {exc}", file=sys.stderr)
         return 2
 
 
