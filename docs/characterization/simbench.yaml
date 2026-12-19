@@ -1,0 +1,112 @@
+# Provenance table, one row per component. verified = classification confirmed in this repository's code;
+# to_verify = inferred from names or documentation, not confirmed. Schema: gridsense_sim.characterization.
+source_id: simbench
+description: SimBench LV grids simbench_lv_rural1, simbench_lv_semiurb4, simbench_lv_urban6 (loader networks._simbench,
+  optional package simbench).
+rows:
+- component: LV and MV buses
+  pandapower_element: bus
+  parameters_and_units: vn_kv [kV]
+  value_or_rule: bus voltages as set by the pandapower factory
+  source_reference: Meinecke et al. (2020), Energies 13(12), 3290, doi:10.3390/en13123290; gridsense_sim/networks.py
+  provenance_class: typical
+  basis: standard
+  source_version: simbench package as installed; codes 1-LV-rural1--0-sw, 1-LV-semiurb4--0-sw, 1-LV-urban6--0-sw;
+    dataset version not recorded
+  spatial_scope: German LV grids derived from real grid data per networks.py (not confirmed here)
+  validity_range: nominal voltages of the factory
+  bias_direction: neutral
+  sensitivity_flag: low
+  simplification: balanced positive-sequence buses
+  verification_status: to_verify
+- component: Lines
+  pandapower_element: line
+  parameters_and_units: length_km [km]; r_ohm_per_km, x_ohm_per_km [ohm/km]; c_nf_per_km [nF/km]; max_i_ka [kA]
+  value_or_rule: from the std_type catalogue of the factory (type cs = cable, ol = overhead) and the lengths it
+    sets
+  source_reference: Meinecke et al. (2020), Energies 13(12), 3290, doi:10.3390/en13123290; gridsense_sim/networks.py
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: simbench package as installed; codes 1-LV-rural1--0-sw, 1-LV-semiurb4--0-sw, 1-LV-urban6--0-sw;
+    dataset version not recorded
+  spatial_scope: German LV grids derived from real grid data per networks.py (not confirmed here)
+  validity_range: as in the source
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: positive-sequence; no temperature correction
+  verification_status: to_verify
+- component: Distribution transformer
+  pandapower_element: trafo
+  parameters_and_units: sn_mva [MVA]; vk_percent, vkr_percent [%]; tap data
+  value_or_rule: rating and impedance as set by the factory
+  source_reference: Meinecke et al. (2020), Energies 13(12), 3290, doi:10.3390/en13123290; gridsense_sim/networks.py
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: simbench package as installed; codes 1-LV-rural1--0-sw, 1-LV-semiurb4--0-sw, 1-LV-urban6--0-sw;
+    dataset version not recorded
+  spatial_scope: German LV grids derived from real grid data per networks.py (not confirmed here)
+  validity_range: as in the source
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: fixed tap unless stated
+  verification_status: to_verify
+- component: Source
+  pandapower_element: ext_grid
+  parameters_and_units: vm_pu [pu]
+  value_or_rule: voltage setpoint of the factory; infinite upstream (no short-circuit power given)
+  source_reference: Meinecke et al. (2020), Energies 13(12), 3290, doi:10.3390/en13123290; gridsense_sim/networks.py
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: simbench package as installed; codes 1-LV-rural1--0-sw, 1-LV-semiurb4--0-sw, 1-LV-urban6--0-sw;
+    dataset version not recorded
+  spatial_scope: German LV grids derived from real grid data per networks.py (not confirmed here)
+  validity_range: as set
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: infinite upstream bus
+  verification_status: to_verify
+- component: Loads
+  pandapower_element: load
+  parameters_and_units: p_mw [MW]; q_mvar [Mvar]; scaling [-]
+  value_or_rule: nominal demand of the factory network, taken as the peak case in the studies
+  source_reference: Meinecke et al. (2020), Energies 13(12), 3290, doi:10.3390/en13123290; gridsense_sim/networks.py
+  provenance_class: typical
+  basis: generated_archetype
+  source_version: simbench package as installed; codes 1-LV-rural1--0-sw, 1-LV-semiurb4--0-sw, 1-LV-urban6--0-sw;
+    dataset version not recorded
+  spatial_scope: German LV grids derived from real grid data per networks.py (not confirmed here)
+  validity_range: as in the source
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: no per-consumer metering behind the numbers
+  verification_status: to_verify
+- component: Existing PV
+  pandapower_element: sgen
+  parameters_and_units: p_mw [MW]
+  value_or_rule: SimBench grids ship with PV; make_network drops every sgen by default (existing_pv='remove'), and
+    keeps them with existing_pv='keep'
+  source_reference: gridsense_sim/networks.py make_network
+  provenance_class: typical
+  basis: generated_archetype
+  source_version: simbench package as installed
+  spatial_scope: per network
+  validity_range: policy remove or keep
+  bias_direction: unknown
+  sensitivity_flag: medium
+  simplification: removal makes capacities comparable across networks; keep measures additional PV
+  verification_status: to_verify
+- component: Line and transformer switches
+  pandapower_element: switch
+  parameters_and_units: closed [bool]; et = l or t
+  value_or_rule: line and transformer switches of the dataset, all closed in the default case; the descriptors exclude
+    a line whose line switch is open
+  source_reference: SimBench dataset
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: simbench package as installed
+  spatial_scope: per network
+  validity_range: closed state only
+  bias_direction: neutral
+  sensitivity_flag: low
+  simplification: closed switches are electrically transparent
+  verification_status: to_verify
