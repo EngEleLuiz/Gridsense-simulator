@@ -1,0 +1,244 @@
+# Provenance table, one row per component. verified = classification confirmed in this repository's code;
+# to_verify = inferred from names or documentation, not confirmed. Schema: gridsense_sim.characterization.
+source_id: bdgd_converter
+description: LV network of one BDGD distribution transformer as built by gridsense_sim.bdgd.builder.build_lv_network
+  (balanced positive-sequence equivalent). BDGD data itself is never committed; this table describes rules only.
+rows:
+- component: LV nodes
+  pandapower_element: bus
+  parameters_and_units: vn_kv [kV, line-line]
+  value_or_rule: vn_kv = BuildOptions.lv_kv (default 0.38); checked against TEN_LIN_SE of the transformer when its
+    secondary is three-phase, and a mismatch stops the build
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md; TEN_LIN_SE of the transformer
+    layer
+  provenance_class: measured
+  basis: register
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: 380/220 V and 220/127 V systems only for a PRODIST band
+  bias_direction: neutral
+  sensitivity_flag: high
+  simplification: nodes are PAC_1/PAC_2 identifiers renumbered; coordinates are not kept; no neutral or phase letters
+  verification_status: verified
+- component: MV source bus
+  pandapower_element: bus
+  parameters_and_units: vn_kv [kV, line-line]
+  value_or_rule: vn_kv = BuildOptions.mv_kv, mandatory (mv_kv > lv_kv)
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: any mv_kv above lv_kv
+  bias_direction: neutral
+  sensitivity_flag: low
+  simplification: the MV bus is only the transformer primary; it is not part of the LV graph
+  verification_status: verified
+- component: MV source
+  pandapower_element: ext_grid
+  parameters_and_units: vm_pu [pu of the MV bus]
+  value_or_rule: vm_pu = BuildOptions.source_vm_pu (default 1.0); no short-circuit power is set, so the upstream
+    is infinite
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: 0.9-1.1 pu in practice; the default 1.0 is not a measured tap-changer setpoint
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: 'infinite upstream bus (zero MV impedance): optimistic for short-circuit and voltage drop'
+  verification_status: verified
+- component: Transformer rating
+  pandapower_element: trafo
+  parameters_and_units: sn_mva [MVA] = POT_NOM [kVA] / 1000; vn_hv_kv, vn_lv_kv [kV]
+  value_or_rule: rated power from the transformer layer; a blank or non-numeric value stops the build (UNDECODED_RATING_CODE)
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md; schema.rated_kva
+  provenance_class: measured
+  basis: register
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: transformer ratings present in the layer
+  bias_direction: neutral
+  sensitivity_flag: medium
+  simplification: single transformer; no parallel units; tap fixed at neutral
+  verification_status: to_verify
+- component: Transformer impedance (equipment layer)
+  pandapower_element: trafo
+  parameters_and_units: vkr_percent [%] = R; vk_percent [%] = hypot(R, XHL)
+  value_or_rule: taken from the equipment layer when R and XHL exist and XHL > 0; emits the quality warning TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT
+    because the values looked like catalogue defaults (the same value for several ratings) in the one release inspected
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md; quality code TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: unit of R and XHL (percent) unverified; one release inspected
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: if the values are catalogue defaults, the voltage drop in the transformer is not that of the installed
+    unit
+  verification_status: to_verify
+- component: Transformer impedance (fallback)
+  pandapower_element: trafo
+  parameters_and_units: vkr_percent [%] = (PER_TOT - PER_FER) / (kVA * 1000) * 100 or option; vk_percent [%] from
+    option
+  value_or_rule: 'used when the equipment layer has no usable R and XHL: vkr from the copper losses or BuildOptions.vkr_percent,
+    vk only from BuildOptions.vk_percent (no default, the build stops without it)'
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: vkr < vk
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: vk is a user choice, not a register value
+  verification_status: verified
+- component: Transformer iron losses
+  pandapower_element: trafo
+  parameters_and_units: pfe_kw [kW] = PER_FER / 1000; i0_percent = pfe / sn * 100
+  value_or_rule: from the transformer or equipment layer; taken as zero when absent (recorded in the build assumptions)
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: no-load losses only
+  bias_direction: optimistic
+  sensitivity_flag: low
+  simplification: zero iron losses when the data has none; the magnetising branch hardly affects the LV voltage
+  verification_status: to_verify
+- component: 'LV segments: length'
+  pandapower_element: line
+  parameters_and_units: length_km [km] = COMP [m] / 1000
+  value_or_rule: from the LV segment layer; a zero, blank or invalid length becomes 0.1 m (1e-4 km) and
+    is counted (ZERO_LENGTH_SEGMENT)
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: measured
+  basis: register
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: geometry is not used; lengths cannot be cross-checked without it
+  bias_direction: unknown
+  sensitivity_flag: medium
+  simplification: register length, not surveyed length
+  verification_status: to_verify
+- component: 'LV segments: conductor'
+  pandapower_element: line
+  parameters_and_units: r_ohm_per_km, x_ohm_per_km [ohm/km]; max_i_ka [kA] = rated current [A] / 1000
+  value_or_rule: looked up by conductor code in the conductor catalogue layer; an unusable code stops the build
+    unless default_conductor is given (UNKNOWN_CONDUCTOR); c_nf_per_km = 0
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: positive-sequence values; temperature and neutral conductor not represented
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: catalogue impedance, not the installed (aged, loaded) conductor; capacitance neglected
+  verification_status: to_verify
+- component: Service drops
+  pandapower_element: line
+  parameters_and_units: same quantities as the segments
+  value_or_rule: service-drop layer is merged with the segments (name = 'service_drop'); with include_service_drops
+    = False consumers reach the network only through the segments
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: measured
+  basis: register
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: layer present in the release
+  bias_direction: optimistic
+  sensitivity_flag: medium
+  simplification: drops missing from the layer leave consumers unmatched (UNMATCHED_CONSUMER) and drop their load
+  verification_status: to_verify
+- component: Consumer peak demand
+  pandapower_element: load
+  parameters_and_units: p_mw [MW] = annual energy [kWh] / 8760 / load factor / 1000
+  value_or_rule: annual energy is the mean of the monthly values (months without a value are filled with the mean
+    of the others) times 12; nominal load is the peak, not the mean
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: measured
+  basis: metered
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: consumers with energy in at least one month
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: peak derived from billed energy and a load factor, not measured demand
+  verification_status: to_verify
+- component: Load factor
+  pandapower_element: load
+  parameters_and_units: load factor [-] = mean / peak of the typical curve
+  value_or_rule: from the typical load curve (CRVCRG) of the consumer when present
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: typical
+  basis: campaign_sample
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: per curve code
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: campaign curve of a consumer class, applied to every consumer of that class
+  verification_status: to_verify
+- component: Load factor (option)
+  pandapower_element: load
+  parameters_and_units: load factor [-]
+  value_or_rule: BuildOptions.load_factor for consumers without a typical curve; no default, the build stops without
+    it
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: (0, 1]
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: one value for every consumer without a curve; it scales every capacity in MW
+  verification_status: verified
+- component: Power factor
+  pandapower_element: load
+  parameters_and_units: q_mvar = p_mw * tan(acos(pf))
+  value_or_rule: BuildOptions.power_factor, default 0.92, identical for every load; BDGD has no power factor
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md; docs/BDGD.md
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: (0, 1]
+  bias_direction: unknown
+  sensitivity_flag: medium
+  simplification: 0.92 is a PRODIST limit for Group A units, not an LV measurement
+  verification_status: verified
+- component: Phases per load
+  pandapower_element: load
+  parameters_and_units: phases [-] in net.load.phases
+  value_or_rule: number of A/B/C letters in the consumer phase code; an empty code counts as three phases (MISSING_PHASE_CODE)
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: measured
+  basis: register
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: 1, 2 or 3
+  bias_direction: optimistic
+  sensitivity_flag: high
+  simplification: 'balanced equivalent: single- and two-phase loads are spread over three phases, which under-estimates
+    the voltage rise'
+  verification_status: to_verify
+- component: Existing generation
+  pandapower_element: sgen
+  parameters_and_units: p_mw [MW] = installed kW / 1000; q_mvar = 0
+  value_or_rule: one sgen per LV generator of the transformer with positive installed power on a node of the network;
+    name existing_pv_bdgd
+  source_reference: gridsense_sim/bdgd/builder.py (build_lv_network); docs/BDGD.md
+  provenance_class: measured
+  basis: register
+  source_version: 'BDGD release not recorded by the converter: the network sidecar stores the source label only'
+  spatial_scope: one distribution transformer (its LV network) of a Brazilian distributor
+  validity_range: generators with installed power
+  bias_direction: unknown
+  sensitivity_flag: medium
+  simplification: nameplate power, not injected power; unity power factor
+  verification_status: to_verify

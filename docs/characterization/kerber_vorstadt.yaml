@@ -1,0 +1,98 @@
+# Provenance table, one row per component. verified = classification confirmed in this repository's code;
+# to_verify = inferred from names or documentation, not confirmed. Schema: gridsense_sim.characterization.
+source_id: kerber_vorstadt
+description: Kerber suburban cable reference network (pandapower create_kerber_vorstadtnetz_kabel_1) with the service-cable
+  draw fixed by a seed.
+rows:
+- component: LV and MV buses
+  pandapower_element: bus
+  parameters_and_units: vn_kv [kV]
+  value_or_rule: bus voltages as set by the pandapower factory
+  source_reference: Kerber (2011) dissertation, TU Muenchen; gridsense_sim/networks.py 'kerber_vorstadt'
+  provenance_class: typical
+  basis: standard
+  source_version: pandapower factory as installed (3.5.4 when this table was written); upstream dataset version
+    not recorded
+  spatial_scope: German reference network, not a real grid
+  validity_range: nominal voltages of the factory
+  bias_direction: neutral
+  sensitivity_flag: low
+  simplification: balanced positive-sequence buses
+  verification_status: to_verify
+- component: Lines
+  pandapower_element: line
+  parameters_and_units: length_km [km]; r_ohm_per_km, x_ohm_per_km [ohm/km]; c_nf_per_km [nF/km]; max_i_ka [kA]
+  value_or_rule: from the std_type catalogue of the factory (type cs = cable, ol = overhead) and the lengths it
+    sets
+  source_reference: Kerber (2011) dissertation, TU Muenchen; gridsense_sim/networks.py 'kerber_vorstadt'
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: pandapower factory as installed (3.5.4 when this table was written); upstream dataset version
+    not recorded
+  spatial_scope: German reference network, not a real grid
+  validity_range: as in the source
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: positive-sequence; no temperature correction
+  verification_status: to_verify
+- component: Distribution transformer
+  pandapower_element: trafo
+  parameters_and_units: sn_mva [MVA]; vk_percent, vkr_percent [%]; tap data
+  value_or_rule: rating and impedance as set by the factory
+  source_reference: Kerber (2011) dissertation, TU Muenchen; gridsense_sim/networks.py 'kerber_vorstadt'
+  provenance_class: catalogue
+  basis: catalogue_table
+  source_version: pandapower factory as installed (3.5.4 when this table was written); upstream dataset version
+    not recorded
+  spatial_scope: German reference network, not a real grid
+  validity_range: as in the source
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: fixed tap unless stated
+  verification_status: to_verify
+- component: Source
+  pandapower_element: ext_grid
+  parameters_and_units: vm_pu [pu]
+  value_or_rule: voltage setpoint of the factory; infinite upstream (no short-circuit power given)
+  source_reference: Kerber (2011) dissertation, TU Muenchen; gridsense_sim/networks.py 'kerber_vorstadt'
+  provenance_class: assumed
+  basis: modeller_default
+  source_version: pandapower factory as installed (3.5.4 when this table was written); upstream dataset version
+    not recorded
+  spatial_scope: German reference network, not a real grid
+  validity_range: as set
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: infinite upstream bus
+  verification_status: to_verify
+- component: Loads
+  pandapower_element: load
+  parameters_and_units: p_mw [MW]; q_mvar [Mvar]; scaling [-]
+  value_or_rule: nominal demand of the factory network, taken as the peak case in the studies
+  source_reference: Kerber (2011) dissertation, TU Muenchen; gridsense_sim/networks.py 'kerber_vorstadt'
+  provenance_class: typical
+  basis: generated_archetype
+  source_version: pandapower factory as installed (3.5.4 when this table was written); upstream dataset version
+    not recorded
+  spatial_scope: German reference network, not a real grid
+  validity_range: as in the source
+  bias_direction: unknown
+  sensitivity_flag: high
+  simplification: no per-consumer metering behind the numbers
+  verification_status: to_verify
+- component: Service cable type
+  pandapower_element: line
+  parameters_and_units: 'std_type: NAYY 4x50 or NYY 4x35'
+  value_or_rule: drawn per service cable with Python's random module, seeded with KERBER_VORSTADT_SEED = 20261110
+    in networks._kerber_vorstadt so every build is identical
+  source_reference: gridsense_sim/networks.py _kerber_vorstadt
+  provenance_class: assumed
+  basis: generated_archetype
+  source_version: pandapower factory as installed (3.5.4 when this table was written); upstream dataset version
+    not recorded
+  spatial_scope: reference network
+  validity_range: fixed seed
+  bias_direction: unknown
+  sensitivity_flag: medium
+  simplification: the draw is a reproducibility device; pandapower's own choice is random per build
+  verification_status: verified
