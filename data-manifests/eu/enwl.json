@@ -1,0 +1,25 @@
+{
+  "source_id": "enwl",
+  "title": "ENWL low-voltage network models",
+  "owner": "Electricity North West Limited",
+  "url": null,
+  "doi": null,
+  "retrieved_on": null,
+  "version": null,
+  "licence_name": null,
+  "licence_url": null,
+  "licence_status": "pending_permission",
+  "attribution_text": "Electricity North West Limited, LV network models (attribution wording to be agreed with the owner).",
+  "share_alike": "unknown",
+  "redistribution_in_repository": "not_allowed",
+  "files": [],
+  "expected": {
+    "eu_enwl": {
+      "lv_buses": null,
+      "lines": null,
+      "loads": null,
+      "transformer_kva": null
+    }
+  },
+  "notes": "Permission to use and redistribute is pending. The loader reads a local copy placed under data/ by the user, never downloads and never stores the files, so files and sha256 are not recorded here."
+}

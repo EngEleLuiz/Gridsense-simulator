@@ -1,0 +1,34 @@
+{
+  "source_id": "mendeley_685vgp64sm",
+  "title": "OpenDSS model of an LV system with 30 transformers (4-wire), Mendeley Data 685vgp64sm",
+  "owner": null,
+  "url": "https://data.mendeley.com/datasets/685vgp64sm",
+  "doi": "10.17632/685vgp64sm",
+  "retrieved_on": null,
+  "version": null,
+  "licence_name": null,
+  "licence_url": null,
+  "licence_status": "not_found",
+  "attribution_text": "Mendeley Data record 685vgp64sm (cite as the record page requires).",
+  "share_alike": "unknown",
+  "redistribution_in_repository": "not_allowed",
+  "files": [
+    {
+      "path": "master.dss",
+      "sha256": null
+    }
+  ],
+  "expected": {
+    "eu_mendeley_median": {
+      "lv_buses": null,
+      "lines": null,
+      "loads": null,
+      "transformer_kva": null
+    }
+  },
+  "loader": {
+    "master": "master.dss",
+    "default_max_i_a": null
+  },
+  "notes": "The record page was not read when this manifest was written: title, owner, version, licence and file hashes are for the owner to fill in from the record. The loader takes the transformer at the lower median of the customer counts; the expected counts stay null until the owner has run it once and checked the selection."
+}

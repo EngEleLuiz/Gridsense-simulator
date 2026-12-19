@@ -1,0 +1,36 @@
+{
+  "source_id": "zenodo_8274780_porto",
+  "title": "Porto 236-bus LV network (XLSX), Zenodo record 8274780",
+  "owner": null,
+  "url": "https://zenodo.org/records/8274780",
+  "doi": "10.5281/zenodo.8274780",
+  "retrieved_on": null,
+  "version": null,
+  "licence_name": null,
+  "licence_url": null,
+  "licence_status": "not_found",
+  "attribution_text": "Zenodo record 8274780 (cite as the record page requires).",
+  "share_alike": "unknown",
+  "redistribution_in_repository": "not_allowed",
+  "files": [
+    {
+      "path": "porto_236.xlsx",
+      "sha256": null
+    }
+  ],
+  "expected": {
+    "eu_porto_236": {
+      "lv_buses": null,
+      "lines": null,
+      "loads": null,
+      "transformer_kva": 1000.0
+    }
+  },
+  "loader": {
+    "nominal_voltage_ll_v": null,
+    "transformer_lv_rated_v": 420.0,
+    "base_verified": false,
+    "source_vm_pu": 1.0
+  },
+  "notes": "The record page was not read when this manifest was written: title, owner, version, licence and file hashes are for the owner to fill in from the record. Transformer 1000 kVA and rated low-side voltage 420 V are from the dataset description as given to the loader author. loader.nominal_voltage_ll_v is the declared base; the loader fails if it differs from 420 V by more than 1 percent unless base_verified is true. The file name and sheet layout are defaults, not confirmed."
+}
