@@ -46,7 +46,9 @@ from pathlib import Path
 from typing import Any
 
 from . import benchmark_panel
+from .benchmark_arms import arm_config
 from .benchmark_evaluator import EVALUATOR_VERSION, MAIN, CriterionConfig
+from .hosting_capacity.duration import get_criterion
 
 SCHEMA = "gridsense-protocol-v7-draft/1"
 BRAZIL_KEY_PREFIX = "br_"
@@ -116,11 +118,20 @@ def _cross_check(decision: Mapping[str, Any]) -> dict[str, Any]:
     return {"status": "NOT_RUN", "max_abs_dv_pu": None}
 
 
-def _extra_criterion(arm: Mapping[str, Any], series: Mapping[str, Any] | None) -> dict[str, Any]:
-    kind = arm.get("kind", "deterministic")
-    cfg = CriterionConfig(name=str(arm["name"]), kind=kind, v_min_pu=float(arm["band_min_pu"]),
-                          v_max_pu=float(arm["band_max_pu"]), duration_criterion=arm.get("duration_criterion"))
-    return criterion_dict(cfg, series)
+def _extra_criterion(arm: Mapping[str, Any]) -> tuple[dict[str, Any], str]:
+    """``(criterion block, label)`` of an extra arm, built by ``benchmark_arms.arm_config`` (what the evaluator executes).
+
+    An arm that names a duration criterion (``arm["criterion"]``, a key of the duration criteria) is run in the evaluator's
+    weekly mode and the run states the series it requires, taken from that criterion (``window_days`` at
+    ``reading_minutes``); no series data is put in the run. An arm without ``criterion`` is a plain band run in the
+    deterministic mode. The arm's own ``kind`` is only its role marker (``extra``), never an evaluator mode.
+    """
+    duration = arm.get("criterion")
+    if not duration:
+        return criterion_dict(arm_config(dict(arm))), str(arm["name"])
+    crit = get_criterion(str(duration))
+    declaration = {"days": crit.window_days, "resolution_minutes": crit.reading_minutes}
+    return criterion_dict(arm_config(dict(arm), kind="weekly"), declaration), str(duration)
 
 
 def runs_for_decision(decision: Mapping[str, Any], panel: Mapping[str, Any], *, seed: str | None = None,
@@ -129,7 +140,8 @@ def runs_for_decision(decision: Mapping[str, Any], panel: Mapping[str, Any], *, 
 
     ``decision`` is an entry of ``benchmark_panel.decide_slot`` (European) or of ``resolve_brazil`` (Brazilian). The extra
     arms come from ``benchmark_panel.extra_arms(decision)`` when that function exists, else there are none. Each arm is a
-    mapping with ``name``, ``band_min_pu``, ``band_max_pu``, ``criterion`` (a label) and ``rationale``.
+    mapping as returned by that function (``name``, ``band_min_pu``, ``band_max_pu``, ``kind == "extra"``, ``rationale``,
+    optionally ``criterion``, the duration criterion; extra keys such as ``sources`` are tolerated).
     """
     key = network_key_for(decision)
     series = decision.get("series")
@@ -140,8 +152,8 @@ def runs_for_decision(decision: Mapping[str, Any], panel: Mapping[str, Any], *, 
         (criterion_dict(MAIN, series), {"role": "main", "label": "common_band", "rationale": None})]
     extra = getattr(benchmark_panel, "extra_arms", None)
     for arm in (extra(seen_input) if callable(extra) else None) or ():
-        criteria.append((_extra_criterion(arm, series),
-                         {"role": "extra", "label": arm.get("criterion"), "rationale": arm.get("rationale")}))
+        block, label = _extra_criterion(arm)
+        criteria.append((block, {"role": "extra", "label": label, "rationale": arm.get("rationale")}))
     return [{
         "run_id": make_run_id(key, crit["name"]), "network_key": key, "slot": str(decision["slot"]),
         "source_decision": _source_decision(decision), "criterion": crit, "arm": arm, "cross_check": _cross_check(decision),

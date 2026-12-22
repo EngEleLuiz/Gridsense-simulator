@@ -35,7 +35,7 @@ def _brazil(slot: str = "BR-v6-1", cod: str | None = "GUA04263", origin: str = "
 def _fake_arms(decision):
     if decision.get("origin") == "europe":
         return []
-    return [{"name": "prodist_m8_band", "band_min_pu": 0.9181818181818182, "band_max_pu": 1.05, "criterion": "regulatory band",
+    return [{"name": "prodist_m8_band", "band_min_pu": 0.9181818181818182, "band_max_pu": 1.05, "kind": "extra",
              "rationale": "arm named in protocol v6"}]
 
 
@@ -90,7 +90,7 @@ def test_seam_appends_the_extra_arms_after_the_main_criterion(monkeypatch):
     ids = [r["run_id"] for r in doc["runs"]]
     assert ids == [f"net_a.{MAIN.name}", f"br_GUA04263.{MAIN.name}", "br_GUA04263.prodist_m8_band"]
     extra = doc["runs"][2]
-    assert extra["arm"] == {"role": "extra", "label": "regulatory band", "rationale": "arm named in protocol v6"}
+    assert extra["arm"] == {"role": "extra", "label": "prodist_m8_band", "rationale": "arm named in protocol v6"}
     assert extra["criterion"]["v_min_pu"] == pytest.approx(0.9181818181818182) and extra["criterion"]["kind"] == "deterministic"
     assert {d["slot"] for d in seen} == {"EU-a", "BR-v6-1"} and all(d["network_key"] for d in seen)
     assert br.criterion_from_dict(extra["criterion"]).v_min_pu == extra["criterion"]["v_min_pu"]
@@ -102,13 +102,13 @@ def test_seam_tolerates_an_extra_arms_hook_that_returns_nothing(monkeypatch):
     assert len(br.runs_for_decision(_brazil(), PANEL)) == 1
 
 
-def test_weekly_arm_declares_the_series_of_the_decision(monkeypatch):
+def test_weekly_arm_declares_the_series_its_duration_criterion_requires(monkeypatch):
     series = {"days": 366, "resolution_minutes": 15}
-    monkeypatch.setattr(bp, "extra_arms", lambda d: [{"name": "wk", "band_min_pu": 0.95, "band_max_pu": 1.05, "kind": "weekly",
-                                                       "duration_criterion": "en50160_weekly", "criterion": "weekly",
-                                                       "rationale": "r"}], raising=False)
+    monkeypatch.setattr(bp, "extra_arms", lambda d: [{"name": "wk", "band_min_pu": 0.95, "band_max_pu": 1.05, "kind": "extra",
+                                                       "criterion": "en50160_weekly", "rationale": "r"}], raising=False)
     runs = br.runs_for_decision(_eu(series=series), PANEL, seed="s", evaluator_sha256=EV_SHA)
-    assert runs[0]["criterion"]["series"] is None and runs[1]["criterion"]["series"] == series
+    assert runs[0]["criterion"]["series"] is None and runs[1]["criterion"]["series"] == {"days": 7, "resolution_minutes": 10}
+    assert runs[1]["criterion"]["kind"] == "weekly" and runs[1]["arm"]["label"] == "en50160_weekly"
     assert runs[1]["criterion"]["duration_criterion"] == "en50160_weekly"
 
 

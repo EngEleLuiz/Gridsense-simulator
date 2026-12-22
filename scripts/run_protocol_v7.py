@@ -183,12 +183,18 @@ def default_resolver(root: Path, *, networks_dir: Path | None = None, data_root:
 
 def execute_run(run: dict[str, Any], resolver: Resolver, evaluate: Callable[..., dict[str, Any]],
                 series_factory: Callable[[dict[str, Any]], Any] | None) -> dict[str, Any]:
-    """Build the network, evaluate it under the run's criterion; returns the evaluator output."""
+    """Build the network, evaluate it under the run's criterion; returns the evaluator output.
+
+    A run whose criterion declares a series (a weekly duration criterion) gets it from ``series_factory(declaration)``, which
+    receives ``{"days", "resolution_minutes"}`` and returns the series object; without one the run fails (it is never run
+    with the series silently missing).
+    """
     c = run["criterion"]
     series = None
     if c["series"] is not None:
         if series_factory is None:
-            raise NetworkUnavailable("this run needs a series and no series provider is available here.")
+            raise NetworkUnavailable(f"this run needs a series of {c['series']['days']} days at "
+                                     f"{c['series']['resolution_minutes']} min and no series provider is available here.")
         series = series_factory(c["series"])
     config = br.criterion_from_dict(c, series)
     return evaluate(resolver(run["network_key"]), config)

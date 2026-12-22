@@ -50,7 +50,7 @@ def _eu(slot: str, key: str) -> dict:
 def _fake_arms(decision):
     if decision.get("origin") == "europe":
         return []
-    return [{"name": "extra_band", "band_min_pu": 0.92, "band_max_pu": 1.05, "criterion": "label", "rationale": "r"}]
+    return [{"name": "extra_band", "band_min_pu": 0.92, "band_max_pu": 1.05, "kind": "extra", "rationale": "r"}]
 
 
 def _make_doc(seed: str = "seed-1") -> dict:
