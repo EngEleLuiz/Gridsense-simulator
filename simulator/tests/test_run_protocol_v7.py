@@ -356,7 +356,7 @@ def test_shown_is_relative_with_forward_slashes_and_hides_foreign_roots(tmp_path
     (root / "data" / "protocol-v7").mkdir(parents=True)
     assert rp.shown(root / "data" / "protocol-v7", root) == "data/protocol-v7"
     foreign = rp.shown(Path("C" + ":/" + "Us" + "ers/someone/else/place/file.json"), root)
-    assert foreign == "<outside the repository>/file.json" and not br.absolute_path_in(foreign)
+    assert foreign == "file.json" and not br.absolute_path_in(foreign)
 
 
 def test_new_sources_are_ascii():

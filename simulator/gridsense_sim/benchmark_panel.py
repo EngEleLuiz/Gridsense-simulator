@@ -43,6 +43,7 @@ import pandapower.networks as pn
 import pandapower.toolbox as pt
 
 from . import eu_manifest as em
+from .pathutil import scrub_paths
 
 CROSS_CHECK_TOLERANCE_PU = 1e-3
 N_SLOTS = 10
@@ -279,9 +280,9 @@ def cross_check(factory) -> dict[str, Any]:
     try:
         out = compare_power_flow(factory())
     except UnsupportedForOpenDss as exc:
-        return {"status": "UNSUPPORTED", "max_abs_dv_pu": None, "reason": str(exc)}
+        return {"status": "UNSUPPORTED", "max_abs_dv_pu": None, "reason": scrub_paths(str(exc), ROOT)}
     except Exception as exc:  # a loader that cannot build the network at this date: not ready, with the reason kept
-        return {"status": "ERROR", "max_abs_dv_pu": None, "reason": f"{type(exc).__name__}: {exc}"}
+        return {"status": "ERROR", "max_abs_dv_pu": None, "reason": scrub_paths(f"{type(exc).__name__}: {exc}", ROOT)}
     dv = out["max_abs_dv_pu"]
     return {"status": "PASS" if dv is not None and dv <= CROSS_CHECK_TOLERANCE_PU else "FAIL", "max_abs_dv_pu": dv}
 

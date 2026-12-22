@@ -49,6 +49,7 @@ from . import benchmark_panel
 from .benchmark_arms import arm_config
 from .benchmark_evaluator import EVALUATOR_VERSION, MAIN, CriterionConfig
 from .hosting_capacity.duration import get_criterion
+from .pathutil import absolute_path_in
 
 SCHEMA = "gridsense-protocol-v7-draft/1"
 BRAZIL_KEY_PREFIX = "br_"
@@ -66,17 +67,11 @@ SERIES_FIELDS = ("days", "resolution_minutes")
 RESULT_LIKE_KEYS = (*benchmark_panel.FORBIDDEN_RESULT_KEYS, "binding_constraint", "baseline_infeasible", "bounded",
                     "resolved", "lambda", "result", "results")
 _RUN_ID_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
-_ABSOLUTE = re.compile(r"(?:^|[\s\"'=(])(?:[A-Za-z]:[\\/]|\\\\|/(?:mnt|home|Users|tmp|var|usr|opt|etc|root|private)/)")
 _NUMBER = (int, float)
 
 
 class DraftError(ValueError):
     """The protocol draft JSON is invalid; the message lists every problem."""
-
-
-def absolute_path_in(text: str) -> bool:
-    """Whether ``text`` contains something that looks like an absolute local path (POSIX, Windows drive or UNC)."""
-    return bool(_ABSOLUTE.search(text)) or bool(re.match(r"^/\S+/\S*$", text))
 
 
 def make_run_id(network_key: str, criterion_name: str) -> str:

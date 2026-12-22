@@ -34,6 +34,7 @@ from gridsense_sim.bdgd import panel_selection as ps  # noqa: E402
 from gridsense_sim.benchmark_draft import DELIMITATIONS, deviation_rows, render_checklist, render_draft  # noqa: E402
 from gridsense_sim.benchmark_evaluator import EVALUATOR_VERSION, MAIN, MIN_SERIES_DAYS, S1  # noqa: E402
 from gridsense_sim.descriptors import describe_network  # noqa: E402
+from gridsense_sim.pathutil import rel_path  # noqa: E402
 
 DEFAULT_PANEL = ROOT / "data-manifests" / "panel-v7.json"
 DEFAULT_OUT = ROOT / "docs" / "drafts"
@@ -232,10 +233,7 @@ def build_documents(panel_path: Path, root: Path, *, allow_pending: bool, data_r
 
 def _shown(path: Path) -> str:
     """A path as shown to the owner: relative to the repository root when inside it, else only its last part."""
-    try:
-        return path.resolve().relative_to(ROOT).as_posix() or "."
-    except ValueError:
-        return f"<outside the repository>/{path.name}"
+    return rel_path(path, ROOT)
 
 
 def main(argv: list[str] | None = None) -> int:

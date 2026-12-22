@@ -40,6 +40,7 @@ import pandapower as pp
 import pandas as pd
 
 from . import eu_manifest as em
+from .pathutil import rel_path
 
 SQRT3 = math.sqrt(3.0)
 SIMBENCH_EXTRA = {
@@ -137,7 +138,7 @@ def load_porto(xlsx: str | Path, manifest: dict[str, Any]) -> pp.pandapowerNet:
     lay = _merge_layout(DEFAULT_PORTO_LAYOUT, cfg.get("layout"))
     path = Path(xlsx)
     if not path.is_file():
-        raise EuLoaderError(f"Porto: {path} not found (the file is placed there by the owner, never downloaded).")
+        raise EuLoaderError(f"Porto: {rel_path(path, em.ROOT)} not found (the file is placed there by the owner, never downloaded).")
     sheets = {}
     for part, spec in lay.items():
         try:
@@ -190,7 +191,7 @@ def load_porto(xlsx: str | Path, manifest: dict[str, Any]) -> pp.pandapowerNet:
 def _read_matpower(path: Path, names: list[str]) -> pd.DataFrame:
     """A MATPOWER-style CSV, with or without a header row (positional MATPOWER order when there is none)."""
     if not path.is_file():
-        raise EuLoaderError(f"Norway: {path} not found.")
+        raise EuLoaderError(f"Norway: {rel_path(path, em.ROOT)} not found.")
     probe = pd.read_csv(path, header=None, nrows=1)
     numeric = all(isinstance(v, (int, float, np.number)) for v in probe.iloc[0])
     if numeric:

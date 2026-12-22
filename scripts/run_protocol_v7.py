@@ -45,6 +45,7 @@ sys.path.insert(0, str(ROOT / "simulator"))
 
 from gridsense_sim import benchmark_runs as br  # noqa: E402
 from gridsense_sim.benchmark_evaluator import evaluate_network  # noqa: E402
+from gridsense_sim.pathutil import rel_path  # noqa: E402
 
 DEFAULT_PROTOCOL = ROOT / "docs" / "drafts" / "protocol-v7-draft.json"
 DEFAULT_DATA_DIR = ROOT / "data" / "protocol-v7"
@@ -66,10 +67,7 @@ class UsageError(Exception):
 # ------------------------------------------------------------------------------------------------ helpers
 def shown(path: Path, root: Path) -> str:
     """A path as printed or stored: relative to the repository root with forward slashes, never absolute."""
-    try:
-        return path.resolve().relative_to(root.resolve()).as_posix() or "."
-    except ValueError:
-        return f"<outside the repository>/{path.name}"
+    return rel_path(path, root)
 
 
 def _git(root: Path, *args: str) -> str | None:

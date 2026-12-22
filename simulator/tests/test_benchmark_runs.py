@@ -250,7 +250,7 @@ def test_builder_names_the_json_and_shows_only_repository_relative_paths():
     assert build.RUNS_NAME == "protocol-v7-draft.json"
     assert build._shown(ROOT / "docs" / "drafts") == "docs/drafts"
     shown = build._shown(Path(_ABSOLUTE_SAMPLES[1] + "/out"))
-    assert not br.absolute_path_in(shown) and shown.endswith("/out")
+    assert not br.absolute_path_in(shown) and shown == "out"
 
 
 def test_builder_writes_the_draft_through_the_validated_helper_only():

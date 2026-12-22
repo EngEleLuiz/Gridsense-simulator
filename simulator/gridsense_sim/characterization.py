@@ -37,6 +37,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .pathutil import rel_path
+
 PROVENANCE_CLASSES = ("measured", "typical", "catalogue", "assumed")
 BASES = ("metered", "register", "campaign_sample", "catalogue_table", "standard", "literature",
          "modeller_default", "generated_archetype")
@@ -79,7 +81,8 @@ SCHEMA: dict[str, Any] = {
     },
 }
 
-CHARACTERIZATION_DIR = Path(__file__).resolve().parents[2] / "docs" / "characterization"
+ROOT = Path(__file__).resolve().parents[2]
+CHARACTERIZATION_DIR = ROOT / "docs" / "characterization"
 
 
 class ProvenanceError(ValueError):
@@ -147,7 +150,7 @@ def load_source(source_id: str, directory: str | Path | None = None) -> dict[str
     """The validated table of ``source_id``."""
     path = Path(directory or CHARACTERIZATION_DIR) / f"{source_id}.yaml"
     if not path.is_file():
-        raise ProvenanceError(f"no provenance table for source '{source_id}' ({path}).")
+        raise ProvenanceError(f"no provenance table for source '{source_id}' ({rel_path(path, ROOT)}).")
     return validate_file(path)
 
 
