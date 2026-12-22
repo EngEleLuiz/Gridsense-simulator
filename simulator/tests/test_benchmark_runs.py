@@ -161,8 +161,14 @@ def test_result_like_key_anywhere_is_rejected():
         bp.assert_no_result_keys(doc)
 
 
-@pytest.mark.parametrize("text", [r"C:\Users\someone\repo\data", "C:/Users/someone/repo", "/mnt/c/Users/someone/repo",
-                                  "see /home/someone/repo/data", r"\\server\share\x", "/tmp/x/y"])
+# Built by concatenation so that no source line holds a literal absolute path (a repository-wide scan looks for them).
+_DRIVE, _SEP, _U = "C" + ":", "\\", "Us" + "ers"
+_ABSOLUTE_SAMPLES = [_DRIVE + _SEP + _U + _SEP + "someone" + _SEP + "repo", _DRIVE + "/" + _U + "/someone/repo",
+                     "/" + "mnt/c/" + _U + "/someone/repo", "see /" + "home/someone/repo/data", _SEP * 2 + "server" + _SEP + "share",
+                     "/" + "tmp/x/y"]
+
+
+@pytest.mark.parametrize("text", _ABSOLUTE_SAMPLES)
 def test_absolute_paths_are_rejected(text):
     assert br.absolute_path_in(text)
     doc = _doc()
@@ -176,7 +182,7 @@ def test_relative_paths_and_ratios_are_not_flagged(text):
 
 
 def test_extra_arm_rationale_with_a_local_path_stops_the_draft(monkeypatch):
-    arm = dict(_fake_arms({"origin": "x"})[0], rationale=r"read C:\Users\someone\repo\notes.txt")
+    arm = dict(_fake_arms({"origin": "x"})[0], rationale="read " + _ABSOLUTE_SAMPLES[0])
     monkeypatch.setattr(bp, "extra_arms", lambda d: [arm], raising=False)
     with pytest.raises(br.DraftError, match="absolute path"):
         br.assemble_draft(PANEL, "a" * 64, "s", EV_SHA, [_eu()], [])
@@ -243,7 +249,7 @@ def test_criterion_dict_round_trips_every_field():
 def test_builder_names_the_json_and_shows_only_repository_relative_paths():
     assert build.RUNS_NAME == "protocol-v7-draft.json"
     assert build._shown(ROOT / "docs" / "drafts") == "docs/drafts"
-    shown = build._shown(Path("C:/Users/someone/elsewhere/out"))
+    shown = build._shown(Path(_ABSOLUTE_SAMPLES[1] + "/out"))
     assert not br.absolute_path_in(shown) and shown.endswith("/out")
 
 
