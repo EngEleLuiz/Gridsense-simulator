@@ -126,8 +126,9 @@ Before a marker was written, each of levels 0 to 3 was checked against the repos
 - Checked: the six single-source panel networks agree for both criteria; `lv_schutterwald` (14 external grids) is
   excluded and says so. The marker is not weakened because the scope is written into the level: it covers six of
   the seven panel networks, deterministic snapshots and balanced models only. The QSTS search logic, the stochastic
-  estimator, the three-phase path and any BDGD feeder are not cross-checked (no BDGD feeder was run: "Results
-  (none yet)" in `docs/VALIDATION.md`). Both engines read the same impedances, so a wrong line type would pass.
+  estimator and the three-phase path are not cross-checked; the four BDGD feeders of protocol v6 are cross-checked
+  separately, as balanced equivalents ("BDGD feeders" in `docs/VALIDATION.md`). Both engines read the same
+  impedances, so a wrong line type would pass.
 
 ### Level 2: criteria, resolution and quantile are versioned data and the studies are pre-registered. PARTIALLY SUPPORTED TODAY
 
