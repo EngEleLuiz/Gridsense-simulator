@@ -232,24 +232,19 @@
   {
    "arm": {
     "label": "prodist_m8_drp_drc",
-    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion.",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
     "role": "extra"
    },
    "criterion": {
     "duration_criterion": "prodist_m8_drp_drc",
     "kind": "weekly",
-    "load_scale": 0.25,
-    "max_line_loading_percent": 100.0,
-    "max_trafo_loading_percent": 100.0,
     "name": "prodist_m8_v6_band",
     "pv_power_factor": 1.0,
     "series": {
      "days": 7,
      "resolution_minutes": 10
     },
-    "tolerance": 0.01,
-    "v_max_pu": 1.05,
-    "v_min_pu": 0.92
+    "tolerance": 0.01
    },
    "cross_check": {
     "max_abs_dv_pu": null,
@@ -299,24 +294,19 @@
   {
    "arm": {
     "label": "prodist_m8_drp_drc",
-    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion.",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
     "role": "extra"
    },
    "criterion": {
     "duration_criterion": "prodist_m8_drp_drc",
     "kind": "weekly",
-    "load_scale": 0.25,
-    "max_line_loading_percent": 100.0,
-    "max_trafo_loading_percent": 100.0,
     "name": "prodist_m8_v6_band",
     "pv_power_factor": 1.0,
     "series": {
      "days": 7,
      "resolution_minutes": 10
     },
-    "tolerance": 0.01,
-    "v_max_pu": 1.05,
-    "v_min_pu": 0.92
+    "tolerance": 0.01
    },
    "cross_check": {
     "max_abs_dv_pu": null,
@@ -366,24 +356,19 @@
   {
    "arm": {
     "label": "prodist_m8_drp_drc",
-    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion.",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
     "role": "extra"
    },
    "criterion": {
     "duration_criterion": "prodist_m8_drp_drc",
     "kind": "weekly",
-    "load_scale": 0.25,
-    "max_line_loading_percent": 100.0,
-    "max_trafo_loading_percent": 100.0,
     "name": "prodist_m8_v6_band",
     "pv_power_factor": 1.0,
     "series": {
      "days": 7,
      "resolution_minutes": 10
     },
-    "tolerance": 0.01,
-    "v_max_pu": 1.05,
-    "v_min_pu": 0.92
+    "tolerance": 0.01
    },
    "cross_check": {
     "max_abs_dv_pu": null,
@@ -433,24 +418,19 @@
   {
    "arm": {
     "label": "prodist_m8_drp_drc",
-    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion.",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
     "role": "extra"
    },
    "criterion": {
     "duration_criterion": "prodist_m8_drp_drc",
     "kind": "weekly",
-    "load_scale": 0.25,
-    "max_line_loading_percent": 100.0,
-    "max_trafo_loading_percent": 100.0,
     "name": "prodist_m8_v6_band",
     "pv_power_factor": 1.0,
     "series": {
      "days": 7,
      "resolution_minutes": 10
     },
-    "tolerance": 0.01,
-    "v_max_pu": 1.05,
-    "v_min_pu": 0.92
+    "tolerance": 0.01
    },
    "cross_check": {
     "max_abs_dv_pu": null,
