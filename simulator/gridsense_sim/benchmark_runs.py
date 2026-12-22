@@ -22,10 +22,12 @@ Run dict (every key is required, no other key is allowed)
     ``primary`` or ``fallback`` (European slot, as decided by readiness), ``fixed`` (protocol v6 network) or ``selection``
     (R-BR-10).
 ``criterion``
-    everything :class:`gridsense_sim.benchmark_evaluator.CriterionConfig` needs: ``name``, ``kind``, ``v_min_pu``,
-    ``v_max_pu``, ``duration_criterion``, ``series`` (``null`` or the declared ``{"days", "resolution_minutes"}`` that a
-    weekly criterion needs), ``load_scale``, ``pv_power_factor``, ``tolerance``, ``max_line_loading_percent``,
-    ``max_trafo_loading_percent``.
+    exactly the fields the evaluator uses for that ``kind``. Deterministic: ``name``, ``kind``, ``v_min_pu``, ``v_max_pu``,
+    ``duration_criterion`` (``null``), ``series`` (``null``), ``load_scale``, ``pv_power_factor``, ``tolerance``,
+    ``max_line_loading_percent``, ``max_trafo_loading_percent``. Weekly (a duration criterion): ``name``, ``kind``,
+    ``duration_criterion`` (its band and allowances are those of the named criterion, not of the run), ``series`` (the
+    declared ``{"days", "resolution_minutes"}``, required), ``pv_power_factor``, ``tolerance``; the band, load scale and
+    loading limits are not fields of a weekly run because the evaluator does not read them there.
 ``arm``
     ``{"role": "main" | "extra", "label", "rationale"}``; the main arm is the common 0.95 to 1.05 pu criterion that every
     network has, an extra arm is appended by ``benchmark_panel.extra_arms(decision)`` when that function exists.
@@ -46,7 +48,7 @@ from pathlib import Path
 from typing import Any
 
 from . import benchmark_panel
-from .benchmark_arms import arm_config
+from .benchmark_arms import arm_config, arm_rationale
 from .benchmark_evaluator import EVALUATOR_VERSION, MAIN, CriterionConfig
 from .hosting_capacity.duration import get_criterion
 from .pathutil import absolute_path_in
@@ -61,6 +63,7 @@ RUN_FIELDS = ("run_id", "network_key", "slot", "source_decision", "criterion", "
               "evaluator_version", "evaluator_sha256")
 CRITERION_FIELDS = ("name", "kind", "v_min_pu", "v_max_pu", "duration_criterion", "series", "load_scale",
                     "pv_power_factor", "tolerance", "max_line_loading_percent", "max_trafo_loading_percent")
+WEEKLY_CRITERION_FIELDS = ("name", "kind", "duration_criterion", "series", "pv_power_factor", "tolerance")
 ARM_FIELDS = ("role", "label", "rationale")
 CROSS_CHECK_FIELDS = ("status", "max_abs_dv_pu")
 SERIES_FIELDS = ("days", "resolution_minutes")
@@ -79,15 +82,18 @@ def make_run_id(network_key: str, criterion_name: str) -> str:
 
 
 def criterion_dict(config: CriterionConfig, series_declaration: Mapping[str, Any] | None = None) -> dict[str, Any]:
-    """The JSON form of a criterion; a weekly criterion carries the declared series instead of the series object."""
+    """The JSON form of a criterion: the fields the evaluator uses for its kind (see the module docstring).
+
+    A weekly criterion carries the declared series instead of the series object.
+    """
     d = dataclasses.asdict(config)
     d["series"] = dict(series_declaration) if (series_declaration and config.kind == "weekly") else None
-    return {k: d[k] for k in CRITERION_FIELDS}
+    return {k: d[k] for k in (WEEKLY_CRITERION_FIELDS if config.kind == "weekly" else CRITERION_FIELDS)}
 
 
 def criterion_from_dict(doc: Mapping[str, Any], series: Any = None) -> CriterionConfig:
     """Rebuild a :class:`CriterionConfig`; ``series`` is the object built from the declaration by the caller."""
-    kwargs = {k: doc[k] for k in CRITERION_FIELDS if k != "series"}
+    kwargs = {k: v for k, v in doc.items() if k != "series"}
     return CriterionConfig(**kwargs, series=series)
 
 
@@ -148,7 +154,7 @@ def runs_for_decision(decision: Mapping[str, Any], panel: Mapping[str, Any], *, 
     extra = getattr(benchmark_panel, "extra_arms", None)
     for arm in (extra(seen_input) if callable(extra) else None) or ():
         block, label = _extra_criterion(arm)
-        criteria.append((block, {"role": "extra", "label": label, "rationale": arm.get("rationale")}))
+        criteria.append((block, {"role": "extra", "label": label, "rationale": arm_rationale(arm)}))
     return [{
         "run_id": make_run_id(key, crit["name"]), "network_key": key, "slot": str(decision["slot"]),
         "source_decision": _source_decision(decision), "criterion": crit, "arm": arm, "cross_check": _cross_check(decision),
@@ -212,21 +218,25 @@ def _fields(obj: Any, expected: Sequence[str], where: str, problems: list[str]) 
 
 
 def _check_criterion(c: Any, where: str, problems: list[str]) -> None:
-    if not _fields(c, CRITERION_FIELDS, where, problems):
+    weekly = isinstance(c, dict) and c.get("kind") == "weekly"
+    if not _fields(c, WEEKLY_CRITERION_FIELDS if weekly else CRITERION_FIELDS, where, problems):
         return
     if not (isinstance(c["name"], str) and c["name"]):
         problems.append(f"{where}: name must be a non-empty string")
     if c["kind"] not in ("deterministic", "weekly"):
         problems.append(f"{where}: kind must be 'deterministic' or 'weekly'")
-    for k in ("v_min_pu", "v_max_pu", "load_scale", "pv_power_factor", "tolerance", "max_line_loading_percent",
-              "max_trafo_loading_percent"):
+    numeric = ("pv_power_factor", "tolerance") if weekly else ("v_min_pu", "v_max_pu", "load_scale", "pv_power_factor",
+                                                               "tolerance", "max_line_loading_percent", "max_trafo_loading_percent")
+    for k in numeric:
         if isinstance(c[k], bool) or not isinstance(c[k], _NUMBER):
             problems.append(f"{where}: {k} must be a number")
-    if all(isinstance(c[k], _NUMBER) and not isinstance(c[k], bool) for k in ("v_min_pu", "v_max_pu")) \
+    if not weekly and all(isinstance(c[k], _NUMBER) and not isinstance(c[k], bool) for k in ("v_min_pu", "v_max_pu")) \
             and not c["v_min_pu"] < c["v_max_pu"]:
         problems.append(f"{where}: v_min_pu must be below v_max_pu")
     if c["kind"] == "weekly" and not c["duration_criterion"]:
         problems.append(f"{where}: a weekly criterion needs duration_criterion")
+    if c["kind"] == "weekly" and c["series"] is None:
+        problems.append(f"{where}: a weekly criterion must declare the series it needs")
     if c["duration_criterion"] is not None and not isinstance(c["duration_criterion"], str):
         problems.append(f"{where}: duration_criterion must be null or a string")
     s = c["series"]

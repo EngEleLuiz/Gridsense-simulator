@@ -21,6 +21,7 @@ from gridsense_sim import benchmark_panel as bp
 from gridsense_sim import benchmark_runs as br
 from gridsense_sim.benchmark_arms import arm_config, main_criterion_name
 from gridsense_sim.benchmark_evaluator import EVALUATOR_VERSION, MAIN, evaluate_network
+from gridsense_sim.hosting_capacity.duration import get_criterion
 from gridsense_sim.hosting_capacity.timeseries import TimeSeries, build_synthetic_series
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -75,7 +76,6 @@ def test_a_brazilian_decision_yields_the_main_run_and_the_prodist_arm_run(origin
     assert main["arm"]["role"] == "main" and arm["arm"]["role"] == "extra"
     assert (main["criterion"]["v_min_pu"], main["criterion"]["v_max_pu"]) == (0.95, 1.05)
     assert main["criterion"]["kind"] == "deterministic" and main["criterion"]["series"] is None
-    assert arm["criterion"]["v_min_pu"] != 0.95 and arm["criterion"]["v_max_pu"] == 1.05
     assert arm["arm"]["label"] == "prodist_m8_drp_drc" and arm["arm"]["rationale"]
     assert arm["network_key"] == main["network_key"] == "br_SYN0001"
 
@@ -85,6 +85,15 @@ def test_the_prodist_run_is_a_weekly_duration_run_that_states_its_series_require
     assert arm["kind"] == "weekly" and arm["duration_criterion"] == "prodist_m8_drp_drc"
     assert arm["series"] == {"days": 7, "resolution_minutes": 10}          # window of 1008 readings, from the criterion
     assert not any(isinstance(v, (list, dict)) and k != "series" for k, v in arm.items())      # a declaration, no data
+    assert tuple(arm) == br.WEEKLY_CRITERION_FIELDS                    # no band, load scale or loading limit: not executed
+
+
+def test_the_prodist_rationale_states_the_band_the_evaluator_executes():
+    crit = get_criterion("prodist_m8_drp_drc")
+    rationale = br.runs_for_decision(_brazil(), PANEL)[1]["arm"]["rationale"]
+    assert f"{crit.adequate_lo_pu:.4f}" in rationale and f"{crit.adequate_hi_pu:.4f}" in rationale
+    assert repr(crit.adequate_lo_pu) in rationale and "not applied in the weekly run" in rationale
+    assert br.runs_for_decision(_brazil(), PANEL)[0]["arm"]["rationale"] is None
 
 
 def test_the_run_criterion_is_exactly_what_arm_config_gives_the_evaluator():
@@ -95,7 +104,6 @@ def test_the_run_criterion_is_exactly_what_arm_config_gives_the_evaluator():
     expected = arm_config(arm, series=series, kind="weekly")
     assert dataclasses.replace(rebuilt, series=None) == dataclasses.replace(expected, series=None)
     assert rebuilt.series is series
-    assert (rebuilt.v_min_pu, rebuilt.v_max_pu) == (arm["band_min_pu"], arm["band_max_pu"])
 
 
 def test_a_european_decision_yields_only_the_main_run():

@@ -219,8 +219,15 @@ def test_bad_bands_and_weekly_without_criterion_are_rejected():
     doc["runs"][0]["criterion"]["v_min_pu"] = 1.2
     assert any("v_min_pu must be below v_max_pu" in p for p in br.draft_problems(doc))
     doc = _doc()
-    doc["runs"][0]["criterion"]["kind"] = "weekly"
+    doc["runs"][0]["criterion"] = {"name": "w", "kind": "weekly", "duration_criterion": None,
+                                   "series": {"days": 7, "resolution_minutes": 10}, "pv_power_factor": 1.0, "tolerance": 0.01}
     assert any("needs duration_criterion" in p for p in br.draft_problems(doc))
+    doc["runs"][0]["criterion"]["duration_criterion"] = "en50160_weekly"
+    doc["runs"][0]["criterion"]["series"] = None
+    assert any("must declare the series" in p for p in br.draft_problems(doc))
+    doc["runs"][0]["criterion"] = {**doc["runs"][0]["criterion"], "series": {"days": 7, "resolution_minutes": 10},
+                                   "v_min_pu": 0.95}
+    assert any("unknown field 'v_min_pu'" in p for p in br.draft_problems(doc))
 
 
 def test_validate_draft_raises_with_every_problem_and_load_draft_names_the_fix(tmp_path):

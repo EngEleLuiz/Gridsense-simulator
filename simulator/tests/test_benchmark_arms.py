@@ -166,6 +166,22 @@ def test_weekly_arm_config_names_the_duration_criterion():
     assert out["status"] == "not_computed" and out["duration_criterion"] == arm["criterion"]
 
 
+def test_weekly_arm_config_carries_no_band_and_the_rationale_states_the_executed_edges():
+    from gridsense_sim.hosting_capacity.duration import get_criterion
+
+    arm = _arm()
+    cfg = ba.arm_config(arm, kind="weekly")
+    default = be.CriterionConfig(name=arm["name"], kind="weekly", duration_criterion=arm["criterion"])
+    assert cfg == default                                  # nothing the weekly mode ignores is set from the arm
+    lo, hi = ba.executed_band(arm)
+    crit = get_criterion(arm["criterion"])
+    assert (lo, hi) == (crit.adequate_lo_pu, crit.adequate_hi_pu)
+    text = ba.arm_rationale(arm)
+    assert text.startswith(arm["rationale"]) and f"{lo:.4f}" in text and f"{hi:.4f}" in text
+    plain = {k: v for k, v in arm.items() if k != "criterion"}
+    assert ba.executed_band(plain) == (arm["band_min_pu"], arm["band_max_pu"]) and ba.arm_rationale(plain) == arm["rationale"]
+
+
 # ---- evaluator independence ---------------------------------------------------------------------------------------------
 ORIGIN_TOKEN = re.compile(r"(?<![a-z])(country|origin|source|brazil|bdgd|prodist|europe)(?![a-z])", re.I)
 
