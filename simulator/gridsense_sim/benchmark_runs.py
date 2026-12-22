@@ -201,7 +201,7 @@ def _fields(obj: Any, expected: Sequence[str], where: str, problems: list[str]) 
         return False
     problems += [f"{where}: unknown field '{k}'" for k in obj if k not in expected]
     problems += [f"{where}: missing field '{k}'" for k in expected if k not in obj]
-    return set(obj) == set(expected)
+    return all(k in obj for k in expected)          # unknown fields are reported but do not hide nested problems
 
 
 def _check_criterion(c: Any, where: str, problems: list[str]) -> None:
