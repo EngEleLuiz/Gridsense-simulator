@@ -34,6 +34,7 @@ import copy
 import hashlib
 import json
 from collections import deque
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,10 @@ N_SLOTS = 10
 SCHUTTERWALD_KEY = "schutterwald_median_substation"
 KERBER_DORFNETZ_KEY = "kerber_dorfnetz"
 FORBIDDEN_RESULT_KEYS = ("lambda_max", "lambda_fail", "hosting_capacity", "total_pv_mw", "capacity")
+BRAZIL_ORIGINS = ("protocol-v6", "selection")
+EXTRA_ARM_NAME = "prodist_m8_v6_band"
+M8_CRITERIA_FILE = "criteria/jurisdictions/prodist_m8.json"
+V6_PROTOCOL_FILE = "protocol/protocol-v6.json"
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -329,6 +334,50 @@ def decide_slot(slot: dict, factories: dict[str, Any], manifest_dir: str | Path 
             "series": side.get("series")}
 
 
+# ------------------------------------------------------------------------------------------------ extra arms
+@lru_cache(maxsize=4)
+def _m8_arm(root: str) -> tuple[str, float, float]:
+    """``(criterion id, band_min_pu, band_max_pu)`` of the protocol v6 Brazilian reading of PRODIST Module 8.
+
+    The band is the adequate band of ``criteria/jurisdictions/prodist_m8.json`` (``adequate_lo_pu``, ``adequate_hi_pu``),
+    which that file states to be the framework band ``prodist_m8_bt`` that v6 declares in ``fixed_parameters``. The
+    criterion id is the duration criterion that every v6 Brazilian group on the common arm names: the one shared by
+    group Q (voltage base) and group R (QSTS duration) of ``protocol/protocol-v6.json``. Nothing is typed in here.
+    """
+    base = Path(root)
+    m8 = json.loads((base / M8_CRITERIA_FILE).read_text(encoding="utf-8"))
+    v6 = json.loads((base / V6_PROTOCOL_FILE).read_text(encoding="utf-8"))
+    if v6["fixed_parameters"]["voltage_framework"] != "prodist_m8_bt":
+        raise PanelError(f"{V6_PROTOCOL_FILE}: voltage_framework is no longer prodist_m8_bt; review the extra arm.")
+    by_group: dict[str, set[str]] = {}
+    for run in v6["runs"]:
+        if run.get("criterion"):
+            by_group.setdefault(run["group"], set()).add(run["criterion"])
+    shared = by_group.get("Q_br_voltage_base", set()) & by_group.get("R_br_qsts_duration", set())
+    if len(shared) != 1:
+        raise PanelError(f"{V6_PROTOCOL_FILE}: expected one criterion shared by groups Q and R, found {sorted(shared)}.")
+    return next(iter(shared)), float(m8["adequate_lo_pu"]), float(m8["adequate_hi_pu"])
+
+
+def extra_arms(decision: dict[str, Any], root: str | Path = ROOT) -> list[dict[str, Any]]:
+    """Extra (non-common) criterion arms of one slot: the PRODIST Module 8 arm for a Brazilian network, else none.
+
+    A Brazilian slot is an entry of :func:`resolve_brazil` (``origin`` is ``protocol-v6`` or ``selection``); a decision of
+    :func:`decide_slot` (European side) has no such key and gets ``[]``. Only that key of ``decision`` is read.
+
+    The arm reuses the reading of protocol v6: criterion id and band come from ``protocol/protocol-v6.json`` and
+    ``criteria/jurisdictions/prodist_m8.json`` (see :func:`_m8_arm`). It is an extra arm, reported next to the common
+    0.95 to 1.05 pu main criterion that applies to every network, and it never replaces or modifies that criterion.
+    """
+    if decision.get("origin") not in BRAZIL_ORIGINS:
+        return []
+    criterion, lo, hi = _m8_arm(str(Path(root).resolve()))
+    return [{"name": EXTRA_ARM_NAME, "criterion": criterion, "band_min_pu": lo, "band_max_pu": hi,
+             "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of "
+                          "the common criterion.",
+             "kind": "extra", "sources": [M8_CRITERIA_FILE, V6_PROTOCOL_FILE]}]
+
+
 def assert_no_result_keys(obj: Any, path: str = "$") -> None:
     """The rule's inputs carry no hosting-capacity value: raise if a key looks like one."""
     if isinstance(obj, dict):
@@ -341,7 +390,7 @@ def assert_no_result_keys(obj: Any, path: str = "$") -> None:
             assert_no_result_keys(v, f"{path}[{i}]")
 
 
-__all__ = ["CROSS_CHECK_TOLERANCE_PU", "KERBER_DORFNETZ_KEY", "PanelError", "SCHUTTERWALD_KEY", "assert_no_result_keys",
-           "available_networks", "balanced_equivalent", "cross_check", "decide_slot", "licence_complete", "load_panel",
+__all__ = ["BRAZIL_ORIGINS", "CROSS_CHECK_TOLERANCE_PU", "EXTRA_ARM_NAME", "KERBER_DORFNETZ_KEY", "PanelError", "SCHUTTERWALD_KEY", "assert_no_result_keys",
+           "available_networks", "balanced_equivalent", "cross_check", "decide_slot", "extra_arms", "licence_complete", "load_panel",
            "median_kva_trafo", "resolve_brazil", "schutterwald_median_substation", "side_readiness", "single_substation",
            "loader_code_exists", "validate_panel", "verify_v6_files"]
