@@ -19,6 +19,12 @@ States: ``done`` (result and an ``ok`` marker exist and the marker's protocol SH
 ``todo`` (nothing, a failed marker, or a result without its marker). Results are written atomically (temporary file, then
 rename), the result before the marker, so an interrupted run is never reported as done.
 
+Series (weekly duration runs): ``--series-dir DIR`` reads, for a run whose criterion declares ``series {days,
+resolution_minutes}``, the file ``DIR/<network key>.parquet`` written by ``gridsense_sim.datasets.save_series`` (the format
+of ``run_hosting_capacity_study.py --qsts-series`` and of ``gridsense-bdgd``). The file must hold exactly the declared number
+of days at the declared resolution; otherwise that run fails with a message naming the folder relative to the repository.
+Runs that declare no series read nothing from DIR.
+
 Exit codes: 0 all selected runs ok or skipped; 1 at least one run failed; 2 invalid input (protocol, ``--only``) or a dirty
 git tree (``git status --porcelain``, ignored files not counted; not required for ``--list`` and ``--timing``).
 ``--timing`` runs the selected runs into a temporary directory, ignores existing markers and prints durations only.
@@ -45,15 +51,17 @@ sys.path.insert(0, str(ROOT / "simulator"))
 
 from gridsense_sim import benchmark_runs as br  # noqa: E402
 from gridsense_sim.benchmark_evaluator import evaluate_network  # noqa: E402
-from gridsense_sim.pathutil import rel_path  # noqa: E402
+from gridsense_sim.pathutil import rel_path, scrub_paths  # noqa: E402
 
 DEFAULT_PROTOCOL = ROOT / "docs" / "drafts" / "protocol-v7-draft.json"
 DEFAULT_DATA_DIR = ROOT / "data" / "protocol-v7"
 DEFAULT_NETWORKS_DIR = ROOT / "data" / "bdgd"
 RESULT_SUFFIX = ".result.json"
 MARKER_SUFFIX = ".marker.json"
+SERIES_SUFFIX = ".parquet"
 
 Resolver = Callable[[str], Any]
+SeriesFactory = Callable[[dict[str, Any], str], Any]       # (declared {days, resolution_minutes}, network key) -> TimeSeries
 
 
 class NetworkUnavailable(RuntimeError):
@@ -179,12 +187,45 @@ def default_resolver(root: Path, *, networks_dir: Path | None = None, data_root:
     return build
 
 
+def series_dir_factory(series_dir: Path, root: Path) -> SeriesFactory:
+    """A series provider that reads ``<series_dir>/<network key>.parquet`` and checks it against the declaration.
+
+    The series must have the declared resolution and exactly the declared number of days. Every failure is a
+    :class:`NetworkUnavailable` whose message names the folder relative to the repository root.
+    """
+    where = shown(series_dir, root)
+
+    def provide(declaration: dict[str, Any], network_key: str) -> Any:
+        if not network_key or Path(network_key).name != network_key:
+            raise NetworkUnavailable(f"network key {network_key!r} is not a valid series file name.")
+        path = series_dir / f"{network_key}{SERIES_SUFFIX}"
+        if not path.is_file():
+            raise NetworkUnavailable(f"no series for {network_key} in {where} (expected {network_key}{SERIES_SUFFIX}, "
+                                     "written by gridsense_sim.datasets.save_series).")
+        from gridsense_sim.datasets import load_series      # needs pyarrow; imported only when a series is read
+
+        try:
+            ts = load_series(path).series
+        except Exception as exc:
+            raise NetworkUnavailable(f"series for {network_key} in {where} cannot be read "
+                                     f"({type(exc).__name__}): {scrub_paths(str(exc), root)}") from exc
+        minutes = 1440.0 / ts.steps_per_day
+        days = ts.n_steps / ts.steps_per_day
+        want_min, want_days = float(declaration["resolution_minutes"]), float(declaration["days"])
+        if abs(minutes - want_min) > 1e-9 or abs(days - want_days) > 1.0 / ts.steps_per_day:
+            raise NetworkUnavailable(f"series for {network_key} in {where} has {days:g} days at {minutes:g} min but the run "
+                                     f"declares {want_days:g} days at {want_min:g} min.")
+        return ts
+
+    return provide
+
+
 def execute_run(run: dict[str, Any], resolver: Resolver, evaluate: Callable[..., dict[str, Any]],
-                series_factory: Callable[[dict[str, Any]], Any] | None) -> dict[str, Any]:
+                series_factory: SeriesFactory | None) -> dict[str, Any]:
     """Build the network, evaluate it under the run's criterion; returns the evaluator output.
 
     A run whose criterion declares a series (a weekly duration criterion) gets it from ``series_factory(declaration)``, which
-    receives ``{"days", "resolution_minutes"}`` and returns the series object; without one the run fails (it is never run
+    receives ``({"days", "resolution_minutes"}, network_key)`` and returns the series object; without one the run fails (it is never run
     with the series silently missing).
     """
     c = run["criterion"]
@@ -193,7 +234,7 @@ def execute_run(run: dict[str, Any], resolver: Resolver, evaluate: Callable[...,
         if series_factory is None:
             raise NetworkUnavailable(f"this run needs a series of {c['series']['days']} days at "
                                      f"{c['series']['resolution_minutes']} min and no series provider is available here.")
-        series = series_factory(c["series"])
+        series = series_factory(c["series"], run["network_key"])
     config = br.criterion_from_dict(c, series)
     return evaluate(resolver(run["network_key"]), config)
 
@@ -206,10 +247,15 @@ def _marker(run: dict[str, Any], status: str, exc: str | None, commit: str | Non
             "evaluator_sha256": run["evaluator_sha256"]}
 
 
+def _failure(exc_name: str, message: str, duration: float) -> str:
+    """Console text of a failed run: class name, then the scrubbed message when it may be shown."""
+    return f"failed ({exc_name}): {message} (after {duration:.2f} s)" if message else f"failed ({exc_name}) after {duration:.2f} s"
+
+
 # ------------------------------------------------------------------------------------------------ main
 def main(argv: list[str] | None = None, *, root: Path = ROOT, resolver: Resolver | None = None,
          evaluate: Callable[..., dict[str, Any]] = evaluate_network,
-         series_factory: Callable[[dict[str, Any]], Any] | None = None, out: Callable[[str], None] = print) -> int:
+         series_factory: SeriesFactory | None = None, out: Callable[[str], None] = print) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--protocol", type=Path, default=None, help="protocol draft JSON (default docs/drafts/protocol-v7-draft.json)")
     ap.add_argument("--data-dir", type=Path, default=None, help="folder of results and markers (default data/protocol-v7)")
@@ -217,6 +263,8 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT, resolver: Resolver
                     help="run ids or network key prefixes, comma separated; may be repeated")
     ap.add_argument("--list", action="store_true", help="print run id, network, criterion and state, then exit")
     ap.add_argument("--timing", action="store_true", help="run into a temporary folder and print durations only")
+    ap.add_argument("--series-dir", type=Path, default=None, metavar="DIR",
+                    help="folder of <network key>.parquet series for runs that declare one (see the module help)")
     ap.add_argument("--networks-dir", type=Path, default=None, help="folder of BDGD pandapower JSON files (default data/bdgd)")
     args = ap.parse_args(argv)
     root = Path(root)
@@ -230,6 +278,10 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT, resolver: Resolver
         except br.DraftError as exc:
             raise UsageError(str(exc)) from exc
         runs = select_runs(doc["runs"], args.only)
+        if args.series_dir is not None:
+            if not args.series_dir.is_dir():
+                raise UsageError(f"--series-dir: {shown(args.series_dir, root)} is not a folder.")
+            series_factory = series_dir_factory(args.series_dir, root)
         commit, dirty = git_state(root)
         if not args.list and not args.timing:
             if dirty is None:
@@ -264,29 +316,34 @@ def main(argv: list[str] | None = None, *, root: Path = ROOT, resolver: Resolver
                 if state == "stale":
                     out(f"{tag}: stale ({note}); running again")
             t0 = time.perf_counter()
-            evaluation, exc_name = None, None
+            exc_name, message, duration = None, "", None
+            res_path = target / f"{r['run_id']}{RESULT_SUFFIX}"
             try:
                 evaluation = execute_run(r, resolve, evaluate, series_factory)
-            except Exception as exc:  # one failed run never stops the others; only the class name is recorded
+                duration = time.perf_counter() - t0
+                if not args.timing:
+                    atomic_write(res_path, {"run_id": r["run_id"], "network_key": r["network_key"], "slot": r["slot"],
+                                            "criterion": r["criterion"]["name"],
+                                            "evaluator_version": r["evaluator_version"], "evaluation": evaluation})
+            except Exception as exc:  # one failed run never stops the others; the marker keeps only the class name
                 exc_name = type(exc).__name__
-            duration = time.perf_counter() - t0
+                # Console only. In timing mode only the runner's own messages are shown, never an evaluator's.
+                if not args.timing or isinstance(exc, NetworkUnavailable):
+                    message = scrub_paths(str(exc), root)
+            if duration is None:
+                duration = time.perf_counter() - t0
             total += duration
             if exc_name is not None:
                 failed += 1
             if args.timing:
-                out(f"{tag}: " + (f"failed ({exc_name}) after {duration:.2f} s" if exc_name else f"{duration:.2f} s"))
+                out(f"{tag}: " + (_failure(exc_name, message, duration) if exc_name else f"{duration:.2f} s"))
                 continue
-            res_path = target / f"{r['run_id']}{RESULT_SUFFIX}"
-            if exc_name is None:
-                atomic_write(res_path, {"run_id": r["run_id"], "network_key": r["network_key"], "slot": r["slot"],
-                                        "criterion": r["criterion"]["name"], "evaluator_version": r["evaluator_version"],
-                                        "evaluation": evaluation})
-            elif res_path.exists():
+            if exc_name is not None and res_path.exists():
                 res_path.unlink()          # a failed attempt must not leave an older result looking current
             atomic_write(target / f"{r['run_id']}{MARKER_SUFFIX}",
                          _marker(r, "ok" if exc_name is None else "failed", exc_name, commit, dirty,
                                  shown(protocol_path, root), sha, duration))
-            out(f"{tag}: " + (f"failed ({exc_name}) after {duration:.2f} s" if exc_name else f"ok in {duration:.2f} s"))
+            out(f"{tag}: " + (_failure(exc_name, message, duration) if exc_name else f"ok in {duration:.2f} s"))
     finally:
         if tmp is not None:
             tmp.cleanup()

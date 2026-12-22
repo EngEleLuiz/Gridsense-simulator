@@ -23,6 +23,7 @@ from gridsense_sim.benchmark_arms import arm_config, main_criterion_name
 from gridsense_sim.benchmark_evaluator import EVALUATOR_VERSION, MAIN, evaluate_network
 from gridsense_sim.hosting_capacity.duration import get_criterion
 from gridsense_sim.hosting_capacity.timeseries import TimeSeries, build_synthetic_series
+from gridsense_sim.pathutil import absolute_path_in
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -165,7 +166,7 @@ class Recorder:
         self.configs = []
         self.series_declarations = []
 
-    def series_factory(self, declaration):
+    def series_factory(self, declaration, network_key):
         self.series_declarations.append(dict(declaration))
         return build_synthetic_series(int(declaration["days"]) * 144, 144)
 
@@ -243,3 +244,114 @@ def test_the_evaluator_output_does_not_depend_on_origin_or_network_key(repo):
     two = evaluate_network(_tiny(name="kerber_x"), MAIN)
     assert one == two == a["evaluation"]
     assert a["evaluator_version"] == EVALUATOR_VERSION
+
+
+# ------------------------------------------------------------------------------------------------ --series-dir
+def _write_series(path: Path, *, days: int = 7, steps_per_day: int = 144) -> Path:
+    """A tiny valid series file in the format of datasets.save_series (manifest and hashes built as the loader checks)."""
+    import numpy as np
+    import pandas as pd
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    from gridsense_sim.datasets import series as ds
+
+    n = days * steps_per_day
+    load = np.full(n, 0.5)
+    pv = np.clip(np.sin(np.linspace(0, days * 2 * np.pi, n)), 0.0, 1.0)
+    manifest = {"steps_per_day": steps_per_day, "load": {"dataset": "synthetic"}, "pv": {"dataset": "synthetic"},
+                "arrays_sha256": ds._digest_arrays(load, pv)}
+    manifest["manifest_sha256"] = ds._canonical_sha(manifest)
+    idx = pd.date_range("2026-01-05", periods=n, freq=f"{1440 // steps_per_day}min")
+    table = pa.table({"local_time": pa.array(idx.strftime("%Y-%m-%dT%H:%M:%S")), "load_mult": pa.array(load),
+                      "pv_mult": pa.array(pv)})
+    path.parent.mkdir(parents=True, exist_ok=True)
+    pq.write_table(table.replace_schema_metadata({ds.PARQUET_META_KEY: json.dumps(manifest, sort_keys=True).encode()}), path)
+    return path
+
+
+def _cli(repo: Path, *argv: str, rec: Recorder | None = None, out=None) -> int:
+    """The CLI path: the series provider comes from --series-dir, not from the injected parameter."""
+    rec = rec or Recorder()
+    return rp.main(list(argv), root=repo, resolver=lambda key: _tiny(), evaluate=rec.evaluate, out=out or Cap())
+
+
+def test_series_dir_feeds_the_weekly_run_from_a_file_named_after_the_network(repo):
+    _write_series(repo / "data" / "inputs" / "br_SYN0001.parquet")
+    rec, cap = Recorder(), Cap()
+    assert _cli(repo, "--series-dir", str(repo / "data" / "inputs"), rec=rec, out=cap) == 0
+    weekly = next(c for c in rec.configs if c.kind == "weekly")
+    assert weekly.series.n_steps == 1008 and weekly.series.steps_per_day == 144
+    assert len(rec.configs) == 3                              # the deterministic runs read no series at all
+    assert not any(absolute_path_in(line) for line in cap.lines)
+    marker = json.loads((repo / "data" / "protocol-v7" / f"br_SYN0001.{ARM}.marker.json").read_text(encoding="utf-8"))
+    assert marker["status"] == "ok" and str(repo) not in json.dumps(marker)
+
+
+def test_a_missing_series_fails_only_that_run_with_a_relative_message(repo):
+    (repo / "data" / "inputs").mkdir(parents=True)
+    cap = Cap()
+    assert _cli(repo, "--series-dir", str(repo / "data" / "inputs"), out=cap) == 1
+    line = next(ln for ln in cap.lines if ln.startswith("[") and "failed" in ln)
+    assert f"br_SYN0001.{ARM}" in line and "failed (NetworkUnavailable): no series for br_SYN0001 in data/inputs" in line
+    assert str(repo) not in cap.text and not any(absolute_path_in(ln) for ln in cap.lines)
+    data = repo / "data" / "protocol-v7"
+    marker = json.loads((data / f"br_SYN0001.{ARM}.marker.json").read_text(encoding="utf-8"))
+    assert marker["status"] == "failed" and marker["exception"] == "NetworkUnavailable"
+    assert "no series" not in json.dumps(marker)              # the marker keeps the class name only
+    assert len(list(data.glob("*.result.json"))) == 2         # the two deterministic runs went on
+
+
+@pytest.mark.parametrize("days, steps", [(6, 144), (8, 144), (7, 24)])
+def test_a_series_that_does_not_match_the_declaration_fails_the_run(repo, days, steps):
+    _write_series(repo / "data" / "inputs" / "br_SYN0001.parquet", days=days, steps_per_day=steps)
+    cap = Cap()
+    assert _cli(repo, "--series-dir", str(repo / "data" / "inputs"), out=cap) == 1
+    assert "but the run declares 7 days at 10 min" in cap.text and str(repo) not in cap.text
+
+
+def test_an_unreadable_series_file_is_a_scrubbed_failure(repo):
+    (repo / "data" / "inputs").mkdir(parents=True)
+    (repo / "data" / "inputs" / "br_SYN0001.parquet").write_bytes(b"not parquet")
+    cap = Cap()
+    assert _cli(repo, "--series-dir", str(repo / "data" / "inputs"), out=cap) == 1
+    assert "cannot be read" in cap.text and str(repo) not in cap.text and not any(absolute_path_in(x) for x in cap.lines)
+
+
+def test_series_dir_must_be_a_folder(repo):
+    assert _cli(repo, "--series-dir", str(repo / "nowhere")) == 2
+
+
+def test_without_a_series_option_the_weekly_run_fails_and_says_what_it_needs(repo):
+    cap = Cap()
+    assert _cli(repo, out=cap) == 1
+    assert "series of 7 days at 10 min" in cap.text
+
+
+def test_an_unserialisable_result_fails_only_that_run(repo):
+    class Bad(Recorder):
+        def evaluate(self, net, config):
+            out = super().evaluate(net, config)
+            if config.name == MAIN.name and len(self.configs) == 1:
+                out["oops"] = object()
+            return out
+
+    _write_series(repo / "data" / "inputs" / "br_SYN0001.parquet")
+    cap = Cap()
+    assert _cli(repo, "--series-dir", str(repo / "data" / "inputs"), rec=Bad(), out=cap) == 1
+    data = repo / "data" / "protocol-v7"
+    markers = {p.name: json.loads(p.read_text(encoding="utf-8")) for p in data.glob("*.marker.json")}
+    assert sorted(m["status"] for m in markers.values()) == ["failed", "ok", "ok"]
+    bad = next(m for m in markers.values() if m["status"] == "failed")
+    assert bad["exception"] == "TypeError" and not (data / f"{bad['run_id']}.result.json").exists()
+    assert len(list(data.glob("*.result.json"))) == 2 and "TypeError" in cap.text
+    assert not list(data.glob("*.tmp"))
+
+
+def test_list_and_timing_print_no_capacity_with_a_series_dir(repo):
+    _write_series(repo / "data" / "inputs" / "br_SYN0001.parquet")
+    for mode in ("--list", "--timing"):
+        cap = Cap()
+        assert _cli(repo, mode, "--series-dir", str(repo / "data" / "inputs"), out=cap) == 0
+        low = cap.text.lower()
+        assert "0.31415" not in low and "capacity" not in low and "lambda" not in low and str(repo) not in cap.text

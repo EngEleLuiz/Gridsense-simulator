@@ -246,7 +246,8 @@ def test_a_failed_run_is_recorded_by_class_name_only_and_the_others_continue(rep
     data = _data(repo)
     marker = json.loads((data / "br_X1.extra_band.marker.json").read_text(encoding="utf-8"))
     assert marker["status"] == "failed" and marker["exception"] == "ValueError"
-    assert "secret" not in json.dumps(marker) and "0.4242" not in json.dumps(marker) and "0.4242" not in cap.text
+    assert "secret" not in json.dumps(marker) and "0.4242" not in json.dumps(marker)
+    assert "failed (ValueError): secret detail 0.4242" in cap.text      # the console shows the scrubbed message
     assert not (data / "br_X1.extra_band.result.json").exists()
     assert len(list(data.glob("*.result.json"))) == 3
     listing = Cap()
