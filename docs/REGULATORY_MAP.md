@@ -155,7 +155,9 @@ One row per criterion document, with a **status** column. The status values (`ve
 `provisional-to_verify`, `not-read`) are defined in `criteria/jurisdictions/README.md`; a row's status never
 claims more than the "Text read" column says. The files in `criteria/jurisdictions/` are data mirrors: the
 built-ins in `limits.py` and `duration.py` and the files in `protocol/criteria/` stay the executable source, and
-`simulator/tests/test_criteria_jurisdictions.py` compares them. Rows 4 to 6 belong to the rise-limit family
+`simulator/tests/test_criteria_jurisdictions.py` compares them. The one exception to the files being only mirrors is
+the adequate band of `prodist_m8.json`, read by `simulator/gridsense_sim/benchmark_panel.py` for an extra arm of the
+protocol v7 panel. Rows 4 to 6 belong to the rise-limit family
 (they limit the voltage change a connection causes, not an absolute band); no file exists for them, only the
 design note in `criteria/jurisdictions/README.md`.
 
