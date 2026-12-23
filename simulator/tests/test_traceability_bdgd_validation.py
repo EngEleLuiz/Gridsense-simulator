@@ -228,3 +228,57 @@ def test_a_report_that_is_not_json_fails(tmp_path, capsys) -> None:
     (out / "bdgd_t.json").write_text("{not json", encoding="utf-8")
     code, err = _check(tmp_path, out, f"dV 1.9e-05 {_tag('feeders.0.max_abs_dv_pu')}.", capsys)
     assert code == 1 and "is not valid JSON" in err
+
+
+# --- the run-to-run comparison used by test_validation_bdgd_opendss.py (exercised here without OpenDSS) -------
+
+def _pair(script) -> tuple[dict, dict]:
+    return _report(script, _prov(at="2026-12-23T10:00:00+00:00")), _report(script, _prov(at="2026-12-23T10:05:00+00:00"))
+
+
+def test_two_runs_with_equal_bodies_and_different_timestamps_agree(script) -> None:
+    from _bdgd_report_compare import assert_runs_agree
+
+    a, b = _pair(script)
+    assert a["provenance"]["generated_utc"] != b["provenance"]["generated_utc"]
+    assert_runs_agree(a, b)
+
+
+def test_two_runs_with_different_bodies_do_not_agree(script) -> None:
+    from _bdgd_report_compare import assert_runs_agree
+
+    a = _report(script)
+    b = _report(script, max_abs_dv_pu=1.94e-05)          # hash recomputed by the writer: only the body comparison fails
+    with pytest.raises(AssertionError, match="bodies differ"):
+        assert_runs_agree(a, b)
+
+
+def test_a_run_without_provenance_does_not_agree(script) -> None:
+    from _bdgd_report_compare import assert_runs_agree
+
+    a, b = _pair(script)
+    with pytest.raises(AssertionError, match="no provenance block"):
+        assert_runs_agree(a, {k: v for k, v in b.items() if k != "provenance"})
+    with pytest.raises(AssertionError, match="provenance lacks"):
+        assert_runs_agree(a, _without(b, "tool_version"))
+
+
+def test_a_stale_hash_or_another_provenance_difference_does_not_agree(script) -> None:
+    from _bdgd_report_compare import assert_runs_agree
+
+    a, b = _pair(script)
+    stale = {**b, "provenance": {**b["provenance"], "report_sha256": "0" * 64}}
+    with pytest.raises(AssertionError, match="not the hash of the body"):
+        assert_runs_agree(a, stale)
+    other_commit = {**b, "provenance": {**b["provenance"], "git_commit": "c" * 40}}
+    with pytest.raises(AssertionError, match="git_commit"):
+        assert_runs_agree(a, other_commit)
+
+
+def test_a_timestamp_in_the_body_does_not_agree(script) -> None:
+    from _bdgd_report_compare import assert_runs_agree
+
+    a, b = (script.add_provenance({**script.build_report([dict(FEEDER)], dict(SETTINGS), None), "generated_at": "x"},
+                                  _prov()) for _ in range(2))
+    with pytest.raises(AssertionError, match="timestamp or commit"):
+        assert_runs_agree(a, b)
