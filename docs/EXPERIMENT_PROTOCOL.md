@@ -137,7 +137,7 @@ python scripts/check_traceability.py --results data/protocol-v2 data/protocol-v3
 
 **Scope decision (owner).** The historical, untagged numbers in the phase notes `docs/CHANGES_*.md` are exempt from A2. They record what each development phase measured at the time, on code and inputs that have since changed, and are not results of a frozen protocol. They are not tagged and must not be cited as results; a number that is cited as a result must live in a document outside `CHANGES_*` and carry a trace tag.
 
-**Strict tables.** `python scripts/check_traceability.py ... --strict-tables` also fails for every decimal (scientific notation included) in a markdown table row without a trace tag after it, so a result cannot sit untagged in a table. It skips `docs/CHANGES_*.md` and fenced code. A table that holds inputs or settings, not results, is allowed by a comment line right before it, `<!-- trace: parameters -->`; a table of wall times of a run (measured, machine-dependent, not results; the text next to it must say so) by `<!-- trace: timing -->`.
+**Strict tables.** `python scripts/check_traceability.py ... --strict-tables` also fails for every decimal (scientific notation included) in a markdown table row without a trace tag after it, so a result cannot sit untagged in a table. It skips `docs/CHANGES_*.md` and fenced code. SHA-256 hashes and run names written as inline code are read as identifiers, not as numbers. A table that holds inputs or settings, not results, is allowed by a comment line right before it, `<!-- trace: parameters -->`; a table of wall times of a run (measured, machine-dependent, not results; the text next to it must say so) by `<!-- trace: timing -->`.
 
 
 ## Statistical reporting and sample-size floors (checklist item A6)

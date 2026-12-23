@@ -331,3 +331,21 @@ def test_strict_tables_does_not_flag_names_versions_and_file_names(tmp_path) -> 
     text = ("| name | note |\n|---|---|\n| v2.1a | bus_1.5 and A1e5 |\n"
             "| file2.1.txt | pandapower 3.5.6, release v0.1.0, ip 10.0.0.1 |\n")
     assert _strict(tmp_path, text) == 0
+
+
+@pytest.mark.parametrize("cell", [
+    "`67221e7873" + "a" * 54 + "`",           # a SHA-256 whose digits look like an exponent
+    "`V-elektro-a-prodist-x0.35`", "`T-mux-b-prodist-adopt0.1-0.4`",
+])
+def test_strict_tables_skips_hashes_and_run_names_in_code_spans(tmp_path, cell) -> None:
+    doc = tmp_path / "d.md"
+    doc.write_text(f"| run |\n|---|\n| {cell} |\n", encoding="utf-8")
+    assert ct.untagged_table_decimals(doc) == []
+
+
+@pytest.mark.parametrize("cell", ["`1.555`", "`lambda-1.5`", "`V-a-b 1.5`", "`67221e7873`", "V-elektro-a-prodist-x0.35",
+                                  "`V-elektro-a-prodist-x0.35` 1.555"])
+def test_strict_tables_still_flags_numbers_outside_identifiers(tmp_path, cell) -> None:
+    doc = tmp_path / "d.md"
+    doc.write_text(f"| run |\n|---|\n| {cell} |\n", encoding="utf-8")
+    assert ct.untagged_table_decimals(doc)
