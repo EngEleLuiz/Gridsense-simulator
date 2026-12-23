@@ -291,10 +291,14 @@ def test_loading_leaves_the_builtins_unchanged() -> None:
     assert builtin_snapshot() == before
 
 
-def test_the_simulator_does_not_read_these_files_yet() -> None:
-    """The README says nothing reads the data mirrors; wiring them in must update it (and this test)."""
-    for path in (ROOT / "simulator" / "gridsense_sim").rglob("*.py"):
-        assert "criteria/jurisdictions" not in path.read_text(encoding="utf-8"), path
+def test_only_the_readers_named_in_the_readme_use_these_files() -> None:
+    """The README names every module that reads a data mirror; a new reader must update it (and this test)."""
+    package = ROOT / "simulator" / "gridsense_sim"
+    readers = {path.relative_to(ROOT).as_posix() for path in package.rglob("*.py")
+               if "criteria/jurisdictions" in path.read_text(encoding="utf-8")}
+    assert readers == {"simulator/gridsense_sim/benchmark_panel.py"}
+    readme = (JURISDICTIONS / "README.md").read_text(encoding="utf-8")
+    assert all(f"`{reader}`" in readme for reader in readers)
 
 
 def test_readme_names_the_families_and_the_unread_rise_documents() -> None:
