@@ -35,6 +35,11 @@ an origin or the module imports a loader. Main criterion 0.95 to 1.05 pu on the 
 `resolution_matches_criterion` reported next to it. Every result carries the control mode (unity power factor) and the source
 voltage setpoint.
 
+Secondary exploratory metric (`limit_families`, every network and criterion): the capacity with only the voltage limits and
+with only the thermal limits enforced, each with its binding constraint and `baseline_infeasible` status. The combined
+capacity stays the main result. It was added after the protocol v6 results were seen, so it is post hoc and exploratory for
+the four v6 feeders, with no hypothesis or threshold. It costs two extra searches per run.
+
 ## Open items the builder cannot close
 
 Brazilian cross-checks (BDGD data), the R-BR-10 manifest, incomplete licence manifests (for example `kerber`), the tests run

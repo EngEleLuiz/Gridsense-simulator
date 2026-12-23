@@ -15,11 +15,13 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import build_protocol_v7_draft as build  # noqa: E402
 
 
-def test_deviation_rows_cover_the_four_subjects():
+def test_deviation_rows_cover_the_five_subjects():
     rows = bd.deviation_rows("panel-v7-draft", "2026-12-19", "seed-x")
-    assert [s for s, _ in rows] == ["panel", "selection rule", "EN 50160 sensitivity", "substitution rule"]
+    assert [s for s, _ in rows] == ["panel", "selection rule", "EN 50160 sensitivity", "substitution rule",
+                                  "limit-family metric"]
     assert all(r.startswith("| DEV-<n> |") and r.endswith("|") for _, r in rows)
     assert "to_verify" in rows[2][1] and "7 days" in rows[2][1]
+    assert "post hoc and exploratory" in rows[4][1] and "No new hypothesis" in rows[4][1]
 
 
 def test_checklist_marks_and_summary():

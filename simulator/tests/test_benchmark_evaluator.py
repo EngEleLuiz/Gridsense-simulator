@@ -131,3 +131,48 @@ def test_no_origin_word_in_function_parameters():
     names = [a.arg for n in ast.walk(tree) if isinstance(n, ast.FunctionDef)
              for a in (*n.args.args, *n.args.kwonlyargs)]
     assert not [n for n in names if ORIGIN_WORDS.search(n)]
+
+
+def test_limit_families_split_the_combined_capacity():
+    out = be.evaluate_network(_tiny(), be.MAIN)
+    v, t = out["limit_families"]["voltage"], out["limit_families"]["thermal"]
+    assert v["status"] == t["status"] == "ok"
+    assert out["lambda_max"] == pytest.approx(min(v["lambda_max"], t["lambda_max"]), abs=be.MAIN.tolerance)
+    assert v["binding_constraint"].startswith("overvoltage")
+    assert t["binding_constraint"].startswith(("line_loading", "trafo_loading"))
+
+
+def test_thermally_bound_network_still_reports_its_voltage_capacity():
+    net = _tiny(n=1)
+    net.line["max_i_ka"] = 0.03
+    out = be.evaluate_network(net, be.MAIN)
+    assert out["binding_constraint"].startswith("line_loading")
+    assert out["limit_families"]["voltage"]["lambda_max"] > out["lambda_max"]
+
+
+@pytest.mark.parametrize("family, change", [("thermal", ("line", "max_i_ka", 0.001)),
+                                            ("voltage", ("ext_grid", "vm_pu", 1.08))])
+def test_baseline_infeasible_is_reported_per_family(family, change):
+    table, column, value = change
+    net = _tiny()
+    net[table][column] = value
+    out = be.evaluate_network(net, be.MAIN)
+    other = next(f for f in be.LIMIT_FAMILIES if f != family)
+    assert out["status"] == "baseline_infeasible"
+    assert out["limit_families"][family]["status"] == "baseline_infeasible"
+    assert out["limit_families"][other]["status"] == "ok"
+
+
+def test_weekly_limit_families_split_the_combined_capacity():
+    net = _tiny(n=2)
+    cfg = dataclasses.replace(be.S2, series=build_synthetic_series(7 * 24, 24))
+    out = be.evaluate_network(net, cfg)
+    v, t = out["limit_families"]["voltage"], out["limit_families"]["thermal"]
+    assert out["lambda_max"] == pytest.approx(min(v["lambda_max"], t["lambda_max"]), abs=2 * cfg.tolerance)
+    assert v["binding_constraint"] == "upper_voltage_critical"
+    assert t["binding_constraint"] == "pv_attributable_overload"
+
+
+def test_weekly_without_a_series_computes_no_family():
+    out = be.evaluate_network(_tiny(), be.S2)
+    assert {f["status"] for f in out["limit_families"].values()} == {"not_computed"}

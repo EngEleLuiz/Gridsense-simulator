@@ -239,11 +239,12 @@ def _bisect_threshold(ev, bounds: _Bounds, t: int, kind: str, tol: float, max_bi
     return lo, hi
 
 
-def _window_search(ev, idx, crit, u0, tol, max_exp, max_bis, baseline_report, shrink_budget):
+def _window_search(ev, idx, crit, u0, tol, max_exp, max_bis, baseline_report, shrink_budget,
+                   event_kinds=None):
     n = len(idx)
     ts = ev.ts
     pf0 = ev.power_flows
-    kinds = _kinds(crit)
+    kinds = tuple(k for k in _kinds(crit) if event_kinds is None or k in event_kinds)
     bounds = _Bounds()
     # 1. baseline (no PV)
     lower = {"n_scope_buses": len(ev.scope)}
@@ -255,7 +256,7 @@ def _window_search(ev, idx, crit, u0, tol, max_exp, max_bis, baseline_report, sh
         ev.base_vm[int(t)] = vm
         vm_rows.append(vm)
         vmax = float(np.nanmax(vm))
-        if vmax > crit.critical_hi_pu + _EPS:
+        if "critical" in kinds and vmax > crit.critical_hi_pu + _EPS:
             base_events["critical"].add(int(t))
         if "precarious" in kinds and vmax > crit.adequate_hi_pu + _EPS:
             base_events["precarious"].add(int(t))
@@ -521,6 +522,7 @@ def find_hosting_capacity_duration(
     shrink_budget: int | None = None,
     pv_power_factor: float = 1.0,
     nominal_pair: tuple[int, int] | None = None,
+    event_kinds: tuple[str, ...] | None = None,
 ) -> QstsDurationResult:
     """Hosting capacity under a weekly duration criterion (see module docstring).
 
@@ -537,6 +539,8 @@ def find_hosting_capacity_duration(
         nominal_pair: (phase-neutral V, line-line V). The criterion's adequate band is read from this
             pair (:func:`.duration.for_nominal_pair`); the criterion keeps its allowances. A criterion
             whose precarious band disagrees with the pair is refused. ``None``: the criterion as given.
+        event_kinds: Search only these PV-side events (``precarious``, ``critical``, ``thermal``), to
+            read the capacity under one limit family. ``None`` (default): every event of the criterion.
     """
     crit = get_criterion(criterion)
     if nominal_pair is not None:
@@ -558,7 +562,7 @@ def find_hosting_capacity_duration(
     for w in wanted:
         idx = list(range(w * per_window, (w + 1) * per_window))
         out, lower, base_events, pfs = _window_search(
-            ev, idx, crit, warm, tolerance, max_expansions, max_bisections, baseline_report, budget)
+            ev, idx, crit, warm, tolerance, max_expansions, max_bisections, baseline_report, budget, event_kinds)
         if out is None:  # no daylight in this window
             results.append(WindowResult(w, ts.start_step + idx[0], len(idx), math.inf, None, False, None,
                                         {}, {}, {}, lower, pfs))
