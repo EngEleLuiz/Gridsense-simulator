@@ -1,30 +1,64 @@
-# Brazilian case study (BDGD): skeleton
+# Brazilian case study (BDGD): four low-voltage feeders
 
-This file is a skeleton. It records what the Brazilian case study is allowed to claim, what it depends on and how a
-result will be traced, before any result exists. It states no result and no number of a result. Every statement
-points to the file that holds it; where the repository does not say, the text says "not stated in the repository".
-The files cited are the authority, not this summary.
+## Summary for a distribution engineer
+
+**Networks.** Four low-voltage feeders, each the network behind one distribution transformer, converted from ANEEL's
+BDGD (edition V11, position date 2025-12-31) as balanced three-phase equivalents. The elektro feeders are Neoenergia
+Elektro (220/127 V), the mux feeders Mux Energia (380/220 V).
+
+**How much PV.** Hosting capacity here is installed PV as a multiple of the feeder's nominal load. These are the
+snapshot (deterministic) values: load at 0.25 of nominal, existing PV removed, unity power factor, PRODIST Module 8
+band of the feeder's voltage pair (`docs/RESULTS_V6.md`, sections 2 and 3).
+
+| Feeder (transformer) | Rating (kVA) | Capacity | What limits it first |
+|---|---|---|---|
+| elektro-a (GUA04263) | 225.0 {{trace protocol=protocol-v6 run=S-elektro-a-prodist method=deterministic field=params.transformer_rating_kva}} | 0.609 {{trace protocol=protocol-v6 run=S-elektro-a-prodist method=deterministic field=lambda_max}} | loading of a line (`line_12`) |
+| elektro-b (RIC08441) | 150.0 {{trace protocol=protocol-v6 run=S-elektro-b-prodist method=deterministic field=params.transformer_rating_kva}} | 0.922 {{trace protocol=protocol-v6 run=S-elektro-b-prodist method=deterministic field=lambda_max}} | loading of a line (`line_67`) |
+| mux-a (1_156) | 112.5 {{trace protocol=protocol-v6 run=S-mux-a-prodist method=deterministic field=params.transformer_rating_kva}} | 0.844 {{trace protocol=protocol-v6 run=S-mux-a-prodist method=deterministic field=lambda_max}} | loading of the transformer |
+| mux-b (1_43) | 75.0 {{trace protocol=protocol-v6 run=S-mux-b-prodist method=deterministic field=params.transformer_rating_kva}} | 0.781 {{trace protocol=protocol-v6 run=S-mux-b-prodist method=deterministic field=lambda_max}} | loading of the transformer |
+
+**Read these with care.**
+
+- The limit is thermal in all four, not voltage. The 100 % loading limit of lines and transformer is an engineering
+  assumption with no Module 8 source.
+- The balanced model over-estimates capacity, and nothing was compared with field measurements.
+- The source voltage matters: with 1.05 pu at the source the four capacities fall to between 0.312 and 0.336
+  (section 7).
+
+**Hypotheses.** H-BR1, H-BR2, H-BR3 and H-BR4: **not supported**. H-BR5 (stable feeder ranking): **no result**.
+H-BR6 (unbalance): **untested**. Numbers and caveats are in section 5.
+
+**Solver check.** pandapower and OpenDSS agree within the 1e-3 pu tolerance fixed in advance (DEV-22): the largest
+voltage difference ranges from 1.9e-05 to 4.8e-05 pu over the four feeders, and the deterministic hosting-capacity
+difference is 0.0 % in each (`docs/VALIDATION.md`, "BDGD feeders"). **This validates the solver, not the BDGD data or
+the converter.**
+
+Derived from BDGD data (Neoenergia Elektro and Mux Energia, edition V11, position date 2025-12-31). Contains
+information from the Base de Dados Geografica da Distribuidora (BDGD), ANEEL (STD/ANEEL),
+<https://dadosabertos.aneel.gov.br/dataset/base-de-dados-geografica-da-distribuidora-bdgd>, made available under the
+Open Database License (ODbL), <https://opendatacommons.org/licenses/odbl/1-0/>.
+
+Every statement below points to the file that holds it; where the repository does not say, the text says "not stated
+in the repository". The files cited are the authority, not this document.
 
 ## 1. Status and scope
 
-Written at the time of writing against commit `b3bd003` of `origin/main`.
+Written against commit `2784814`.
 
-- No Brazilian result is recorded. No protocol v6 run exists in the repository (`provenance/results-summary.csv` has no
-  protocol v6 row).
 - The hypotheses H-BR1 to H-BR6 are frozen (`docs/HYPOTHESES.md`, section "H-BR, the Brazilian BDGD case", DEV-18).
-- Protocol v6 is **not frozen and not runnable**. `protocol/protocol-v6.json` exists and says of itself that it is
-  partially filled and not frozen (`frozen` is false, no frozen hash, no results). It was filled from the manifests of
-  `data-manifests/` (commit `224ea4f`), which hold a shortlist of four feeders: its feeder list has those four, in
-  rank order. The `selection_rule` and `exclusions` fields, the label and primary voltage of every feeder, the load
-  factor, the short-circuit voltage, the operating point, the run times and the series of group R are still owner
-  placeholders (the rule is adopted, see section 3, but the protocol field that names it is not yet filled). The steps
-  to freeze it are in `docs/PROTOCOL_V6_PLAN.md` ("Freeze procedure"); the freeze and its deviation-log row are the
-  owner's.
-- Inconsistency between documents: `docs/HYPOTHESES.md` calls protocol v6 "not yet written". The file now exists in
-  the partial state above. The frozen section of `docs/HYPOTHESES.md` is not edited here.
+- Protocol v6 is **frozen** (commit `5b9ff77`; the SHA-256 of `protocol/protocol-v6.json` is in DEV-23).
+- The protocol v6 runs are **recorded**: `provenance/results-summary.csv` has protocol v6 rows (commit `1901dbd`),
+  made at commit `99480a7` from a clean tree and carrying the protocol SHA-256 of DEV-23. The results record is
+  `docs/RESULTS_V6.md`; every result number of this file is taken from it, or from the BDGD table of
+  `docs/VALIDATION.md`.
+- The OpenDSS cross-check of the four feeders is recorded (`docs/VALIDATION.md`, "BDGD feeders").
+- The frozen H-BR text still calls protocol v6 "not yet written" and says that the series of H-BR2 is not implemented.
+  Both were written at the H-BR freeze. The frozen section is not edited; DEV-23 and DEV-24 record what changed.
+- Networks, as counted in the BDGD table of `docs/VALIDATION.md`: elektro-a 47 buses, 311 loads, 45 lines; elektro-b
+  72, 303, 70; mux-a 187, 201, 185; mux-b 167, 167, 165.
 - Scope: the converter builds a balanced positive-sequence equivalent of the low-voltage network behind one
   distribution transformer (`docs/BDGD.md`). The study is about the feeders the selection rule picks, and about nothing
-  else (section 7).
+  else (section 8).
 
 ## 2. Data and licence
 
@@ -38,6 +72,8 @@ Detail is in `docs/BDGD.md`, "Licence, attribution and data policy"; only the po
   `protocol/protocol-v6.json`; no coordinate, load, energy, customer name or conductor or transformer parameter is
   stored (`data-manifests/README.md`). The feeder names in result rows are a hash of the identifier unless
   `--bdgd-keep-ids` is passed (`docs/PROTOCOL_V6_PLAN.md`, owner parameters; `simulator/gridsense_sim/bdgd/builder.py`).
+  Protocol v6 does not pass it (`keep_bdgd_ids` is false); the table of `docs/VALIDATION.md` maps each hashed name to its
+  transformer identifier.
   `docs/BDGD.md` lists identifiers among the committed manifest content; whether publishing the transformer identifiers
   of the selected feeders needs a separate decision is not stated in the repository.
 - Never committed: geodatabases and layer exports, extracted feeder network files (pandapower, OpenDSS, node, line or
@@ -48,7 +84,8 @@ Detail is in `docs/BDGD.md`, "Licence, attribution and data policy"; only the po
   converter. Capacity values and figures are produced works: they need the notice, not share-alike.
 - Attribution notice: ANEEL prescribes no wording; the project's own wording is in `docs/BDGD.md`. The distributor,
   reference date and edition must be added, and the notice must appear in the README data section once Brazilian
-  feeders are used, next to every derived value, and in the dissertation. Status: open. Open points 1 to 5 of that
+  feeders are used, next to every derived value, and in the dissertation. Status: open. The notice is in the summary of
+  this file; `README.md` does not carry it, although the Brazilian feeders are now used. Open points 1 to 5 of that
   section (per-distributor terms, the manual and Module 10 not searched for licence terms, the legal instruments not
   read, the legal judgement on a single feeder as a substantial part, personal-data statements) are open and are not
   resolved here.
@@ -60,9 +97,11 @@ Detail is in `docs/BDGD.md`, "Licence, attribution and data policy"; only the po
   commit `224ea4f`). The shortlist was produced with `--feeders 4 --min-per-class 2 --diversity-by distributor
   --mv-kv 13.8` and the default admission thresholds. Where a column or an option of that section still reads DRAFT,
   that label names the default value of the tool and is not a pending decision. Every threshold is a command-line
-  parameter of `scripts/bdgd_shortlist.py`. Still open: `feeders.selection_rule` and `feeders.exclusions` of
-  `protocol/protocol-v6.json` are owner placeholders (the protocol does not yet carry the rule or the exclusions), and
-  the per-feeder `rule` field of the committed manifests still reads "DRAFT" as written by the tool.
+  parameter of `scripts/bdgd_shortlist.py`. The frozen `protocol/protocol-v6.json` carries the rule
+  (`feeders.selection_rule`, "adopted at commit 24ab069 (DEV-21)") and states that no feeder was excluded by hand
+  (`feeders.exclusions`; candidates that failed the thresholds are listed with reasons in
+  `data-manifests/shortlist.json`). The per-feeder `rule` field of the committed manifests still reads "DRAFT" as
+  written by the tool.
 - The tool selects the number of feeders given by `--feeders` (default three; four were asked for) with pairwise
   different transformer ratings from at least `--min-groups` distributors or regions. `--min-per-class` (default 0,
   off) asks for a minimum number of feeders in each secondary voltage class; the committed manifests record it
@@ -106,25 +145,89 @@ is reported as untested with its reason, not replaced by a weaker claim.
 | H-BR5 | The ranking of the Brazilian feeders by capacity is stable under the sensitivities of checklist A5 | rank of each feeder under the transformer-limit, operating-point, source-voltage and power-factor sweeps | the conclusion is qualified if the ranking changes in any sweep; a change of level alone is reported as the cost of the assumption | sweeps added to the Brazilian protocol, one factor per group as in v3 |
 | H-BR6 | Single-phase and two-phase connections change the capacity relative to the balanced equivalent | capacity of an unbalanced build against the balanced equivalent | not testable with the current loader; kept so that it is not added after seeing a result | none until an unbalanced BDGD build exists |
 
-Run group of protocol v6 that tests each hypothesis (`docs/PROTOCOL_V6_PLAN.md`, "Mapping from hypothesis to run group";
-`protocol/protocol-v6.json`). Every group runs once per selected feeder.
+Run group of protocol v6 that tests each hypothesis (DEV-23; `protocol/protocol-v6.json`), with the decision of
+`docs/RESULTS_V6.md`, section 2.
 
-| Hypothesis | Group | Status of the test |
+| Hypothesis | Group | How it was run | Decision |
+|---|---|---|---|
+| H-BR1 | Q_br_voltage_base | 380/220 V feeders only; two readings of the Module 8 band in a deterministic run, not the two duration criteria the frozen text names (DEV-20) | not supported |
+| H-BR2 | R_br_qsts_duration | typical-curve series (DEV-22, DEV-24) | not supported |
+| H-BR3 | S_br_binding_constraint | deterministic runs | not supported |
+| H-BR4 | T_br_allocation | the two arms read different lower band edges (DEV-22) | not supported |
+| H-BR5 | U_br_trafo_limit, V_br_operating_point, W_br_source_voltage, X_br_power_factor | ranked against the base of group S (`docs/PROTOCOL_V6_PLAN.md`, gap 5) | no result |
+| H-BR6 | none | needs an unbalanced BDGD build, which does not exist; listed under `untested` in the protocol with no runs | untested |
+
+H-BR2 differs between files. The frozen H-BR text and the group R note of the frozen protocol (`runnable_with_current_runner`
+false) say that the construction of the series is not implemented, while the same protocol holds the group R runs, DEV-22
+records the series and DEV-24 records that H-BR2 is evaluated with the metric and decision rule of the frozen text,
+unchanged. DEV-24 says it was written before any H-BR2 result was read; it was committed (`5a267c1`) after the
+provenance of the runs (`1901dbd`), so the git history alone does not show that order.
+
+## 5. Results and where each is traced
+
+All values are from `docs/RESULTS_V6.md`, which also lists every run, its result file and its SHA-256. Capacity is the
+lower end of a bracket 0.01 wide; a difference at or below that width is a tie.
+
+### Capacity per feeder
+
+Snapshot and stochastic runs. The stochastic columns are the value with 60 scenarios, the upper end of its 95 %
+interval, the value with 200 scenarios, and the values with the low and the high adoption range.
+
+| Feeder | Snapshot | Stochastic | Upper end | 200 scenarios | Low adoption | High adoption |
+|---|---|---|---|---|---|---|
+| elektro-a | 0.609 {{trace protocol=protocol-v6 run=S-elektro-a-prodist method=deterministic field=lambda_max}} | 0.266 {{trace protocol=protocol-v6 run=T-elektro-a-prodist-stoch method=stochastic field=lambda_max}} | 0.305 {{trace protocol=protocol-v6 run=T-elektro-a-prodist-stoch method=stochastic field=hc_lambda_ci_high}} | 0.250 {{trace protocol=protocol-v6 run=T-elektro-a-prodist-n200 method=stochastic field=lambda_max}} | 0.188 {{trace protocol=protocol-v6 run=T-elektro-a-prodist-adopt0.1-0.4 method=stochastic field=lambda_max}} | 0.406 {{trace protocol=protocol-v6 run=T-elektro-a-prodist-adopt0.7-1.0 method=stochastic field=lambda_max}} |
+| elektro-b | 0.922 {{trace protocol=protocol-v6 run=S-elektro-b-prodist method=deterministic field=lambda_max}} | 0.438 {{trace protocol=protocol-v6 run=T-elektro-b-prodist-stoch method=stochastic field=lambda_max}} | 0.523 {{trace protocol=protocol-v6 run=T-elektro-b-prodist-stoch method=stochastic field=hc_lambda_ci_high}} | 0.469 {{trace protocol=protocol-v6 run=T-elektro-b-prodist-n200 method=stochastic field=lambda_max}} | 0.305 {{trace protocol=protocol-v6 run=T-elektro-b-prodist-adopt0.1-0.4 method=stochastic field=lambda_max}} | 0.672 {{trace protocol=protocol-v6 run=T-elektro-b-prodist-adopt0.7-1.0 method=stochastic field=lambda_max}} |
+| mux-a | 0.844 {{trace protocol=protocol-v6 run=S-mux-a-prodist method=deterministic field=lambda_max}} | 0.844 {{trace protocol=protocol-v6 run=T-mux-a-prodist-stoch method=stochastic field=lambda_max}} | 0.844 {{trace protocol=protocol-v6 run=T-mux-a-prodist-stoch method=stochastic field=hc_lambda_ci_high}} | 0.844 {{trace protocol=protocol-v6 run=T-mux-a-prodist-n200 method=stochastic field=lambda_max}} | 0.852 {{trace protocol=protocol-v6 run=T-mux-a-prodist-adopt0.1-0.4 method=stochastic field=lambda_max}} | 0.844 {{trace protocol=protocol-v6 run=T-mux-a-prodist-adopt0.7-1.0 method=stochastic field=lambda_max}} |
+| mux-b | 0.781 {{trace protocol=protocol-v6 run=S-mux-b-prodist method=deterministic field=lambda_max}} | 0.781 {{trace protocol=protocol-v6 run=T-mux-b-prodist-stoch method=stochastic field=lambda_max}} | 0.781 {{trace protocol=protocol-v6 run=T-mux-b-prodist-stoch method=stochastic field=hc_lambda_ci_high}} | 0.781 {{trace protocol=protocol-v6 run=T-mux-b-prodist-n200 method=stochastic field=lambda_max}} | 0.773 {{trace protocol=protocol-v6 run=T-mux-b-prodist-adopt0.1-0.4 method=stochastic field=lambda_max}} | 0.781 {{trace protocol=protocol-v6 run=T-mux-b-prodist-adopt0.7-1.0 method=stochastic field=lambda_max}} |
+
+Time-series (QSTS) runs, on typical-curve series of four weeks; the value is the minimum over the weeks.
+
+| Feeder | DRP and DRC allowance | Zero tolerance |
 |---|---|---|
-| H-BR1 | Q_br_voltage_base | runnable with the study option `--nominal-pair`; executed as two readings of the Module 8 band in a deterministic run, not as the two duration criteria the frozen text names (DEV-20; PLAN gap 1); the deviation-row decision is the owner's |
-| H-BR2 | R_br_qsts_duration | **untested**: needs a documented series; no series file exists for any feeder; the builder leaves group R unexpanded for a feeder without one, and the evaluator reports H-BR2 as untested |
-| H-BR3 | S_br_binding_constraint | runnable |
-| H-BR4 | T_br_allocation | runnable; whether both arms read the same band depends on an owner choice before the freeze (PLAN gaps 7 to 9) |
-| H-BR5 | U_br_trafo_limit, V_br_operating_point, W_br_source_voltage, X_br_power_factor | runnable; ranked against the base of group S (PLAN gap 5) |
-| H-BR6 | none | **untested**: needs an unbalanced BDGD build, which does not exist; listed under `untested` in the protocol with no runs |
+| elektro-a | 1.555 {{trace protocol=protocol-v6 run=R-elektro-a-drp-drc method=qsts field=lambda_max}} | 1.555 {{trace protocol=protocol-v6 run=R-elektro-a-tau0 method=qsts field=lambda_max}} |
+| elektro-b | 1.695 {{trace protocol=protocol-v6 run=R-elektro-b-drp-drc method=qsts field=lambda_max}} | 1.695 {{trace protocol=protocol-v6 run=R-elektro-b-tau0 method=qsts field=lambda_max}} |
+| mux-a | 0.906 {{trace protocol=protocol-v6 run=R-mux-a-drp-drc method=qsts field=lambda_max}} | 0.906 {{trace protocol=protocol-v6 run=R-mux-a-tau0 method=qsts field=lambda_max}} |
+| mux-b | 0.820 {{trace protocol=protocol-v6 run=R-mux-b-drp-drc method=qsts field=lambda_max}} | 0.820 {{trace protocol=protocol-v6 run=R-mux-b-tau0 method=qsts field=lambda_max}} |
 
-Inconsistency between documents on the series of H-BR2: the frozen text and the group R note of the protocol say that
-the construction of the series is not implemented; `docs/BDGD.md` ("QSTS series from typical curves") and
-`docs/PROTOCOL_V6_PLAN.md` (gap 2) say that `gridsense-bdgd series` is implemented, was only exercised on the
-synthetic fixture, and that no series has been built from real data. The test status is the same in both readings:
-untested, and the frozen text is not changed.
+The time-series values are not comparable with the snapshot values as measurements of the same thing: the load and PV
+are different inputs (threat (b)).
 
-## 5. Where each result will be traced
+### Limiting criterion
+
+- Snapshot runs: line loading on `line_12` (elektro-a) and `line_67` (elektro-b), transformer loading on mux-a and
+  mux-b (summary table).
+- QSTS runs: a PV-attributable overload in all eight. The voltage duration allowance never sets the capacity.
+- Stochastic runs: the record does not state a binding constraint.
+
+### Decisions on H-BR1 to H-BR6
+
+The metric and decision rule of each are those of section 4. The percentages below are derived figures quoted from the
+analyzer output in `docs/RESULTS_V6.md`, section 2.
+
+- **H-BR1: not supported.** On both 380/220 V feeders the two readings of the band give the same capacity: mux-a
+  0.844 {{trace protocol=protocol-v6 run=Q-mux-a-m8-phase-neutral method=deterministic field=lambda_max}} (phase-neutral) and 0.844 {{trace protocol=protocol-v6 run=Q-mux-a-m8-line-line method=deterministic field=lambda_max}} (line-line), mux-b
+  0.781 {{trace protocol=protocol-v6 run=Q-mux-b-m8-phase-neutral method=deterministic field=lambda_max}} and 0.781 {{trace protocol=protocol-v6 run=Q-mux-b-m8-line-line method=deterministic field=lambda_max}}. The snapshot runs of these feeders are bound by
+  transformer loading, not by voltage. Caveats: which column of Table 5 is line-line is inferred (DEV-08, DEV-13); the
+  arms differ through `--nominal-pair` (DEV-20); both feeders are from one distributor (DEV-21).
+- **H-BR2: not supported.** Allowance and zero tolerance give the same capacity on all four feeders (g = +0.0 %).
+  Caveats: this is about typical-curve series, not measurements; four weeks is below the sample-size floor of
+  `--check-n`, so no conclusion about a distribution is drawn; the series step is 15 min and the criterion reading
+  10 min, so the counts are per step; and an overload binds in every row, so the voltage allowance that the hypothesis
+  is about was never what set the capacity.
+- **H-BR3: not supported.** The smallest transformer (mux-b) is thermally bound, but the largest (elektro-a) is bound
+  by a line, not by voltage. No feeder is voltage bound in the snapshot runs. The thermal limits that decide this are
+  an engineering assumption.
+- **H-BR4: not supported.** The stochastic capacity is well below the snapshot one on elektro-a (-56.4 %) and
+  elektro-b (-52.5 %), and equal to it on mux-a and mux-b (+0.0 %); the rule asks for every feeder. Caveats: the two
+  arms differ in the lower band edge as well as in the method (DEV-22); 60 scenarios is below the sample-size floor of
+  `--check-n`, so no conclusion about a distribution is drawn.
+- **H-BR5: no result.** Five load levels of the operating-point sweep overload a line or the transformer before any PV
+  and have no capacity, so the sweep cannot be ranked and the hypothesis has no decision. Of the other sweeps, the
+  ranking changes with the transformer loading limit (120, 140, 160 and 180 %) and with the source voltage (1.04 and
+  1.05 pu), and does not change with the power factor.
+- **H-BR6: untested.** It needs an unbalanced BDGD build, which does not exist.
+
+### Where the numbers come from
 
 - **Trace tags.** A number cited as a result carries a tag right after it,
   `{{trace protocol=<id> run=<run> method=<method> field=<field>}}`. `scripts/check_traceability.py` resolves it to a
@@ -132,34 +235,22 @@ untested, and the frozen text is not changed.
   and commit in the run marker, and that the SHA-256 equals that of the protocol file as it is now. A second kind,
   `source=validation`, cites an OpenDSS cross-check report. The checker has no `source=protocol` attribute: protocol rows
   are identified by `protocol=`, `run=`, `method=` and `field=`. Command:
-  `python3 scripts/check_traceability.py --results data/protocol-v6 --require-tags --strict-tables`. With
-  `--strict-tables` a decimal in a table row without a tag fails; a table of inputs is excepted by the comment
-  `<!-- trace: parameters -->`. This file therefore keeps no decimal in any table.
-- **Analysis.** `python3 scripts/analyze_protocol.py data/protocol-v6 --out reports/protocol-v6` (the default output is
-  `reports/<results directory name>`, which is git-ignored) adds the section "H-BR checks (protocol v6)" when the
-  protocol names groups Q to X. Per hypothesis it reports a decision, one of `supported`, `not supported`, `no result`
-  (a needed run is missing or has no capacity), `indeterminate` (the frozen text leaves the case open) or `untested`
-  (H-BR2 and H-BR6), with the numbers behind it, in `tables.md`, in `analysis.json` under `hypotheses_br`, and as one line
-  per hypothesis on stdout. The metric and the decision rule are those of the frozen section. Rows that are not citable
-  (dirty tree, failed or censored search, criterion still `to_verify`) are listed with the reason.
-- **Manifest and hash chain.** Inputs: `data-manifests/` (release SHA-256, edition, date). Runs: `protocol/protocol-v6.json`
-  once frozen, its SHA-256 recorded in a new deviation-log row. Outputs: `data/protocol-v6` (git-ignored), summarised in
+  `python3 scripts/check_traceability.py --results data/protocol-v6 --docs docs/CASE_STUDY_BR.md --require-tags
+  --strict-tables`. With `--strict-tables` a decimal in a table row without a tag fails; a table of inputs is excepted by
+  the comment `<!-- trace: parameters -->`.
+- **Analysis.** `python3 scripts/analyze_protocol.py data/protocol-v6 --check-n` prints the decisions above. The
+  `--check-n` floors fail for groups R and T, and the command exits with status 1 because of them.
+- **Manifest and hash chain.** Inputs: `data-manifests/` (release SHA-256, edition, date). Runs: the frozen
+  `protocol/protocol-v6.json`, its SHA-256 recorded in DEV-23. Outputs: `data/protocol-v6` (git-ignored), summarised in
   `provenance/results-summary.csv` and `provenance/results-manifest.sha256` by `scripts/build_results_summary.py`,
   committed separately. The network file of a run is hashed in the row (`params.network_source`).
 - **Changes after the freeze.** The H-BR text is never edited; any change after the freeze commit (a statement, a metric,
   a threshold, the selection rule, a hypothesis added or removed) is a new dated row of the deviation log in
   `docs/HYPOTHESES.md`. The same applies to a change of how a frozen hypothesis is run (DEV-20 is the example).
-
-Results table skeleton. It holds no result; every status is "pending" until a run exists and its number carries a tag.
-
-| Hypothesis | Run group | Metric | Trace tag | Status |
-|---|---|---|---|---|
-| H-BR1 | Q_br_voltage_base | | | pending |
-| H-BR2 | R_br_qsts_duration | | | pending |
-| H-BR3 | S_br_binding_constraint | | | pending |
-| H-BR4 | T_br_allocation | | | pending |
-| H-BR5 | U_br_trafo_limit, V_br_operating_point, W_br_source_voltage, X_br_power_factor | | | pending |
-| H-BR6 | none | | | pending |
+- **Solver cross-check.** Its trace is the SHA-256 of each result file in the table of `docs/VALIDATION.md`. The files
+  are untracked, carry no git commit and no timestamp, and do not record the primary voltage, load factor or transformer
+  impedance options; no trace-tag resolver exists for them (same section). DEV-22 sets no threshold for the
+  hosting-capacity difference. `provenance/validation-summary.csv` does not hold these results.
 
 ## 6. Threats to validity
 
@@ -176,7 +267,9 @@ cross-validated against OpenDSS (`docs/POSITIONING.md`, section (b), item 1; `do
 validation"). Limit: results are stated as balanced-equivalent capacities.
 
 **(b) Typical load curves, not measurements.** Affects every QSTS result (group R). BDGD has no measured load series
-and no measured series is used. The series of
+and no measured series is used. The series of protocol v6 (DEV-22) use the `CRVCRG` curves of day type DU, with one
+INMET PV series per feeder from a nearby station chosen by loader quality checks and daylight coverage, over 28 days from
+2025-01-06; the load column of the bundled SimBench profile only satisfies the data tool and is replaced. The series of
 `gridsense-bdgd series` comes from the `CRVCRG` typology curves of one explicit day type, scaled by annual energy:
 one day type, no seasonality, one day repeated, the same shape for every consumer of a class, and the unit and time axis
 of `POT_xx` unverified (`docs/BDGD.md`, assumptions 1 to 6). The study applies one aggregate multiplier to every load, so
@@ -184,7 +277,8 @@ the diversity between consumers is lost; the per-load matrix is written next to 
 duration criteria count readings per window; what a load series without day-to-day variation and without diversity does
 to those counts is not stated in the repository, so the direction of the bias is unknown. Limit: a result on this series
 is a typical-curve sensitivity case, not a validation against measured load, and no claim about the QSTS capacity of a
-real feeder rests on it alone. Mitigation: compare it with the snapshot run of the same feeder at the nominal load.
+real feeder rests on it alone. Mitigation: compare it with the snapshot run of the same feeder at the nominal load;
+protocol v6 has no snapshot run at the nominal load (its highest load level is 0.50).
 
 **(c) `TEN_FORN` code 22.** Affects the voltage-class guard of the converter and therefore the quality report and the
 selection. Known: the manual (revision 5) defines code 22 as 1 kV and states no restriction; the converter accepts
@@ -196,11 +290,14 @@ a distributor fills the field with a placeholder; only a per-distributor cross-t
 `UCBT_tab.TEN_FORN` can show it, and the repository does not record that it was done. `docs/BDGD.md` says the effect on
 which candidates pass is not known until the shortlist is rerun; the manifests were regenerated at `a49a913` with the
 explicit voltage level and again at `224ea4f` (shortlist of four feeders), and whether that closes the point is not
-stated in the repository. Direction of the bias on the selection: unknown. Research notes
+stated in the repository. The manifests of the four selected feeders (`data-manifests/feeders/`) carry no
+`CONSUMER_VOLTAGE_CODE_MISMATCH` issue. Direction of the bias on the selection: unknown. Research notes
 (`research/`) are not in the repository. Mitigation: the code is not silently accepted; the check names the mismatch.
 
-**(d) The rounded lower band edge.** Affects deterministic runs read on the framework band `prodist_m8_bt` and the
-phase-neutral arm of group Q (H-BR1). The lower edge of the low-voltage band is a rounding of 202 V over 220 V, kept for
+**(d) The rounded lower band edge.** Affects deterministic runs read on the framework band `prodist_m8_bt`, the
+phase-neutral arm of group Q (H-BR1), and the stochastic runs of group T and QSTS runs of group R, which protocol v6 runs
+without a nominal pair (DEV-22; for group R, `protocol/protocol-v6.json` records the duration criterion's own band, with
+the framework limits also read). The lower edge of the low-voltage band is a rounding of 202 V over 220 V, kept for
 continuity with frozen results (DEV-10; `docs/REGULATORY_MAP.md`, section 3; `criteria/jurisdictions/README.md`, status
 vocabulary). Direction: slightly stricter on the lower side (DEV-10). In the expanded protocol every other deterministic
 run carries the band of its own nominal pair, computed from volts (`docs/PROTOCOL_V6_PLAN.md`, gap 3). What was read:
@@ -210,27 +307,51 @@ DEV-08 and `docs/BDGD.md` say the amending resolution was not read: the reposito
 safe wording of `docs/REGULATORY_MAP.md` is "v13 plus the REN 1.137/2025 amendments". What is inferred: which table column
 is line-line and which is phase-neutral (DEV-13), and the 127 V criterion file, which is unvalidated (`docs/BDGD.md`).
 
+Two consequences for protocol v6. The deterministic runs read the band of the feeder's nominal pair and the stochastic
+runs do not, so the two arms of H-BR4 differ in the lower band edge as well as in the method (DEV-22, stated there as a
+limitation). The duration criterion of the group R runs carries its own band on a 220 V base whatever the pair
+(`protocol/protocol-v6.json`, `criteria_by_pair`); for a 380/220 V feeder that is the phase-neutral column applied on a
+line-line bus scale (`docs/PROTOCOL_V6_PLAN.md`, gap 8).
+
 **(e) Post hoc rules of protocol v5 and earlier.** Affects how the Brazilian results may be read, not their values. The
-hypotheses H1 to H5 and the rules for protocols v2 and v3 were written after the runs had been seen (`docs/HYPOTHESES.md`, "Freeze date"; DEV-04 records only that the file was committed as a draft while its own rule, to be frozen before v2 and v3 run on a clean tree, was not met), and the qualification
-rules of groups N, O and P and the ranking-stability threshold after the v5 results (DEV-14 to DEV-17, DEV-19); they are
-exploratory. H-BR1 to H-BR6 are the confirmatory part only because they were frozen before any protocol v6 run (DEV-18),
-and only if protocol v6 is frozen before its first run. The repository records no v6 run; a run made on the owner's
-machine and not recorded is outside what the repository can show. Direction of the bias: not applicable to the values;
-the risk is a rule shaped by a result. Mitigation: the freeze order and the dated deviation log.
+hypotheses H1 to H5 and the rules for protocols v2 and v3 were written after the runs had been seen (`docs/HYPOTHESES.md`,
+"Freeze date"; DEV-04 records only that the file was committed as a draft while its own rule, to be frozen before v2 and
+v3 run on a clean tree, was not met), and the qualification rules of groups N, O and P and the ranking-stability threshold
+after the v5 results (DEV-14 to DEV-17, DEV-19); they are exploratory. H-BR1 to H-BR6 are the confirmatory part only
+because they were frozen before any protocol v6 run (DEV-18), and only if protocol v6 is frozen before its first run. The
+recorded rows come from commit `99480a7`, which contains the freeze commit `5b9ff77`; a run made on the owner's machine and
+not recorded is outside what the repository can show. For H-BR2 see also the order of DEV-24 in section 4. Direction of the
+bias: not applicable to the values; the risk is a rule shaped by a result. Mitigation: the freeze order and the dated
+deviation log.
 
 **(f) Further threats documented elsewhere in the repository.**
 
 - Primary voltage and source voltage. The primary voltage of each feeder is a required build input given on the command
-  line (`docs/BDGD.md`, workflow); in `protocol/protocol-v6.json` it is an owner placeholder, and the command examples
-  use one example value. That the value is an owner assumption not present in the data is not stated in the repository in
+  line (`docs/BDGD.md`, workflow); protocol v6 uses 13.8 kV for the four feeders (DEV-22), the value the command examples
+  also use. That the value is an owner assumption not present in the data is not stated in the repository in
   those words. The per-unit voltage of the source is a build option with a default in the converter
-  (`BuildOptions.source_vm_pu`), which `docs/BDGD.md` does not discuss for Brazilian feeders; group W (H-BR5) sweeps it,
-  and the fixed-tap threat of `docs/STUDY_DESIGN.md` applies. Direction of the bias: unknown.
-- Load factor, short-circuit voltage and power factor. The load factor has no default and scales every capacity
-  (`docs/BDGD.md`, modelling choices); the short-circuit voltage is a build input used when the data has none; the load
-  power factor is an assumption for low-voltage consumers with no PRODIST reference found. In the one release inspected the
-  transformer impedance in `EQTRMT` looked like catalogue defaults, and the builder still prefers it (flagged in the
-  report). The owner's values for the first two are open parameters of protocol v6. Direction: unknown.
+  (`BuildOptions.source_vm_pu`), which `docs/BDGD.md` does not discuss for Brazilian feeders; group W (H-BR5) sweeps it
+  (section 7), and the fixed-tap threat of `docs/STUDY_DESIGN.md` applies. The actual source voltage of these feeders is
+  not known, so the direction of the bias is unknown.
+- Load factor, short-circuit voltage and power factor. The load factor has no default and scales every capacity of a
+  feeder with a consumer that has no typical curve (`docs/BDGD.md`, modelling choices); the short-circuit voltage is a build
+  input used when the data has none; the load power factor is an assumption for low-voltage consumers with no PRODIST
+  reference found. In the one release inspected the transformer impedance in `EQTRMT` looked like catalogue defaults, and
+  the builder still prefers it (flagged in the report). DEV-22 states that protocol v6 passes the load factor and the
+  short-circuit voltage because the schema requires them and that neither is used: every consumer of the four feeders has a
+  typical curve and all four transformers take their impedance from the equipment layer, which looked like catalogue
+  defaults in the quality report. Direction: unknown.
+- Sample size. Group R gives four weekly windows and group T 60 scenarios (200 in the `n200` runs), below the floors of
+  `--check-n` for both groups: no conclusion about a distribution should be drawn from them.
+- What binds in the QSTS runs. All eight rows of group R are bound by a PV-attributable overload, so they say nothing
+  about how a duration allowance on voltage changes a capacity that voltage limits.
+- Missing operating points. Five load levels of group V overload a line or the transformer before any PV
+  (`baseline_infeasible`) and have no capacity, which leaves H-BR5 with no result.
+- Thermal limits. The 100 % limits of lines and transformer are an engineering assumption with no Module 8 source
+  (`hosting_capacity/limits.py`), and they bind results here.
+- Flagged transformer impedance. The four selected manifests carry the warning `TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT`
+  (`data-manifests/feeders/`). The frozen H-BR section names "a flagged transformer impedance" among the conditions that
+  exclude a feeder; no feeder was excluded, and whether this warning is that flag is not stated in the repository.
 - No regulatory source for two limits: the PV power factor is a study parameter and the transformer loading limit is an
   engineering assumption; it binds on several networks and decides some capacities (`docs/BDGD.md`, `docs/REGULATORY_MAP.md`).
   It bears directly on H-BR3.
@@ -243,8 +364,8 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
   exercised; the three-phase path of `--nominal-pair` was not run; the mapping of secondary kV to nominal pair is not
   checked against `--bdgd-lv-kv` by the study script (`docs/PROTOCOL_V6_PLAN.md`, gaps 4, 10 and 11).
 - Time resolution. The QSTS series has quarter-hour steps, and the duration criteria are defined on ten-minute readings
-  (`docs/STUDY_DESIGN.md`, threat "10-minute criterion on 15-minute data"); the effect is recorded for the main case
-  only, and not for the Brazilian feeders.
+  (`docs/STUDY_DESIGN.md`, threat "10-minute criterion on 15-minute data"). The counts of the eight QSTS rows are per
+  step (`resolution_matches_criterion` false); the size of the effect on these feeders was not measured.
 - Anticipated objection on balanced modelling. ENWL / University of Manchester LVNS Deliverable 3.6, as read in
   `docs/LITERATURE.md`, section 11.2, states that "Utilization of single-phase (balanced) network and load
   representations underestimates the impacts of LCT" and that low-resolution data also underestimate the impacts. It
@@ -254,11 +375,53 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
 - Connection mix. Most consumer rows of the one distributor file inspected were single-phase plus neutral, "observed in
   one distributor's file, not generalised" (`docs/BDGD.md`); other distributors may differ, and the share of connections
   that the equivalent hides is per feeder (threat (a)).
-- Execution of H-BR1. The two band readings share the upper edge, so the capacities can be equal where the upper edge
-  binds, and H-BR1 may be reported as "no difference" for some or all feeders; that is a result and not a failure of the
-  run (DEV-20).
+- Execution of H-BR1. The two band readings share the upper edge, so DEV-20 noted that the capacities can be equal and
+  that "no difference" is a result and not a failure of the run. They are equal on both feeders, whose snapshot runs are
+  bound by transformer loading: the test says little about which reading would matter where voltage binds.
 
-## 7. What is not claimed
+## 7. What would change the answer
+
+"The answer" is the capacities, the limiting criterion and the hypothesis decisions of section 5. A change of any
+assumption below could alter them. Protocol v6 varied some of them (third column); for those marked "no", no size or
+direction of the change is claimed.
+
+| Assumption as run | What could be different | Swept in protocol v6 | Source |
+|---|---|---|---|
+| Balanced three-phase equivalent | an unbalanced build with the real phase connections and a neutral | no (H-BR6 untested) | `docs/BDGD.md`, "The balanced-model limitation" |
+| Conductors, ratings and topology as the BDGD records them | data corrected by the distributor or by a field check | no | `docs/VALIDATION.md`, "BDGD feeders" |
+| Transformer impedance from the equipment layer | nameplate or test-report impedance | no | DEV-22; `docs/BDGD.md` |
+| Typical curves, one day type, four weeks, one station per feeder | measured load, other day types and seasons, other irradiance | no | DEV-22; `docs/BDGD.md`, "QSTS series from typical curves" |
+| One load multiplier (operating point) | another operating point | group V | DEV-22; `protocol/protocol-v6.json` |
+| Transformer loading limit, an engineering assumption | a limit set by the distributor or a regulation | group U | `docs/BDGD.md`; `docs/REGULATORY_MAP.md` |
+| Line loading limit of the study | another limit | no | `docs/VALIDATION.md`, run settings; `protocol/protocol-v6.json`, `groups` |
+| Source voltage (tap position) | another voltage at the transformer primary | group W | `docs/STUDY_DESIGN.md`; `protocol/protocol-v6.json` |
+| Primary voltage given on the command line | the actual primary voltage of each feeder | no | DEV-22 |
+| PV power factor, a study parameter | another inverter setting | group X | `docs/BDGD.md`; `docs/REGULATORY_MAP.md` |
+| Reading of the Module 8 columns as line-line and phase-neutral | a confirmed or reversed assignment | group Q, for the two readings only | DEV-08, DEV-13 |
+| Band of the stochastic and QSTS runs | the band of the feeder's nominal pair | no | DEV-22; `docs/PROTOCOL_V6_PLAN.md`, gaps 7 to 9 |
+| Stochastic allocation: quantile, adoption range, scenario count | other values | group T, adoption range and scenario count only | `protocol/protocol-v6.json`, `fixed_parameters` |
+| Existing PV removed | the feeder as built, studying additional capacity | no | `docs/BDGD.md`, modelling choices |
+| Four feeders under the default admission thresholds | other thresholds, distributors or feeders | no | `docs/BDGD.md`, "Selection of the Brazilian feeders" |
+
+### What the sweeps showed
+
+One factor at a time against the snapshot base (load 0.25 of nominal). Columns, left to right: transformer loading limit
+raised to 180 %; lowest load level, 0.10; highest load level that still has a capacity (0.30 for elektro-a, 0.45 for
+mux-b, 0.50 for the other two); source voltage 1.05 pu; PV power factor 0.92.
+
+| Feeder | Base | Transformer limit | Lowest load | Highest load | Highest source voltage | Lowest power factor |
+|---|---|---|---|---|---|---|
+| elektro-a | 0.609 {{trace protocol=protocol-v6 run=S-elektro-a-prodist method=deterministic field=lambda_max}} | 0.609 {{trace protocol=protocol-v6 run=U-elektro-a-prodist-180 method=deterministic field=lambda_max}} | 0.469 {{trace protocol=protocol-v6 run=V-elektro-a-prodist-x0.10 method=deterministic field=lambda_max}} | 0.648 {{trace protocol=protocol-v6 run=V-elektro-a-prodist-x0.30 method=deterministic field=lambda_max}} | 0.312 {{trace protocol=protocol-v6 run=W-elektro-a-prodist-1.05 method=deterministic field=lambda_max}} | 0.461 {{trace protocol=protocol-v6 run=X-elektro-a-prodist-0.92 method=deterministic field=lambda_max}} |
+| elektro-b | 0.922 {{trace protocol=protocol-v6 run=S-elektro-b-prodist method=deterministic field=lambda_max}} | 0.922 {{trace protocol=protocol-v6 run=U-elektro-b-prodist-180 method=deterministic field=lambda_max}} | 0.781 {{trace protocol=protocol-v6 run=V-elektro-b-prodist-x0.10 method=deterministic field=lambda_max}} | 1.141 {{trace protocol=protocol-v6 run=V-elektro-b-prodist-x0.50 method=deterministic field=lambda_max}} | 0.320 {{trace protocol=protocol-v6 run=W-elektro-b-prodist-1.05 method=deterministic field=lambda_max}} | 0.758 {{trace protocol=protocol-v6 run=X-elektro-b-prodist-0.92 method=deterministic field=lambda_max}} |
+| mux-a | 0.844 {{trace protocol=protocol-v6 run=S-mux-a-prodist method=deterministic field=lambda_max}} | 1.172 {{trace protocol=protocol-v6 run=U-mux-a-prodist-180 method=deterministic field=lambda_max}} | 0.711 {{trace protocol=protocol-v6 run=V-mux-a-prodist-x0.10 method=deterministic field=lambda_max}} | 1.062 {{trace protocol=protocol-v6 run=V-mux-a-prodist-x0.50 method=deterministic field=lambda_max}} | 0.336 {{trace protocol=protocol-v6 run=W-mux-a-prodist-1.05 method=deterministic field=lambda_max}} | 0.688 {{trace protocol=protocol-v6 run=X-mux-a-prodist-0.92 method=deterministic field=lambda_max}} |
+| mux-b | 0.781 {{trace protocol=protocol-v6 run=S-mux-b-prodist method=deterministic field=lambda_max}} | 0.922 {{trace protocol=protocol-v6 run=U-mux-b-prodist-180 method=deterministic field=lambda_max}} | 0.641 {{trace protocol=protocol-v6 run=V-mux-b-prodist-x0.10 method=deterministic field=lambda_max}} | 0.953 {{trace protocol=protocol-v6 run=V-mux-b-prodist-x0.45 method=deterministic field=lambda_max}} | 0.320 {{trace protocol=protocol-v6 run=W-mux-b-prodist-1.05 method=deterministic field=lambda_max}} | 0.625 {{trace protocol=protocol-v6 run=X-mux-b-prodist-0.92 method=deterministic field=lambda_max}} |
+
+- Transformer limit: no change on the elektro feeders, which are bound by a line; higher capacity on the mux feeders.
+- Load level: capacity rises with the load, until the load alone overloads an element.
+- Source voltage: much lower capacity at the highest level on all four feeders.
+- Power factor 0.92: lower capacity on all four, ranking unchanged.
+
+## 8. What is not claimed
 
 - Not a compliance or interconnection-approval study (`docs/POSITIONING.md`, section (b), item 2; level 6, out of scope).
   Capacity here is not the regulatory no-flow-inversion limit (`docs/REGULATORY_MAP.md`).
@@ -266,7 +429,7 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
   available; a statement is about the selected feeders only (`docs/HYPOTHESES.md`, "What is not claimed").
 - No validation against field measurements. The OpenDSS comparison is a solver check on the same balanced network; it
   does not validate the BDGD data or the converter (`docs/VALIDATION.md`, "BDGD feeders" and "Limits of this validation").
-  No BDGD feeder has a row there yet.
+  It covers deterministic snapshots, not the QSTS or stochastic estimators.
 - No statement that criteria readings are final. EN 50160 and ANSI C84.1 are provisional (`to_verify`); the PRODIST
   reading is Module 8 v13 with the caveats of threat (d).
 - No claim of priority or exclusivity. The only sentence of contribution is the one in `README.md` and in
@@ -274,28 +437,25 @@ the risk is a rule shaped by a result. Mitigation: the freeze order and the date
   other sentence of contribution and does not use "first", "only" or "unique" as a claim.
 - No causal claim from a comparison of H1 type: a difference between two criteria on the same series is a measured
   difference under named criteria, not an explanation.
-- Results, when they exist, are exploratory unless produced by a frozen protocol under its frozen hypotheses; anything
-  else, including every post hoc reading, is reported as exploratory.
+- Only the frozen metrics and decision rules of H-BR1 to H-BR6, run under the frozen protocol, are confirmatory; every
+  other reading of these results, including the comparisons of sweep values in sections 5 and 7, is exploratory.
+- No conclusion about a distribution is drawn from groups R and T (sample-size floors).
 
-## 8. Open items for the owner
+## 9. Open items for the owner
 
-Only items the repository itself lists as open.
+Only items the repository itself lists as open, or that this file found missing when checked against it.
 
-- The selection rule is adopted (DEV-21). Open: fill `feeders.selection_rule` and `feeders.exclusions` of
-  `protocol/protocol-v6.json`, and state the reason for using both voltage systems in the shortlist (`docs/BDGD.md`).
-- Supply the open parameters of protocol v6: exclusions with names, label and primary voltage of every feeder, load
-  factor, short-circuit voltage, the operating point shared by groups S and T and the sweeps, whether to keep ids, and
-  the run time of each run (`docs/PROTOCOL_V6_PLAN.md`, "Open parameters the owner must supply").
-- Decide each runner gap that changes what a frozen hypothesis tests, including the band reading of H-BR1 and the pair for
-  the stochastic and QSTS runs (gaps 1 and 7 to 9), and the three-phase and kV-to-pair points (gaps 10 and 11).
-- Build a series per feeder for group R and decide whether a typical-curve series is acceptable for H-BR2; without it H-BR2
-  stays untested (gap 2). H-BR6 stays untested until an unbalanced build exists.
-- Freeze `protocol/protocol-v6.json` in its own commit and write the next free deviation-log row (its SHA-256, the group
-  mapping and the freeze commit); only then run, and commit the provenance of the results separately.
+- A new protocol, if wanted, for what protocol v6 could not settle: more weeks and scenarios than the `--check-n`
+  floors (groups R and T), operating points that have a capacity (H-BR5), and an unbalanced build (H-BR6).
+- `README.md` still says BDGD support is tested on a synthetic export only, and item 12 of "QSTS series from typical
+  curves" in `docs/BDGD.md` says the series tool has not been run on real data.
+- `docs/RESULTS_V6.md` and the BDGD table of `docs/VALIDATION.md` show derived values without the attribution notice.
+- State the reason for using both voltage systems in the shortlist (`docs/BDGD.md`).
+- State whether the `TRANSFORMER_IMPEDANCE_FROM_EQUIPMENT` warning is the flagged impedance of the frozen exclusion text.
 - Attribution notice and the open points 1 to 5 of "Licence, attribution and data policy" in `docs/BDGD.md`; the notice in
-  the README data section once Brazilian feeders are used.
+  the README data section.
 - The per-distributor cross-tab for `TEN_FORN` code 22 (`docs/BDGD.md`); the shortlist was rerun for DEV-21.
-- The proposed OpenDSS tolerance for BDGD feeders is a proposal until the owner records it (`docs/VALIDATION.md`).
+- A trace-tag resolver for the BDGD cross-check files (`docs/VALIDATION.md`, "BDGD feeders").
 - Sources still to be added or read: the statements by the authors in `docs/POSITIONING.md` (Notes, item 1); the works
   of `docs/LITERATURE.md`, section 11.10 ("To read before citing"), in particular the BDGD-to-OpenDSS work read only as a
   snippet, before any sentence about a gap in BDGD-to-power-flow work; PRODIST Module 8 v14, Module 10 and the BDGD manual

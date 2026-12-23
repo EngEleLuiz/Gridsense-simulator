@@ -226,5 +226,5 @@ Capacity is lambda_max (installed PV over nominal load), the lower end of a brac
 - `--bdgd-load-factor` and `--bdgd-vk-percent` are required by the protocol schema and unused for these four feeders. Source: DEV-22.
 - Five load levels of the operating-point sweep overload a line or the transformer before any PV (`baseline_infeasible`) and have no capacity, which leaves H-BR5 with no result. Source: analyzer output.
 - Four feeders give a count, not a significance level. Source: frozen H-BR section (written for three or more).
-- The OpenDSS cross-check of the four feeders (DEV-22) is not reported in this record: at the time of writing, neither `docs/VALIDATION.md` nor `provenance/validation-summary.csv` holds its result. Source: those two files.
+- The OpenDSS cross-check of the four feeders (DEV-22) is not reported in this record. Its result is in `docs/VALIDATION.md`, "BDGD feeders"; `provenance/validation-summary.csv` does not hold it. Source: those two files.
 - DEV-24 says it was written before any H-BR2 result was read. Git alone does not show that order: the commit of DEV-24 (`5a267c1`, 2026-12-16 18:52 -0300) is later than the commit of the v6 provenance summary (`1901dbd`, 18:25), which already holds the group R capacities. Source: git history.

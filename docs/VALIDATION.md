@@ -143,10 +143,10 @@ when the report was produced, 2 on invalid input (missing source, unknown transf
 without `opendssdirect.py` it stops with the install hint of `validate_against_opendss.py`. The tool
 reports; it does not decide.
 
-**Proposed tolerance (a proposal, not a result).** The option `--tolerance-pu` adds a "within" or
-"outside" line on `max_abs_dv_pu` and has no default. A tolerance of 1e-3 pu is PROPOSED here for the
-owner to commit; until the owner records it (for example in `docs/HYPOTHESES.md` or the protocol that
-uses this check) it is not a pass criterion, and nothing in the repository claims a feeder meets it.
+**Tolerance.** The pass criterion is 1e-3 pu on `max_abs_dv_pu` for the four feeders of protocol v6,
+recorded as DEV-22 in `docs/HYPOTHESES.md` before any cross-check result was read. The option
+`--tolerance-pu` adds the "within" or "outside" line and has no default. DEV-22 sets no threshold for
+the hosting-capacity difference, and the criterion does not extend to other feeders by itself.
 
 **Limitation.** The BDGD converter builds a balanced positive-sequence equivalent of the feeder. The
 comparison therefore validates the solver on that equivalent network, NOT the unbalanced real feeder.
@@ -154,17 +154,40 @@ Pandapower, the batched solver and OpenDSS all solve the same network constructi
 not validate the BDGD data or the converter: a wrong conductor, rating or phase assignment in the
 source passes this check, as in the panel above.
 
-**Results (none yet).** No BDGD feeder has been run for this page: BDGD data is not in the repository
-and the feeders are not chosen (`docs/BDGD.md`, "Selection of the Brazilian feeders", is a draft). One
-row per feeder is added when the owner runs the script; the cells below stay empty ("pending") until
-then. The trace-tag column is empty because `scripts/check_traceability.py` resolves `source=validation`
-tags against the flat report of `validate_against_opendss.py` (`network`, `criterion`, `field`), not
-against the JSON of this script; a resolver for it does not exist yet, so a filled row cannot be tagged
-today and the owner must decide how its numbers are traced before any is cited here.
+**Results.** The four feeders of protocol v6 (`protocol/protocol-v6.json`), one result file each. The
+`bdgd_<hash>` name is the one in the result file; the label and transformer are those of the protocol.
+Both capacities of a feeder come from the script's own two searches, not from the protocol v6 run rows.
 
-| feeder | max abs dV | bus | state | hosting-capacity difference | trace tag |
-|---|---|---|---|---|---|
-| (one row per feeder, none run yet) | pending | pending | pending | pending | - |
+**Agreement validates the solver, NOT the BDGD data or the converter.** Each network compared is the
+balanced positive-sequence equivalent, not the unbalanced real feeder, and there is no 4-wire
+sensitivity: nothing here measures unbalance or neutral voltage.
+
+| feeder | label (transformer) | buses | loads | lines | max abs dV (pu) | hosting-capacity difference (%) | 1e-3 pu tolerance | SHA-256 of the result file |
+|---|---|---|---|---|---|---|---|---|
+| bdgd_be54931d3a93 | elektro-a (GUA04263) | 47 | 311 | 45 | 1.9e-05 | 0.0 | within | `3fd35beda0670b1aa0a48bd1796bf987c6f41a8a0cdb8abe3986e8629c0f0c6a` |
+| bdgd_5fdc1894ac43 | elektro-b (RIC08441) | 72 | 303 | 70 | 2.2e-05 | 0.0 | within | `84fd04c830eb41932ec2ddd770c2e235d7d3c627f6738343266ecbad37239f34` |
+| bdgd_c8a576f3a060 | mux-a (1_156) | 187 | 201 | 185 | 3.6e-05 | 0.0 | within | `a4d99cd3a98dd6ede8c0b1cc6a7a8cd65041cbafd6d28a22b1ab3c47ba0c452d` |
+| bdgd_ea43ea4eea83 | mux-b (1_43) | 167 | 167 | 165 | 4.8e-05 | 0.0 | within | `270ee04882e50806bf5eb01cde83aff705da4084dca467993f63bcca7e46cf26` |
+
+In all four feeders the largest voltage difference occurs in the no-PV state, and the batched solver
+against OpenDSS differs by the same order (largest 4.8e-05 pu). A capacity difference of 0.0 means
+that the two bisections ended on the same value, at a search tolerance of 0.01 in λ; both engines also
+report the same family of binding constraint.
+
+**Run settings, as the result files state them.** Load multiplier 0.25; search tolerance 0.01; states
+`no_pv`, `at_capacity`, `above_capacity`; tolerance 0.001 pu; pandapower 3.5.6 and opendssdirect.py
+0.9.4. Nominal pair 127/220 for the two elektro feeders (criterion `prodist_m8_bt@127/220`, band
+0.9182 to 1.05 pu) and 220/380 for the two mux feeders (`prodist_m8_bt@220/380`, band 0.9211 to
+1.05 pu); line and transformer loading limits 100 %. The files carry no git commit and no timestamp,
+so the code version that produced them is not recorded. They also do not record the primary voltage,
+load factor or transformer impedance options; DEV-22 states the values decided for protocol v6.
+
+**Traceability.** These numbers carry no trace tag: `scripts/check_traceability.py` resolves
+`source=validation` tags against the flat report of `validate_against_opendss.py` (`network`,
+`criterion`, `field`), not against the JSON of this script, and no resolver for it exists. Its
+`--strict-tables` mode therefore flags the decimal cells of the table above. The trace is the SHA-256
+of each file. The files are untracked (`data/validation/bdgd_<transformer>.json`), so the hashes can
+be checked only by someone who holds them.
 
 ## Limits of this validation
 

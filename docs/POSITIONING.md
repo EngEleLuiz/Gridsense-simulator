@@ -50,8 +50,8 @@ These are the same facts as the README section "Scope and limitations".
    The OpenDSS agreement checks the solver, not the model of a real network or a criterion.
 5. **Benchmark panel.** The panel is seven European benchmark networks; it does not represent a population of
    feeders (`docs/STUDY_DESIGN.md`).
-6. **Brazilian feeders (BDGD).** The converter is tested on a synthetic export only; no real Brazilian feeder has
-   been run, and typical curves are not measurements (`docs/BDGD.md`).
+6. **Brazilian feeders (BDGD).** Four real feeders have been run under protocol v6 (`docs/RESULTS_V6.md`), as balanced
+   equivalents not validated against field data; typical curves are not measurements (`docs/BDGD.md`).
 7. **Capacity is not the regulatory limit.** No regulatory hosting-capacity definition was found in the texts read;
    the regulatory analogue is the no-flow-inversion limit of REN 1.000 Art. 73, which differs from a voltage and
    loading limited capacity (`docs/REGULATORY_MAP.md`). The transformer loading limit has no regulatory source.
@@ -126,8 +126,9 @@ Before a marker was written, each of levels 0 to 3 was checked against the repos
 - Checked: the six single-source panel networks agree for both criteria; `lv_schutterwald` (14 external grids) is
   excluded and says so. The marker is not weakened because the scope is written into the level: it covers six of
   the seven panel networks, deterministic snapshots and balanced models only. The QSTS search logic, the stochastic
-  estimator, the three-phase path and any BDGD feeder are not cross-checked (no BDGD feeder was run: "Results
-  (none yet)" in `docs/VALIDATION.md`). Both engines read the same impedances, so a wrong line type would pass.
+  estimator and the three-phase path are not cross-checked; the four BDGD feeders of protocol v6 are cross-checked
+  separately, as balanced equivalents ("BDGD feeders" in `docs/VALIDATION.md`). Both engines read the same
+  impedances, so a wrong line type would pass.
 
 ### Level 2: criteria, resolution and quantile are versioned data and the studies are pre-registered. PARTIALLY SUPPORTED TODAY
 
@@ -140,7 +141,7 @@ Before a marker was written, each of levels 0 to 3 was checked against the repos
   a later merge commit, so this shows consistency with a freeze before the runs, not a proof of it.
 - Thin half (the pre-registration): `docs/HYPOTHESES.md` is post hoc for protocols v2 and v3 (DEV-04) and the
   qualification rules of the v5 sweeps and the ranking threshold were written after the results (DEV-14, DEV-16).
-  Only H-BR1 to H-BR6 were frozen before their runs, and protocol v6 has not been run. `protocol/frozen.sha256`
+  Only H-BR1 to H-BR6 were frozen before their runs (protocol v6, `docs/RESULTS_V6.md`). `protocol/frozen.sha256`
   does not exist yet; the freeze is the git history plus the protocol hash in every run marker. So the inputs are
   fixed in advance and the hypotheses of the SimBench panel are not pre-registered. The sentence of section (f)
   therefore does not call the hypotheses pre-registered, and marks the H1 result as exploratory and post hoc.
@@ -218,8 +219,8 @@ not by this outline.
   have a checksum manifest.** Evidence: A2 (traceable numbers), A11 (reproducibility; the fresh-clone run is the open
   part).
 - **C3. The solver is cross-checked against an independent engine on the supported benchmark networks, with the
-  limits of the check stated.** Evidence: A4a (panel agreement), A4b (converted Brazilian feeders: no run yet, so
-  not claimed), A10 (threats to validity: balance, snapshots, benchmark representativeness).
+  limits of the check stated.** Evidence: A4a (panel agreement), A4b (converted Brazilian feeders, cross-checked as balanced
+  equivalents, outside this claim), A10 (threats to validity: balance, snapshots, benchmark representativeness).
 
 ### Related work and position
 
@@ -236,7 +237,7 @@ not by this outline.
 | Wang et al. (2022), IEEE PVSC, and the DISCO repository (`LITERATURE.md` section 11, entry DISCO; paper and documentation read, code not run) | Open, OpenDSS-based, BSD-3-Clause; snapshot and QSTS hosting capacity, impact, upgrade cost; stochastic multi-point snapshot method; parallel on a cluster | The reading note expects it to be stronger on upgrade cost, scale and maturity (and, not verified as capabilities, on native three-phase modelling and volt-var and volt-watt controls). GridSense differs in named versioned frameworks with a duration or percentile rule, LV benchmark networks, frozen protocols and traceability, and a single-machine run; these are differences of design, not a ranking |
 | Benzerga, Bahmanyar, Derval, Ernst (2025), IEEE Access 13 (`LITERATURE.md` section 11, entry Benzerga; full text read) | A formal definition of hosting capacity, with a duration condition and a probability threshold; reviews static studies | Vocabulary, not a tool: each GridSense estimator can be written in its terms |
 | Mousa, Mahmoud, Lehtonen (2024), IEEE Access 12 (likely paper, to be confirmed; `LITERATURE.md` section 11, entry Mousa) | Narrative review of methods and tools; standards listed as fixed bands | Overview only; no numbers taken from it |
-| Almeida Neto (2023), PhD thesis, University of Sao Paulo (`LITERATURE.md` section 11, entry Almeida Neto; full text read) | Five real LV networks from BDGD, one per distributor, solved in OpenDSS against the PRODIST Module 8 bands; one compensation scenario; not a hosting-capacity search | Prior BDGD-to-OpenDSS work: no novelty is claimed in conversion; GridSense adds capacity estimators and traceable protocols and has run no real BDGD feeder |
+| Almeida Neto (2023), PhD thesis, University of Sao Paulo (`LITERATURE.md` section 11, entry Almeida Neto; full text read) | Five real LV networks from BDGD, one per distributor, solved in OpenDSS against the PRODIST Module 8 bands; one compensation scenario; not a hosting-capacity search | Prior BDGD-to-OpenDSS work: no novelty is claimed in conversion; GridSense adds capacity estimators and traceable protocols and has run four real BDGD feeders as balanced equivalents |
 | Abud (2023), ambiguous: a PhD thesis, a Monte Carlo review and a journal paper (`LITERATURE.md` section 11, entry Abud) | Adoption modelled with a diffusion model for hosting capacity in LV networks (from snippets; not verified) | Not read: the thesis must be obtained. GridSense's random adoption is a stated, bounded choice |
 | pandapower, Power Grid Model (statement by the authors) | Neighbouring open tools (c) | pandapower is the engine; Power Grid Model was not inspected, so no comparison is written |
 
