@@ -3,7 +3,11 @@
 One JSON file per criterion set, versioned in the repository. They are **data mirrors**: the built-in
 objects in `simulator/gridsense_sim/hosting_capacity/limits.py` (`FRAMEWORKS`, `PRODIST_M8_BT_BY_NOMINAL`) and
 `duration.py` (`DURATION_CRITERIA`) and the files in `protocol/criteria/` stay the executable source.
-**Nothing in the simulator reads these files yet.** Their job is to state, in one place and in a form a
+**One module of the simulator reads one of these files:** `simulator/gridsense_sim/benchmark_panel.py` takes
+`adequate_lo_pu` and `adequate_hi_pu` of `prodist_m8.json` as the band of the extra PRODIST Module 8 arm that the
+Brazilian networks of the protocol v7 panel get (`extra_arms`). A deterministic run of that arm applies the band; a
+weekly run applies the built-in duration criterion named by the arm, not this file. No other key and no other file
+here is read by the simulator, and a change of those two numbers changes what that arm executes. Their job is to state, in one place and in a form a
 reviewer can diff, which numbers each jurisdiction's criterion uses, how far it has been read, and what is
 still open. `simulator/tests/test_criteria_jurisdictions.py` checks every file against the built-ins and the
 protocol files, so a number cannot drift in one place only.
