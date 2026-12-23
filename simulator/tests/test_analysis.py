@@ -687,10 +687,10 @@ def _br(tmp_path, rows: list[dict], protocol: dict | None = None, tol: float = 0
     return {h["id"]: h for h in result["hypotheses"]} | {"_all": result}
 
 
-def test_hbr_complete_consistent_runs_support_h1_h3_h4_h5_and_leave_h2_h6_untested(tmp_path) -> None:
+def test_hbr_complete_consistent_runs_support_h1_h3_h4_h5_and_leave_h6_untested(tmp_path) -> None:
     h = _br(tmp_path, _br_rows())
     assert {k: v["decision"] for k, v in h.items() if k != "_all"} == {
-        "H-BR1": "supported", "H-BR2": "untested", "H-BR3": "supported", "H-BR4": "supported",
+        "H-BR1": "supported", "H-BR2": "no result", "H-BR3": "supported", "H-BR4": "supported",
         "H-BR5": "supported", "H-BR6": "untested"}
 
 
@@ -856,24 +856,73 @@ def test_hbr5_a_pair_that_is_a_tie_in_one_ranking_and_ordered_in_the_other_is_in
     assert x["levels"][0]["ranking"] == "indeterminate" and h5["decision"] == "indeterminate"
 
 
-def test_hbr2_and_hbr6_are_untested_with_the_protocols_reason_even_when_rows_exist(tmp_path) -> None:
-    rows = _br_rows() + [_row("protocol-v6/R-F1-drp-drc", "qsts", "n", {"lambda_max": 2.0}),
-                         _row("protocol-v6/R-F1-tau0", "qsts", "n", {"lambda_max": 1.0})]
-    h = _br(tmp_path, rows)
-    assert h["H-BR2"]["decision"] == h["H-BR6"]["decision"] == "untested"
-    assert "no per-consumer series" in h["H-BR2"]["reason"] and "unbalanced build" in h["H-BR6"]["reason"]
+def _r_rows(pairs: dict[str, tuple[float | None, float | None]]) -> list[dict]:
+    """Group R rows: ``feeder -> (lambda DRP/DRC, lambda tau = 0)``; None leaves that run out."""
+    rows = []
+    for f, values in pairs.items():
+        for suffix, value in zip(("drp-drc", "tau0"), values):
+            if value is not None:
+                rows.append(_row(f"protocol-v6/R-{f}-{suffix}", "qsts", f"bdgd_R_{f}_{suffix}", {"lambda_max": value}))
+    return rows
+
+
+def _h2(tmp_path, pairs, tol: float = 0.01) -> dict:
+    return _br(tmp_path, _br_rows() + _r_rows(pairs), tol=tol)["H-BR2"]
+
+
+def test_hbr2_supported_when_g_exceeds_the_resolution_in_every_feeder(tmp_path) -> None:
+    h = _h2(tmp_path, {"F1": (1.2, 1.0), "F2": (1.8, 1.5), "F3": (2.5, 2.0)})
+    assert h["decision"] == "supported" and h["feeders_supporting"] == ["F1", "F2", "F3"]
+    first = h["feeders"][0]
+    assert first["g"] == pytest.approx(0.2) and first["difference"] == pytest.approx(0.2)
+
+
+def test_hbr2_in_some_feeders_only_is_not_supported_and_names_them(tmp_path) -> None:
+    h = _h2(tmp_path, {"F1": (1.2, 1.0), "F2": (1.5, 1.5), "F3": (2.5, 2.0)})
+    assert h["decision"] == "not supported" and h["feeders_supporting"] == ["F1", "F3"]
+    assert "F1, F3 only" in h["reason"] and h["feeders"][1]["status"] == "against"
+
+
+@pytest.mark.parametrize("drp", [1.0, 1.005, 0.9])
+def test_hbr2_a_difference_within_the_resolution_or_negative_is_no_support(tmp_path, drp) -> None:
+    h = _h2(tmp_path, {f: (drp, 1.0) for f in BR_FEEDERS})
+    assert h["decision"] == "not supported" and h["feeders_supporting"] == [] and h["reason"] is None
+
+
+@pytest.mark.parametrize("pair", [(2.02, 2.005), (0.5, 0.0)])
+def test_hbr2_cases_the_frozen_text_leaves_open_are_indeterminate(tmp_path, pair) -> None:
+    h = _h2(tmp_path, {"F1": pair, "F2": (1.8, 1.5), "F3": (2.5, 2.0)})
+    assert h["decision"] == "indeterminate" and h["feeders"][0]["status"] == "indeterminate"
+
+
+def test_hbr2_a_missing_run_is_no_result_even_when_other_feeders_fail(tmp_path) -> None:
+    h = _h2(tmp_path, {"F1": (1.0, 1.0), "F2": (1.8, None), "F3": (2.5, 2.0)})
+    assert h["decision"] == "no result" and "R-F2-tau0" in h["feeders"][1]["reason"]
+
+
+def test_hbr2_numbers_and_the_typical_curve_caveat_are_printed(tmp_path) -> None:
+    out_dir = tmp_path / "protocol-v6"
+    _write(out_dir, _br_rows() + _r_rows({f: (1.2, 1.0) for f in BR_FEEDERS}))
+    a, _ = analyze_protocol.analyze(out_dir, _br_protocol(), 0.01, 0)
+    md = "\n".join(analyze_protocol.render_hbr(a["hypotheses_br"]))
+    assert "g = +20.0 %" in md
+    assert "typical curves" in md
+
+
+def test_hbr6_is_untested_with_the_protocols_reason_even_when_rows_exist(tmp_path) -> None:
+    h = _br(tmp_path, _br_rows())
+    assert h["H-BR6"]["decision"] == "untested" and "unbalanced build" in h["H-BR6"]["reason"]
 
 
 def test_hbr_templates_match_the_run_names_of_protocol_v6() -> None:
     protocol = json.loads((ROOT / "protocol" / "protocol-v6.json").read_text(encoding="utf-8"))
-    ours = {t for roles in analyze_protocol.BR_RUN_TEMPLATES.values() for t in roles.values()}
-    modelled = [g for g in protocol["groups"] if g["group"] in analyze_protocol.BR_RUN_TEMPLATES]
-    assert {g["group"] for g in modelled} == set(analyze_protocol.BR_RUN_TEMPLATES)
-    assert ours == {r["name_template"] for g in modelled for r in g["runs"]}
-    for g in modelled:
-        for r in g["runs"]:
-            match = analyze_protocol.match_br_run(r["name_template"].format(feeder="F-1", level="1.05"))
-            assert match is not None and match[0] == g["group"] and match[2] == "F-1"
+    assert {g["group"] for g in protocol["groups"]} >= set(analyze_protocol.BR_RUN_TEMPLATES)
+    seen: set[tuple[str, str]] = set()
+    for run in protocol["runs"]:
+        match = analyze_protocol.match_br_run(run["name"])
+        assert match is not None and match[0] == run["group"], run["name"]
+        seen.add((match[0], match[1]))
+    assert seen == {(g, role) for g, roles in analyze_protocol.BR_RUN_TEMPLATES.items() for role in roles}
 
 
 def test_load_transformer_ratings_keeps_the_latest_row_and_ignores_invalid_values(tmp_path) -> None:
@@ -896,7 +945,7 @@ def test_hbr_section_is_written_by_analyze_and_the_cli_only_for_a_v6_protocol(tm
     pfile.write_text(json.dumps(protocol), encoding="utf-8")
     assert analyze_protocol.main([str(out_dir), "--protocol", str(pfile), "--out", str(tmp_path / "rep")]) == 0
     printed = capsys.readouterr().out
-    assert "H-BR1: supported" in printed and "H-BR2: untested" in printed and "H-BR5: supported" in printed
+    assert "H-BR1: supported" in printed and "H-BR2: no result" in printed and "H-BR5: supported" in printed
     md = (tmp_path / "rep" / "tables.md").read_text(encoding="utf-8")
     assert "## H-BR checks (protocol v6)" in md and "F3 (380/220 V)" in md
     saved = json.loads((tmp_path / "rep" / "analysis.json").read_text(encoding="utf-8"))

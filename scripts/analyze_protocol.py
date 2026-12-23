@@ -35,9 +35,11 @@ Brazilian hypotheses (protocol v6)
 With a protocol that names the groups Q to X (``Q_br_voltage_base`` ... ``X_br_power_factor``), the
 report adds the H-BR section: per hypothesis a decision (``supported``, ``not supported``, ``no result``
 when a needed run is missing, ``indeterminate`` where the frozen text leaves the case open, ``untested``
-for H-BR2 and H-BR6) with the numbers behind it, in ``tables.md``, in ``analysis.json`` under
-``hypotheses_br`` and as one line per hypothesis on stdout. The transformer rating that H-BR3 needs is
-read from ``params.transformer_rating_kva`` of the S-group rows.
+for H-BR6) with the numbers behind it, in ``tables.md``, in ``analysis.json`` under
+``hypotheses_br`` and as one line per hypothesis on stdout. H-BR2 (DEV-24) is g = (lambda[DRP/DRC] -
+lambda[tau = 0]) / lambda[tau = 0] per feeder, from the group R runs ``R-{feeder}-drp-drc`` and
+``R-{feeder}-tau0``; the series are typical curves, not measurements. The transformer rating that H-BR3
+needs is read from ``params.transformer_rating_kva`` of the S-group rows.
 
 Reading the output
 ------------------
@@ -659,6 +661,7 @@ BR_SWEEP_GROUPS = ("U_br_trafo_limit", "V_br_operating_point", "W_br_source_volt
 # Run-name templates of protocol/protocol-v6.json (name_template of each group); a test compares them.
 BR_RUN_TEMPLATES: dict[str, dict[str, str]] = {
     "Q_br_voltage_base": {"phase_neutral": "Q-{feeder}-m8-phase-neutral", "line_line": "Q-{feeder}-m8-line-line"},
+    "R_br_qsts_duration": {"drp_drc": "R-{feeder}-drp-drc", "tau0": "R-{feeder}-tau0"},
     "S_br_binding_constraint": {"base": "S-{feeder}-prodist"},
     "T_br_allocation": {"det": "T-{feeder}-prodist-det", "stoch": "T-{feeder}-prodist-stoch",
                         "adopt0.1-0.4": "T-{feeder}-prodist-adopt0.1-0.4",
@@ -714,8 +717,8 @@ BR_FROZEN = {
               "rule": "not testable with the current loader; kept so that it is not added after seeing a result",
               "run_groups": []},
 }
-BR_H2_REASON = ("untested: the QSTS runs need a documented per-consumer series built from the typical curves, "
-                "and that construction is not implemented (BDGD has no per-consumer series)")
+BR_H2_CAVEAT = ("the series of group R are built from the BDGD typical curves (DEV-22, DEV-24), not measured: the "
+                "decision is about those series")
 BR_H6_REASON = ("untested: capacity of an unbalanced build against the balanced equivalent needs an unbalanced "
                 "BDGD build, which does not exist")
 BR_H1_CAVEAT = ("the assignment of the Table 5 columns to line-line and phase-neutral is inferred from the nominal "
@@ -857,6 +860,42 @@ def _br1(records: Records, feeders: list[dict], tol: float, used: dict[str, str]
     decision = _combine([r["status"] for r in scoped]) if scoped else "indeterminate"
     reason = None if scoped else "no 380/220 V feeder in the protocol"
     return {"decision": decision, "reason": reason, "feeders": rows, "caveats": [BR_H1_CAVEAT]}
+
+
+def _br2(records: Records, feeders: list[dict], tol: float, used: dict[str, str]) -> dict:
+    # H-BR2 metric: g = (lambda[DRP/DRC] - lambda[tau = 0]) / lambda[tau = 0] as defined in H1, per feeder.
+    # H-BR2 rule: supported if g exceeds the resolution in every feeder; if in some feeders only, those are named.
+    # "Exceeds the resolution": a difference of capacities at or below it is a tie and counts as no support (frozen
+    # "Limits that hold for all of H-BR"). The resolution is a width in lambda and g is a ratio, so when the
+    # difference exceeds it but g itself does not, the frozen text does not decide the case: indeterminate.
+    rows = []
+    for f in feeders:
+        arms = {role: t.format(feeder=f["feeder"]) for role, t in BR_RUN_TEMPLATES["R_br_qsts_duration"].items()}
+        drp, why_drp = _capacity_of(records, arms["drp_drc"], "qsts", used)
+        zero, why_zero = _capacity_of(records, arms["tau0"], "qsts", used)
+        row = {"feeder": f["feeder"]}
+        if drp is None or zero is None:
+            rows.append({**row, "status": "no_result", "reason": "; ".join(w for w in (why_drp, why_zero) if w)})
+            continue
+        diff = drp - zero
+        row.update(lambda_drp_drc=drp, lambda_tau0=zero, difference=diff, g=diff / zero if zero > 0 else None)
+        exceeds = diff > tol + 1e-12
+        if not exceeds:
+            rows.append({**row, "status": "against", "exceeds_resolution": False})
+        elif row["g"] is None:
+            rows.append({**row, "status": "indeterminate", "reason": "the zero-tolerance capacity is 0, so g is "
+                         "not defined"})
+        elif row["g"] <= tol + 1e-12:
+            rows.append({**row, "status": "indeterminate", "reason": "the difference of the capacities exceeds the "
+                         "resolution but g does not"})
+        else:
+            rows.append({**row, "status": "supports", "exceeds_resolution": True})
+    decision = _combine([r["status"] for r in rows])
+    supporting = [r["feeder"] for r in rows if r["status"] == "supports"]
+    reason = (f"g exceeds the resolution in {', '.join(supporting)} only" if decision == "not supported" and supporting
+              else None)
+    return {"decision": decision, "reason": reason, "feeders": rows, "feeders_supporting": supporting,
+            "caveats": [BR_H2_CAVEAT]}
 
 
 def _br3(records: Records, ratings: dict[tuple[str, str], float], feeders: list[dict], used: dict[str, str]) -> dict:
@@ -1045,7 +1084,7 @@ def hypotheses_br(records: Records, protocol: dict | None, tolerance: float,
 
     Every hypothesis gets a ``decision``: ``supported``, ``not supported``, ``no result`` (a needed run is
     missing or has no capacity: nothing is claimed), ``indeterminate`` (the frozen text leaves the case open; the
-    numbers are listed) or ``untested`` (H-BR2, H-BR6). Over feeders a definite decision needs every feeder to be
+    numbers are listed) or ``untested`` (H-BR6). Over feeders a definite decision needs every feeder to be
     definite.
     """
     fixed = (protocol or {}).get("fixed_parameters") or {}
@@ -1054,15 +1093,12 @@ def hypotheses_br(records: Records, protocol: dict | None, tolerance: float,
     used: dict[str, str] = {}
     results = {
         "H-BR1": _br1(records, feeders, tolerance, used),
-        "H-BR2": {"decision": "untested", "reason": BR_H2_REASON, "caveats": []},
+        "H-BR2": _br2(records, feeders, tolerance, used),
         "H-BR3": _br3(records, ratings or {}, feeders, used),
         "H-BR4": _br4(records, feeders, tolerance, alpha, used),
         "H-BR5": _br5(records, protocol, feeders, tolerance, used),
         "H-BR6": {"decision": "untested", "reason": BR_H6_REASON, "caveats": []},
     }
-    for group in (protocol or {}).get("groups", []):           # the reason is the protocol's own where it states one
-        if group.get("group") == BR_GROUPS["R"] and group.get("runner_gap"):
-            results["H-BR2"]["reason"] = f"{BR_H2_REASON}. Protocol: {group['runner_gap']}"
     for item in (protocol or {}).get("untested", []):
         if item.get("hypothesis") == "H-BR6" and item.get("reason"):
             results["H-BR6"]["reason"] = f"untested: {item['reason']}"
@@ -1188,6 +1224,16 @@ def _br_numbers(h: dict) -> str:
             else:
                 parts.append(f"{r['feeder']} ({r['secondary']}): {r['status'].replace('_', ' ')}"
                              + (f" ({r['reason']})" if r.get("reason") else ""))
+    elif h["id"] == "H-BR2":
+        for r in h["feeders"]:
+            if "difference" in r:
+                parts.append(f"{r['feeder']}: DRP/DRC {fmt(r['lambda_drp_drc'])} - tau = 0 {fmt(r['lambda_tau0'])} = "
+                             f"{r['difference']:+.3f}, g = {pct(r['g'])}, {r['status'].replace('_', ' ')}"
+                             + (f" ({r['reason']})" if r.get("reason") else ""))
+            else:
+                parts.append(f"{r['feeder']}: no result ({r['reason']})")
+        if h.get("reason"):
+            parts.append(h["reason"])
     elif h["id"] == "H-BR3":
         for r in h["feeders"]:
             parts.append(f"{r['feeder']}: {fmt(r['rating_kva'], 1)} kVA, "

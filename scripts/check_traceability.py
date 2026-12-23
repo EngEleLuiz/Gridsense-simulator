@@ -41,7 +41,9 @@ markdown table row that has no trace tag after it. Skipped: ``docs/CHANGES_*.md`
 exemption: historical phase notes), fenced code blocks, and tables preceded by a comment
 ``<!-- trace: parameters -->`` (inputs and settings, not results) or
 ``<!-- trace: timing -->`` (wall times of a run: measured and machine-dependent, not
-results; the text must say so).
+results; the text must say so). Also skipped, inside a table row, are two kinds of inline code span that
+are identifiers and not numbers: a full SHA-256 (64 hex digits) and a run name (no spaces, starts with a letter,
+at least three hyphen-separated parts, such as `V-feeder-prodist-x0.35`). A number in any other code span still fails.
 
 Exit code 1 when any tag fails (or, with ``--require-tags``, when there is none), 2 on
 bad arguments::
@@ -69,6 +71,8 @@ DECIMAL = re.compile(r"(?<![\d.])(?:\d+\.\d+(?:[eE][-+]?\d+)?|\d+[eE][-+]?\d+)(?
 TRACE_SPAN = re.compile(r"\{\{trace[^}\n]*\}\}")
 ALLOW_TABLE = re.compile(r"<!--\s*trace:\s*(parameters|timing)\s*-->")
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
+# Inline code spans whose digits are part of a name: a SHA-256 or a run name (letter first, two or more hyphens).
+IDENTIFIER_SPAN = re.compile(r"`(?:[0-9a-f]{64}|[A-Za-z][A-Za-z0-9_]*(?:-[A-Za-z0-9_.]+){2,})`")
 
 
 @dataclass(frozen=True)
@@ -231,7 +235,8 @@ def _identifier_like(line: str, m: re.Match) -> bool:
 def untagged_table_decimals(path: Path) -> list[tuple[int, str]]:
     """(line, number) of every decimal in a markdown table row without a trace tag after it.
 
-    Fenced code blocks and tables allowlisted with ``<!-- trace: parameters|timing -->`` are skipped.
+    Fenced code blocks, tables allowlisted with ``<!-- trace: parameters|timing -->`` and identifier code spans
+    (:data:`IDENTIFIER_SPAN`) are skipped.
     """
     out: list[tuple[int, str]] = []
     lines = path.read_text(encoding="utf-8").splitlines()
@@ -249,7 +254,7 @@ def untagged_table_decimals(path: Path) -> list[tuple[int, str]]:
         if allowed:
             continue
         tagged = {m.end("num") for m in TAG.finditer(line)}
-        spans = [m.span() for m in TRACE_SPAN.finditer(line)]
+        spans = [m.span() for rx in (TRACE_SPAN, IDENTIFIER_SPAN) for m in rx.finditer(line)]
         for m in DECIMAL.finditer(line):
             if _identifier_like(line, m):
                 continue
