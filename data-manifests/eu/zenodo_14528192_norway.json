@@ -1,16 +1,16 @@
 {
   "source_id": "zenodo_14528192_norway",
   "title": "Four Norwegian LV grids (per-unit CSV), Zenodo record 14528192",
-  "owner": null,
+  "owner": "SINTEF Energy Research and Lede AS (creators named on the record; no separate rights holder stated)",
   "url": "https://zenodo.org/records/14528192",
   "doi": "10.5281/zenodo.14528192",
-  "retrieved_on": null,
-  "version": null,
-  "licence_name": null,
-  "licence_url": null,
-  "licence_status": "not_found",
-  "attribution_text": "Zenodo record 14528192 (cite as the record page requires).",
-  "share_alike": "unknown",
+  "retrieved_on": "2026-12-23",
+  "version": "v1 (published 2024-12-20)",
+  "licence_name": "Creative Commons Attribution 4.0 International",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+  "licence_status": "stated_open",
+  "attribution_text": "Engan, L. M., Ekrheim, S., Bjarghov, S., Klemets, J., Kjolle, G., Schytte, I. (2024). Reference dataset for semi-urban and rural Norwegian low voltage distribution system. Zenodo, doi:10.5281/zenodo.14528192 (CC BY 4.0).",
+  "share_alike": false,
   "redistribution_in_repository": "not_allowed",
   "files": [
     {
@@ -132,5 +132,5 @@
       }
     }
   },
-  "notes": "The record page was not read when this manifest was written: title, owner, version, licence and file hashes are for the owner to fill in from the record. The stated 230 V is not known to be line-to-line or line-to-neutral: the loader refuses to run until nominal_voltage_ll_v, base_mva, transformer and base_verified are set per grid. File names are defaults, not confirmed."
+  "notes": "Record page and API read on 2026-12-23 (title 'Reference dataset for semi-urban and rural Norwegian low voltage distribution system'). The record holds one file, dataset.zip (8539525 bytes, md5 f248e6cb206bf96c12920c088fdeddb8 as listed by Zenodo), and describes seven CSV files in each of the four grid folders: the per-file names above are defaults, not confirmed, and their SHA-256 are not computed because the archive was not downloaded. The stated 230 V is not known to be line-to-line or line-to-neutral: the loader refuses to run until nominal_voltage_ll_v, base_mva, transformer and base_verified are set per grid."
 }
