@@ -30,6 +30,8 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .pathutil import rel_path
+
 LICENCE_STATUSES = ("stated_open", "not_found", "pending_permission")
 REDISTRIBUTION = ("allowed", "not_allowed", "unknown")
 SHARE_ALIKE = (True, False, "unknown")
@@ -108,7 +110,7 @@ def load_manifest(source_id: str, directory: str | Path | None = None) -> dict[s
     """The validated manifest of ``source_id``."""
     path = Path(directory or MANIFEST_DIR) / f"{source_id}.json"
     if not path.is_file():
-        raise EuManifestError(f"no manifest for source '{source_id}' ({path}).")
+        raise EuManifestError(f"no manifest for source '{source_id}' ({rel_path(path, ROOT)}).")
     doc = json.loads(path.read_text(encoding="utf-8"))
     errors = validate_manifest(doc, file_stem=path.stem)
     if errors:
@@ -140,7 +142,7 @@ def verify_files(manifest: dict[str, Any], root: str | Path, *, prefix: str = ""
         if f["sha256"] is None:
             problems.append(f"{f['path']}: sha256 is not recorded in the manifest (owner must fill it in)")
         elif not path.is_file():
-            problems.append(f"{f['path']}: not found under {root}")
+            problems.append(f"{f['path']}: not found under {rel_path(root, ROOT)}")
         elif sha256_file(path) != f["sha256"]:
             problems.append(f"{f['path']}: sha256 differs from the manifest")
     if problems:
