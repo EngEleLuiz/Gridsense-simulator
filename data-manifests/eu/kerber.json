@@ -1,7 +1,7 @@
 {
   "source_id": "kerber",
   "title": "Kerber reference LV networks (landnetz, vorstadt)",
-  "owner": "Georg Kerber (author of the dissertation the networks are based on, per the pandapower docs); implementation by University of Kassel and Fraunhofer IEE Kassel (copyright header of the pandapower source)",
+  "owner": "Georg Kerber (author of the dissertation the networks are based on, per the pandapower docs); no data rights holder stated",
   "url": "https://pandapower.readthedocs.io/en/latest/networks/kerber.html",
   "doi": null,
   "retrieved_on": "2026-12-23",
@@ -27,5 +27,5 @@
       "transformer_kva": 630.0
     }
   },
-  "notes": "Licence not found for the network data. Page checked on 2026-12-23: https://pandapower.readthedocs.io/en/latest/networks/kerber.html (the networks are 'based on the grids used in the dissertation' by Georg Kerber; no licence, copyright, owner or version statement; it does not state the terms under which the dissertation or the networks may be used). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence. Not redistributed."
+  "notes": "Licence not found for the network data. Page checked on 2026-12-23: https://pandapower.readthedocs.io/en/latest/networks/kerber.html (the networks are 'based on the grids used in the dissertation' by Georg Kerber; no licence, copyright, owner or version statement; it does not state the terms under which the dissertation or the networks may be used). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence. Not redistributed. The University of Kassel and Fraunhofer IEE Kassel named in the pandapower source header hold the copyright of the pandapower code files (code copyright); no page states a rights holder for the network data."
 }

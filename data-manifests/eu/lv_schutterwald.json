@@ -1,9 +1,9 @@
 {
   "source_id": "lv_schutterwald",
   "title": "LV grid of Schutterwald",
-  "owner": "University of Kassel and Fraunhofer IEE Kassel (copyright header of the pandapower file that ships the network); grid model created by Kisse, Braun, Letzgus and Kneiske (Energies 13(16), 4052)",
+  "owner": "No data rights holder found; grid model created by Kisse, Braun, Letzgus and Kneiske (Energies 13(16), 4052)",
   "url": "https://pandapower.readthedocs.io/en/latest/networks/lv_schutterwald.html",
-  "doi": "10.3390/en13164052",
+  "doi": null,
   "retrieved_on": "2026-12-23",
   "version": "pandapower 3.5.4 (network shipped with pandapower)",
   "licence_name": null,
@@ -21,5 +21,5 @@
       "transformer_kva": null
     }
   },
-  "notes": "14 transformers: transformer_kva is null. The doi field is the paper named as 'Source' in the pandapower docstring, not a data-set DOI. The paper states: 'As the real low voltage grid of the town is unknown, a new grid model was created', derived from the open-source MV Oberrhein model of pandapower; the network is therefore a generic model, not utility data. Licence not found for the network data. Pages checked on 2026-12-23: https://pandapower.readthedocs.io/en/latest/networks/lv_schutterwald.html (no licence, copyright, owner or version statement) and https://www.mdpi.com/1996-1073/13/16/4052 (the article is under 'Creative Commons Attribution (CC BY) license' http://creativecommons.org/licenses/by/4.0/; that is the licence of the article, and the part of the page that was read states no licence for the pandapower JSON network model). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence."
+  "notes": "14 transformers: transformer_kva is null. The paper states: 'As the real low voltage grid of the town is unknown, a new grid model was created', derived from the open-source MV Oberrhein model of pandapower; the network is therefore a generic model, not utility data. Licence not found for the network data. Pages checked on 2026-12-23: https://pandapower.readthedocs.io/en/latest/networks/lv_schutterwald.html (no licence, copyright, owner or version statement) and https://www.mdpi.com/1996-1073/13/16/4052 (the article is under 'Creative Commons Attribution (CC BY) license' http://creativecommons.org/licenses/by/4.0/; that is the licence of the article, and the part of the page that was read states no licence for the pandapower JSON network model). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence. The University of Kassel and Fraunhofer IEE Kassel named in the pandapower source header hold the copyright of the pandapower code files (code copyright); no page states a rights holder for the network data. The paper DOI 10.3390/en13164052 is the source named in the pandapower docstring, not a data-set DOI."
 }

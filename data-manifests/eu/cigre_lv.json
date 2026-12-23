@@ -1,7 +1,7 @@
 {
   "source_id": "cigre_lv",
   "title": "CIGRE LV benchmark network",
-  "owner": "CIGRE (publisher of Technical Brochure 575, Task Force C6.04.02); network as implemented in pandapower by University of Kassel and Fraunhofer IEE Kassel (copyright header of the pandapower source)",
+  "owner": "CIGRE (publisher of Technical Brochure 575, Task Force C6.04.02); no data rights holder stated for the pandapower implementation",
   "url": "https://pandapower.readthedocs.io/en/latest/networks/cigre.html",
   "doi": null,
   "retrieved_on": "2026-12-23",
@@ -21,5 +21,5 @@
       "transformer_kva": null
     }
   },
-  "notes": "Three transformers in the pandapower model: transformer_kva and per-network expectations of a single-transformer network do not apply (null). Licence not found for the network data. Pages checked on 2026-12-23: https://pandapower.readthedocs.io/en/latest/networks/cigre.html (low voltage section: no licence, copyright, owner or version statement) and https://e-cigre.org/publication/575-benchmark-systems-for-network-integration-of-renewable-and-distributed-energy-resources (publisher CIGRE, year 2014, no licence stated; it says 'Permission to use the contents of this publication must be requested.'). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence."
+  "notes": "Three transformers in the pandapower model: transformer_kva and per-network expectations of a single-transformer network do not apply (null). Licence not found for the network data. Pages checked on 2026-12-23: https://pandapower.readthedocs.io/en/latest/networks/cigre.html (low voltage section: no licence, copyright, owner or version statement) and https://e-cigre.org/publication/575-benchmark-systems-for-network-integration-of-renewable-and-distributed-energy-resources (publisher CIGRE, year 2014, no licence stated; it says 'Permission to use the contents of this publication must be requested.'). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence. The University of Kassel and Fraunhofer IEE Kassel named in the pandapower source header hold the copyright of the pandapower code files (code copyright); no page states a rights holder for the network data."
 }
