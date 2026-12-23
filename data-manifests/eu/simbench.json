@@ -1,13 +1,13 @@
 {
   "source_id": "simbench",
   "title": "SimBench benchmark data set (LV grids 1-LV-rural1, rural2, rural3, semiurb4, semiurb5, urban6, scenario 0)",
-  "owner": "SimBench project partners (see https://simbench.de)",
+  "owner": "University of Kassel, TU Dortmund, RWTH Aachen University and Fraunhofer Institute for Energy Economics and Energy System Technology (IEE) Kassel and individual contributors (copyright line of the simbench 1.6.3 package LICENSE)",
   "url": "https://simbench.de",
   "doi": "10.3390/en13123290",
-  "retrieved_on": "2026-12-19",
+  "retrieved_on": "2026-12-23",
   "version": "simbench 1.6.3 (pip); doi is the data-set paper",
-  "licence_name": "Open Database License (ODbL) 1.0",
-  "licence_url": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "licence_name": "Open Database License",
+  "licence_url": "http://opendatacommons.org/licenses/odbl/1.0/",
   "licence_status": "stated_open",
   "attribution_text": "Meinecke, S. et al. (2020). SimBench - A Benchmark Dataset of Electric Power Systems to Compare Innovative Solutions Based on Power Flow Analysis. Energies 13(12), 3290. doi:10.3390/en13123290. SimBench data are licensed under ODbL 1.0.",
   "share_alike": true,
@@ -120,5 +120,5 @@
       "transformer_kva": 630.0
     }
   },
-  "notes": "Files hashed are the csv tables of the package data set the grids are extracted from (the --no_sw variants are derived from it by the package). Redistribution is allowed by the licence under share-alike and attribution, but no SimBench data is committed to this repository: the package is installed with pip. Counts: LV buses are buses below 1 kV."
+  "notes": "Files hashed are the csv tables of the package data set the grids are extracted from (the --no_sw variants are derived from it by the package). Redistribution is allowed by the licence under share-alike and attribution, but no SimBench data is committed to this repository: the package is installed with pip. Counts: LV buses are buses below 1 kV. Licence quoted from the LICENSE file of the installed simbench 1.6.3 package (read 2026-12-23): 'The database called SimBench is made available under the Open Database License: http://opendatacommons.org/licenses/odbl/1.0/. Any rights in individual contents of the database are licensed under the Database Contents License: http://opendatacommons.org/licenses/dbcl/1.0/'; the code of the package is under a 3-clause BSD licence. The pages https://simbench.de and https://simbench.de/en/ (read 2026-12-23) state no licence, no owner and no data-set version."
 }
