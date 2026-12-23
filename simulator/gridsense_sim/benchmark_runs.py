@@ -3,7 +3,7 @@
 The draft JSON (``docs/drafts/protocol-v7-draft.json``) is built by ``scripts/build_protocol_v7_draft.py`` and executed by
 ``scripts/run_protocol_v7.py``. It holds no result value of any kind and no absolute path.
 
-Document schema (``SCHEMA`` = ``gridsense-protocol-v7-draft/1``; keys sorted, ``indent=1``, LF, no timestamp)
+Document schema (``SCHEMA`` = ``gridsense-protocol-v7-draft/2``; keys sorted, ``indent=1``, LF, no timestamp)
 -------------------------------------------------------------------------------------------------------------
 ``schema``, ``panel_id``, ``panel_sha256``, ``decision_date``, ``seed``, ``evaluator_version``, ``evaluator_sha256``
     the header; every run repeats ``panel_id``, ``seed``, ``evaluator_version`` and ``evaluator_sha256`` and must agree.
@@ -34,12 +34,17 @@ Run dict (every key is required, no other key is allowed)
 ``cross_check``
     ``{"status", "max_abs_dv_pu"}``: the OpenDSS cross-check of the network as decided (``NOT_RUN`` when it needs data that
     this machine does not hold).
+``secondary_metric``
+    ``SECONDARY_METRIC``, the same on every run: the exploratory capacity per limit family that the evaluator reports
+    next to the combined capacity (``evaluation.limit_families.{voltage,thermal}``, each with ``status``,
+    ``binding_constraint`` and, when ``ok``, ``lambda_max``). The draft declares it and never holds its values.
 ``panel_id``, ``seed``, ``evaluator_version``, ``evaluator_sha256``
     provenance, as in the header.
 """
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import json
 import re
@@ -49,18 +54,19 @@ from typing import Any
 
 from . import benchmark_panel
 from .benchmark_arms import arm_config, arm_rationale
-from .benchmark_evaluator import EVALUATOR_VERSION, MAIN, CriterionConfig
+from .benchmark_evaluator import EVALUATOR_VERSION, LIMIT_FAMILIES, MAIN, CriterionConfig
 from .hosting_capacity.duration import get_criterion
 from .pathutil import absolute_path_in
 
-SCHEMA = "gridsense-protocol-v7-draft/1"
+SCHEMA = "gridsense-protocol-v7-draft/2"
 BRAZIL_KEY_PREFIX = "br_"
 SOURCE_DECISIONS = ("primary", "fallback", "fixed", "selection")
 ARM_ROLES = ("main", "extra")
 HEADER_FIELDS = ("schema", "panel_id", "panel_sha256", "decision_date", "seed", "evaluator_version", "evaluator_sha256",
                  "runs", "slots_without_run")
 RUN_FIELDS = ("run_id", "network_key", "slot", "source_decision", "criterion", "arm", "cross_check", "panel_id", "seed",
-              "evaluator_version", "evaluator_sha256")
+              "evaluator_version", "evaluator_sha256", "secondary_metric")
+SECONDARY_METRIC = {"name": "capacity_by_limit_family", "families": list(LIMIT_FAMILIES), "role": "exploratory"}
 CRITERION_FIELDS = ("name", "kind", "v_min_pu", "v_max_pu", "duration_criterion", "series", "load_scale",
                     "pv_power_factor", "tolerance", "max_line_loading_percent", "max_trafo_loading_percent")
 WEEKLY_CRITERION_FIELDS = ("name", "kind", "duration_criterion", "series", "pv_power_factor", "tolerance")
@@ -68,7 +74,7 @@ ARM_FIELDS = ("role", "label", "rationale")
 CROSS_CHECK_FIELDS = ("status", "max_abs_dv_pu")
 SERIES_FIELDS = ("days", "resolution_minutes")
 RESULT_LIKE_KEYS = (*benchmark_panel.FORBIDDEN_RESULT_KEYS, "binding_constraint", "baseline_infeasible", "bounded",
-                    "resolved", "lambda", "result", "results")
+                    "resolved", "lambda", "result", "results", "limit_families")
 _RUN_ID_OK = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
 _NUMBER = (int, float)
 
@@ -159,7 +165,7 @@ def runs_for_decision(decision: Mapping[str, Any], panel: Mapping[str, Any], *, 
         "run_id": make_run_id(key, crit["name"]), "network_key": key, "slot": str(decision["slot"]),
         "source_decision": _source_decision(decision), "criterion": crit, "arm": arm, "cross_check": _cross_check(decision),
         "panel_id": str(panel["panel_id"]), "seed": seed, "evaluator_version": EVALUATOR_VERSION,
-        "evaluator_sha256": evaluator_sha256,
+        "evaluator_sha256": evaluator_sha256, "secondary_metric": copy.deepcopy(SECONDARY_METRIC),
     } for crit, arm in criteria]
 
 
@@ -295,6 +301,8 @@ def draft_problems(doc: Any) -> list[str]:
         if isinstance(r["network_key"], str):
             networks.add(r["network_key"])
         _fields(r["cross_check"], CROSS_CHECK_FIELDS, f"{where}.cross_check", problems)
+        if r["secondary_metric"] != SECONDARY_METRIC:
+            problems.append(f"{where}: secondary_metric differs from the declared metric")
         for k in ("panel_id", "seed", "evaluator_version", "evaluator_sha256"):
             if r[k] != doc[k]:
                 problems.append(f"{where}: {k} differs from the header")

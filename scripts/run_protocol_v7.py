@@ -9,7 +9,8 @@ Layout (flat, so that a stale marker is visible and never reused): ``data/protoc
 ``data/protocol-v7/<run id>.marker.json``, both git-ignored; every path inside them is relative to the repository root.
 
 * result file: ``run_id``, ``network_key``, ``slot``, ``criterion`` (name), ``evaluator_version`` and ``evaluation`` (the
-  evaluator output, written only by a run that succeeded).
+  evaluator output, written only by a run that succeeded; ``evaluation.limit_families`` holds the exploratory
+  voltage-only and thermal-only capacities next to the combined one).
 * marker: ``run_id``, ``network_key``, ``criterion``, ``status`` (``ok`` or ``failed``), ``exception`` (class name only, or
   null), ``commit``, ``dirty``, ``protocol`` (relative path), ``protocol_sha256`` (of the JSON bytes), ``duration_s``,
   ``evaluator_version``, ``evaluator_sha256``.

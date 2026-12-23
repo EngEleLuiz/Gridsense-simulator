@@ -19,12 +19,20 @@ What it computes
   resolution is whatever the series declares and the existing flag ``resolution_matches_criterion`` is reported next to
   the result. S2 inherits ``to_verify`` from that criterion.
 
+* **Secondary exploratory metric** (``limit_families``, every network and criterion): the capacity with only the
+  voltage limits enforced and with only the thermal limits enforced, each with its own ``status`` (including
+  ``baseline_infeasible``) and ``binding_constraint``. The combined fields above are the main result. Non-convergence
+  and isolated buses count in both families. Deterministic runs judge the baseline per family; weekly runs follow the
+  rule of the combined weekly run (baseline voltage readings and overloads are relieved, so only a baseline without a
+  solution is ``baseline_infeasible``, in both families).
+
 The module is a thin composition of the existing hosting-capacity primitives; it adds no new physics.
 """
 
 from __future__ import annotations
 
 import copy
+import dataclasses
 import math
 from contextlib import contextmanager
 from dataclasses import dataclass
@@ -33,7 +41,6 @@ from typing import Any
 import pandapower as pp
 
 from .hosting_capacity.allocation import apply_allocation, proportional_to_load, reactive_per_active
-from .hosting_capacity.baseline import require_feasible_baseline
 from .hosting_capacity.conditions import DEFAULT_CRITICAL_LOAD_SCALE, apply_load_scale
 from .hosting_capacity.duration import get_criterion
 from .hosting_capacity.errors import BaselineInfeasibleError
@@ -42,9 +49,9 @@ from .hosting_capacity.qsts_duration import find_hosting_capacity_duration
 from .hosting_capacity.scope import voltage_scope_buses
 from .hosting_capacity.search import SEARCH_DEFAULTS, bisect_max_feasible
 from .hosting_capacity.timeseries import TimeSeries
-from .hosting_capacity.violations import check_violations
+from .hosting_capacity.violations import ViolationReport, check_violations
 
-EVALUATOR_VERSION = "v7-draft-1"
+EVALUATOR_VERSION = "v7-draft-2"
 MIN_SERIES_DAYS = 7
 _NEUTRAL_KEY = "benchmark_network"
 
@@ -75,6 +82,20 @@ class CriterionConfig:
 MAIN = CriterionConfig(name="main_0.95_1.05")
 S1 = CriterionConfig(name="S1_upper_1.10", v_max_pu=1.10)
 S2 = CriterionConfig(name="S2_en50160_weekly", kind="weekly", duration_criterion="en50160_weekly")
+
+# Secondary exploratory metric: the capacity with one family of limits enforced. The combined capacity is the main result.
+LIMIT_FAMILIES = ("voltage", "thermal")
+_FAMILY_EVENTS = {"voltage": ("precarious", "critical"), "thermal": ("thermal",)}
+
+
+def _of_family(report: ViolationReport, family: str) -> ViolationReport:
+    """``report`` with the other family's violations removed. Non-convergence and isolated buses belong to both."""
+    if not report.converged:
+        return report
+    drop = ({"line_violations": {}, "trafo_violations": {}} if family == "voltage" else {"voltage_violations": {}})
+    kept = dataclasses.replace(report, **drop)
+    has = bool(kept.isolated_buses or kept.voltage_violations or kept.line_violations or kept.trafo_violations)
+    return dataclasses.replace(kept, has_violation=has)
 
 
 def _lv_nominal_kv(net: pp.pandapowerNet) -> float:
@@ -116,23 +137,33 @@ def _deterministic(net: pp.pandapowerNet, config: CriterionConfig) -> dict[str, 
     out: dict[str, Any] = {"n_voltage_buses": len(scope), "v_min_pu": limits.v_min_pu, "v_max_pu": limits.v_max_pu,
                            "load_scale": config.load_scale}
     apply_allocation(work, allocation, 0.0, q_per_p)
-    try:
-        require_feasible_baseline(work, limits, scope, context="(benchmark evaluator)")
-    except BaselineInfeasibleError as exc:
-        return {**out, "status": "baseline_infeasible", "detail": str(exc)}
+    baseline = check_violations(work, limits, scope)
 
-    def violates(lam: float) -> bool:
-        apply_allocation(work, allocation, lam, q_per_p)
-        return check_violations(work, limits, scope).has_violation
+    def search(family: str | None) -> dict[str, Any]:
+        def judged(report: ViolationReport) -> ViolationReport:
+            return report if family is None else _of_family(report, family)
 
-    outcome = bisect_max_feasible(violates, tolerance=config.tolerance)
-    binding = None
-    if outcome.bounded and outcome.lambda_fail is not None:
-        apply_allocation(work, allocation, outcome.lambda_fail, q_per_p)
-        binding = check_violations(work, limits, scope).binding_constraint()
-    return {**out, "status": "ok", "lambda_max": outcome.lambda_max, "lambda_fail": outcome.lambda_fail,
-            "bounded": outcome.bounded, "resolved": outcome.resolved, "binding_constraint": binding,
-            "total_pv_mw": round(sum(allocation.mw_at(outcome.lambda_max).values()), 6)}
+        at_zero = judged(baseline)
+        if at_zero.has_violation:
+            return {"status": "baseline_infeasible",
+                    "detail": f"Baseline (PV = 0) already violates '{config.name}' [{limits.v_min_pu}, {limits.v_max_pu}] "
+                              f"pu: {at_zero.binding_constraint()}. (benchmark evaluator)"}
+
+        def violates(lam: float) -> bool:
+            apply_allocation(work, allocation, lam, q_per_p)
+            return judged(check_violations(work, limits, scope)).has_violation
+
+        outcome = bisect_max_feasible(violates, tolerance=config.tolerance)
+        binding = None
+        if outcome.bounded and outcome.lambda_fail is not None:
+            apply_allocation(work, allocation, outcome.lambda_fail, q_per_p)
+            binding = judged(check_violations(work, limits, scope)).binding_constraint()
+        return {"status": "ok", "lambda_max": outcome.lambda_max, "lambda_fail": outcome.lambda_fail,
+                "bounded": outcome.bounded, "resolved": outcome.resolved, "binding_constraint": binding,
+                "total_pv_mw": round(sum(allocation.mw_at(outcome.lambda_max).values()), 6)}
+
+    combined = search(None)
+    return {**out, **combined, "limit_families": {f: search(f) for f in LIMIT_FAMILIES}}
 
 
 def _weekly(net: pp.pandapowerNet, config: CriterionConfig) -> dict[str, Any]:
@@ -140,23 +171,43 @@ def _weekly(net: pp.pandapowerNet, config: CriterionConfig) -> dict[str, Any]:
     base = {"duration_criterion": criterion.name, "to_verify": criterion.to_verify,
             "verification": criterion.verification, "min_series_days": MIN_SERIES_DAYS}
     series = config.series
+
+    def none_computed(result: dict[str, Any]) -> dict[str, Any]:
+        keep = {k: v for k, v in result.items() if k in ("status", "detail")}
+        return {**base, **result, "limit_families": {f: dict(keep) for f in LIMIT_FAMILIES}}
+
     if series is None:
-        return {**base, "status": "not_computed", "detail": "no series declared for this network"}
+        return none_computed({"status": "not_computed", "detail": "no series declared for this network"})
     days = series.n_steps / series.steps_per_day
     if days < MIN_SERIES_DAYS:
-        return {**base, "status": "not_computed", "series_days": days,
-                "detail": f"series of {days:g} days is shorter than {MIN_SERIES_DAYS} days"}
+        return none_computed({"status": "not_computed", "series_days": days,
+                              "detail": f"series of {days:g} days is shorter than {MIN_SERIES_DAYS} days"})
     with _neutral_registration(_lv_nominal_kv(net)) as key:
+        def search(**only: Any):
+            return find_hosting_capacity_duration(net, key, series, criterion, tolerance=config.tolerance,
+                                                  pv_power_factor=config.pv_power_factor, **only)
+
+        def fields(res: Any) -> dict[str, Any]:
+            return {"status": "ok", "lambda_max": res.lambda_max, "lambda_fail": res.lambda_fail,
+                    "bounded": res.bounded, "resolved": res.resolved, "binding_constraint": res.binding_constraint,
+                    "total_pv_mw": res.total_pv_mw}
+
         try:
-            res = find_hosting_capacity_duration(net, key, series, criterion, tolerance=config.tolerance,
-                                                 pv_power_factor=config.pv_power_factor)
+            res = search()
+            families = {f: fields(search(event_kinds=_FAMILY_EVENTS[f], verify=False)) for f in LIMIT_FAMILIES}
         except BaselineInfeasibleError as exc:
-            return {**base, "status": "baseline_infeasible", "series_days": days, "detail": str(exc)}
-    return {**base, "status": "ok", "series_days": days, "lambda_max": res.lambda_max, "lambda_fail": res.lambda_fail,
-            "bounded": res.bounded, "resolved": res.resolved, "binding_constraint": res.binding_constraint,
-            "resolution_minutes": res.resolution_minutes,
+            return none_computed({"status": "baseline_infeasible", "series_days": days, "detail": str(exc)})
+    combined = fields(res)
+    del combined["total_pv_mw"]
+    return {**base, **combined, "series_days": days, "resolution_minutes": res.resolution_minutes,
             "resolution_matches_criterion": res.resolution_matches_criterion,
-            "baseline_lower_compliant": res.baseline_lower_compliant}
+            "baseline_lower_compliant": res.baseline_lower_compliant, "limit_families": families}
+
+
+def _finite(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {k: _finite(v) for k, v in value.items()}
+    return None if isinstance(value, float) and not math.isfinite(value) else value
 
 
 def evaluate_network(net: pp.pandapowerNet, config: CriterionConfig) -> dict[str, Any]:
@@ -165,7 +216,7 @@ def evaluate_network(net: pp.pandapowerNet, config: CriterionConfig) -> dict[str
         raise ValueError("the benchmark evaluates single-transformer networks.")
     out = _header(net, config)
     out.update(_deterministic(net, config) if config.kind == "deterministic" else _weekly(net, config))
-    return {k: (None if isinstance(v, float) and not math.isfinite(v) else v) for k, v in out.items()}
+    return _finite(out)
 
 
 __all__ = ["EVALUATOR_VERSION", "MAIN", "MIN_SERIES_DAYS", "S1", "S2", "CriterionConfig", "evaluate_network"]

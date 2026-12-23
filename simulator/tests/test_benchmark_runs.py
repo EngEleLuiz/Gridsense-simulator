@@ -264,3 +264,11 @@ def test_builder_writes_the_draft_through_the_validated_helper_only():
     src = (ROOT / "scripts" / "build_protocol_v7_draft.py").read_text(encoding="utf-8")
     assert "br.write_draft(" in src and "br.assemble_draft(" in src
     assert src.count("write_text(") == 2                           # the two markdown documents, as before
+
+
+def test_every_run_declares_the_exploratory_limit_family_metric():
+    text = Path(br.__file__).parents[2] / "docs" / "drafts" / "protocol-v7-draft.json"
+    doc, _ = br.load_draft(text)
+    assert all(r["secondary_metric"] == br.SECONDARY_METRIC for r in doc["runs"])
+    doc["runs"][0]["secondary_metric"] = {"name": "other"}
+    assert any("secondary_metric" in p for p in br.draft_problems(doc))

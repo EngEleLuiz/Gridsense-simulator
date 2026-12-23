@@ -12,6 +12,7 @@ from .benchmark_evaluator import EVALUATOR_VERSION, MAIN, MIN_SERIES_DAYS, S1, S
 from .benchmark_panel import CROSS_CHECK_TOLERANCE_PU
 
 DRAFT_VERSION = 1
+LIMIT_FAMILY_DATE = "2026-12-23"      # the day the limit-family metric was added, after the v6 results
 DESCRIPTOR_COLUMNS = (
     ("n_consumers", "consumers"), ("transformer_kva", "kVA"), ("kva_per_consumer", "kVA/cons."),
     ("length_total_km", "length km"), ("longest_path_km", "longest km"), ("rx_ratio_path", "R/X path"),
@@ -73,6 +74,12 @@ def deviation_rows(panel_id: str, decision_date: str, seed: str) -> list[tuple[s
                               "its licence manifest is complete and its OpenDSS cross-check at 1e-3 pu has passed, otherwise "
                               "its pre-declared fallback; the builder records which one and why, and never reads a "
                               f"hosting-capacity result. | Readiness-only substitution cannot depend on outcomes. | {tail} |"),
+        ("limit-family metric", f"| DEV-<n> | {LIMIT_FAMILY_DATE} | Secondary metric added to the benchmark evaluator: for every "
+                                "network and criterion, the capacity with only the voltage limits and with only the thermal "
+                                "limits enforced, next to the combined capacity, which stays the main result and unchanged. "
+                                "It was added after the protocol v6 results were seen (every group R row was bound by "
+                                "overload), so it is post hoc and exploratory for the four v6 feeders. No new hypothesis and "
+                                f"no new threshold. | Shows the voltage headroom that an overload limit hides. | {tail} |"),
     ]
 
 
@@ -135,6 +142,13 @@ def render_draft(ctx: Mapping[str, Any]) -> str:
                                     f"least {MIN_SERIES_DAYS} days", "to_verify"),
     ]))
     add("")
+    add("Secondary exploratory metric, for every network and criterion: the capacity with only the voltage limits enforced "
+        "and with only the thermal limits enforced (`limit_families`), each with its binding constraint and its own "
+        "`baseline_infeasible` status. The combined capacity stays the main result. In weekly (duration) runs the baseline is "
+        "relieved as in the combined run, so a family is `baseline_infeasible` only when the baseline has no solution. It was "
+        "added after the protocol v6 results were seen, so it is post hoc and exploratory for the four v6 feeders; it has no "
+        "hypothesis and no threshold.")
+    add("")
     add("The thermal limits (100 percent of line and transformer rating) are the engineering assumption already used in v6; "
         "the series resolution is declared per network and the existing flag `resolution_matches_criterion` is reported "
         "next to every S2 value (a 15-minute series does not match the 10-minute reading of the criterion).")
@@ -168,7 +182,7 @@ def render_draft(ctx: Mapping[str, Any]) -> str:
     add("## 7. Hypotheses")
     add("")
     add("No confirmatory hypothesis. The benchmark reports the capacity of each network under the main criterion and the two "
-        "sensitivities, side by side for the two origins, and states no expected difference between them.")
+        "sensitivities, side by side for the two origins, and states no expected difference between them. The voltage-only and thermal-only capacities are descriptive.")
     add("")
     add("## 8. Seeds and thresholds")
     add("")
