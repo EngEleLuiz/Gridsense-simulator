@@ -113,7 +113,7 @@ def documents(tmp_path, monkeypatch):
 
 def test_the_licence_manifest_message_is_relative_in_the_draft_and_the_checklist(documents):
     tmp_path, draft, checklist, state = documents
-    relative = "data-manifests/eu/oviedo_urban.json"
+    relative = "data-manifests/eu/mendeley_685vgp64sm.json"
     assert relative in draft
     for text in (draft, checklist):
         assert str(tmp_path) not in text and tmp_path.as_posix() not in text

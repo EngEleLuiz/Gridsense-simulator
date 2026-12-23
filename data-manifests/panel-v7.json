@@ -222,9 +222,9 @@
    {
     "slot": "EU-oviedo",
     "primary": {
-     "key": "eu_oviedo_urban",
-     "source_id": "oviedo_urban",
-     "description": "Oviedo non-synthetic urban network, single-transformer cut (no loader, no licence manifest yet)",
+     "key": "eu_mendeley_median",
+     "source_id": "mendeley_685vgp64sm",
+     "description": "Oviedo non-synthetic urban network (Mendeley Data 685vgp64sm), median-customer transformer as a single-transformer cut (loader and licence manifest exist; the files are not in the repository, so the primary is not available until the owner hashes them)",
      "series": null
     },
     "fallback": {
