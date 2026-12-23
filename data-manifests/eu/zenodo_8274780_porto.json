@@ -1,20 +1,20 @@
 {
   "source_id": "zenodo_8274780_porto",
   "title": "Porto 236-bus LV network (XLSX), Zenodo record 8274780",
-  "owner": null,
+  "owner": "Bruno Canizes, Fabio Castro, Vitor Silveira, Zita Vale (GECAD, LASI, Polytechnic of Porto; creators named on the record, no separate rights holder stated)",
   "url": "https://zenodo.org/records/8274780",
   "doi": "10.5281/zenodo.8274780",
-  "retrieved_on": null,
-  "version": null,
-  "licence_name": null,
-  "licence_url": null,
-  "licence_status": "not_found",
-  "attribution_text": "Zenodo record 8274780 (cite as the record page requires).",
-  "share_alike": "unknown",
+  "retrieved_on": "2026-12-23",
+  "version": "v1 (published 2023-08-22, modified 2023-11-10)",
+  "licence_name": "Creative Commons Attribution 4.0 International",
+  "licence_url": "https://creativecommons.org/licenses/by/4.0/legalcode",
+  "licence_status": "stated_open",
+  "attribution_text": "Canizes, B., Castro, F., Silveira, V., Vale, Z. (2023). 236-Bus Low Voltage Distribution Network Data. Zenodo, doi:10.5281/zenodo.8274780 (CC BY 4.0).",
+  "share_alike": false,
   "redistribution_in_repository": "not_allowed",
   "files": [
     {
-      "path": "porto_236.xlsx",
+      "path": "LV_236bus_System_Data.xlsx",
       "sha256": null
     }
   ],
@@ -32,5 +32,5 @@
     "base_verified": false,
     "source_vm_pu": 1.0
   },
-  "notes": "The record page was not read when this manifest was written: title, owner, version, licence and file hashes are for the owner to fill in from the record. Transformer 1000 kVA and rated low-side voltage 420 V are from the dataset description as given to the loader author. loader.nominal_voltage_ll_v is the declared base; the loader fails if it differs from 420 V by more than 1 percent unless base_verified is true. The file name and sheet layout are defaults, not confirmed."
+  "notes": "Record page and API read on 2026-12-23 (title '236-Bus Low Voltage Distribution Network Data'). The record holds one file, LV_236bus_System_Data.xlsx (34646486 bytes, md5 591ef9c08e9729572356da18545aba32 as listed by Zenodo); the file name above is that of the record, the SHA-256 is not computed because the file was not downloaded. Transformer 1000 kVA and rated low-side voltage 420 V are from the dataset description as given to the loader author (not re-checked here). loader.nominal_voltage_ll_v is the declared base; the loader fails if it differs from 420 V by more than 1 percent unless base_verified is true. The sheet layout is a default, not confirmed."
 }

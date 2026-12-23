@@ -1,11 +1,11 @@
 {
   "source_id": "ieee_european_lv",
   "title": "IEEE European LV test feeder",
-  "owner": "IEEE PES Distribution System Analysis Subcommittee",
-  "url": null,
+  "owner": "IEEE PES Test Feeders site (cmte.ieee.org/pes-testfeeders); the page names no author or rights holder for this feeder",
+  "url": "https://cmte.ieee.org/pes-testfeeders/resources/",
   "doi": null,
-  "retrieved_on": null,
-  "version": "pandapower 3.5.4 (network shipped with pandapower)",
+  "retrieved_on": "2026-12-23",
+  "version": "pandapower 3.5.4 (network shipped with pandapower); source entry on the IEEE page: European_LV_Test_Feeder_v2.zip (correction dated 24 Feb 2016, no version statement beyond the file name)",
   "licence_name": null,
   "licence_url": null,
   "licence_status": "not_found",
@@ -26,5 +26,6 @@
       "loads": 55,
       "transformer_kva": 800.000011920929
     }
-  }
+  },
+  "notes": "Licence not found. Pages checked on 2026-12-23: https://cmte.ieee.org/pes-testfeeders/resources/ (entry 'European Low Voltage Test Feeder', 2015 Test Feeder Cases: no licence, no terms of use for the feeder; only the site footer 'Copyright 2026 IEEE - All rights reserved' and a reference to the IEEE Terms and Conditions) and https://pandapower.readthedocs.io/en/latest/networks/3phase_grids.html (no licence, copyright, owner or version statement). The pandapower 3.5.4 package metadata and its LICENSE file (read in the installed package) name the 'BSD 3-Clause License', which is a code licence: neither the file nor the docs page says that it covers the network data, so it is not recorded as the data licence."
 }

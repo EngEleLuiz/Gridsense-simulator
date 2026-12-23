@@ -23,8 +23,8 @@ inspected**. The sheet, column and file names the loaders expect (`DEFAULT_PORTO
 MATPOWER column order) come from the dataset descriptions, not from the files; each can be overridden in the manifest
 (`loader.layout`, `loader.networks.<key>.files`), and a name that does not exist stops the loader with the list of what was
 expected. These loaders have therefore been tested only on synthetic fixtures and were **not** validated against OpenDSS
-on real data. In each manifest the SHA-256 of the files, the retrieval date and the licence of the records are `null` or
-`unknown`: the record pages were not read.
+on real data. The record pages were read on 2026-12-23 and the manifests now hold owner, url, retrieval date, version and
+licence (see Manifests); the SHA-256 of the files stay `null` until the owner has downloaded and hashed them.
 
 Source-specific stops that are deliberate:
 
@@ -46,6 +46,18 @@ Source-specific stops that are deliberate:
 `data-manifests/eu/<source_id>.json`, fields as in the `eu_manifest` docstring. Present for SimBench (ODbL 1.0,
 share-alike), Kerber, CIGRE LV, Schutterwald and IEEE European LV (`not_found`, redistribution `not_allowed`), the three
 Zenodo and Mendeley records, and ENWL. The files under `data-manifests/` that existed before are untouched.
+
+Every manifest records owner, url, retrieval date and version. The licence is either quoted as the source states it
+(SimBench: the package LICENSE, `Open Database License`; Mendeley 685vgp64sm: `CC BY 4.0`; the two Zenodo records:
+`Creative Commons Attribution 4.0 International`) or recorded as not found, with `licence_name` and `licence_url` left
+null and the pages checked and the access date in `notes`. A licence is never inferred: the BSD 3-Clause licence of the
+pandapower package is a code licence and is not taken as the licence of the networks it ships. ENWL stays
+`pending_permission` (its page and site terms state no data licence). Redistribution in the repository is `not_allowed`
+for every source except SimBench, and no third-party data is committed in any case.
+
+The Oviedo slot of `data-manifests/panel-v7.json` is the Mendeley record (source `mendeley_685vgp64sm`, loader key
+`eu_mendeley_median`): until its files are downloaded and hashed, the panel builder reports the primary as missing files
+and uses the pre-declared Schutterwald median-substation fallback.
 
 ## OpenDSS check
 

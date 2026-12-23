@@ -1,16 +1,16 @@
 {
   "source_id": "mendeley_685vgp64sm",
-  "title": "OpenDSS model of an LV system with 30 transformers (4-wire), Mendeley Data 685vgp64sm",
-  "owner": null,
-  "url": "https://data.mendeley.com/datasets/685vgp64sm",
-  "doi": "10.17632/685vgp64sm",
-  "retrieved_on": null,
-  "version": null,
-  "licence_name": null,
-  "licence_url": null,
-  "licence_status": "not_found",
-  "attribution_text": "Mendeley Data record 685vgp64sm (cite as the record page requires).",
-  "share_alike": "unknown",
+  "title": "Non-Synthetic European Low Voltage Test System (Mendeley Data 685vgp64sm; 30 transformers, 8087 customers)",
+  "owner": "Pablo Arboleya, Arpan Koirala, Lucia Suarez-Ramon, Bassam Mohamed (Universidad de Oviedo; EDP); the record names no separate rights holder",
+  "url": "https://data.mendeley.com/datasets/685vgp64sm/1",
+  "doi": "10.17632/685vgp64sm.1",
+  "retrieved_on": "2026-12-23",
+  "version": "1 (published 2019-05-30)",
+  "licence_name": "CC BY 4.0",
+  "licence_url": "http://creativecommons.org/licenses/by/4.0",
+  "licence_status": "stated_open",
+  "attribution_text": "Arboleya, Pablo; Koirala, Arpan; Suarez-Ramon, Lucia; Mohamed, Bassam (2019), 'Non-Synthetic European Low Voltage Test System', Mendeley Data, v1, http://doi.org/10.17632/685vgp64sm.1 (CC BY 4.0).",
+  "share_alike": false,
   "redistribution_in_repository": "not_allowed",
   "files": [
     {
@@ -30,5 +30,5 @@
     "master": "master.dss",
     "default_max_i_a": null
   },
-  "notes": "The record page was not read when this manifest was written: title, owner, version, licence and file hashes are for the owner to fill in from the record. The loader takes the transformer at the lower median of the customer counts; the expected counts stay null until the owner has run it once and checked the selection."
+  "notes": "Record page read on 2026-12-23 (https://data.mendeley.com/datasets/685vgp64sm/1; licence label and URL as embedded in the page metadata). This record is the Universidad de Oviedo network of the Oviedo slot of data-manifests/panel-v7.json. The record describes raw GIS and smart-meter data plus MATLAB functions to build and run the OpenDSS model, 30 power transformers and 8087 customers, and lists no file names: whether a master.dss ships with it is not known, so loader.master and the SHA-256 stay as defaults/null for the owner. The licence says one may share, copy and modify with credit; this repository still commits no data from it. The loader takes the transformer at the lower median of the customer counts; the expected counts stay null until the owner has run it once and checked the selection."
 }

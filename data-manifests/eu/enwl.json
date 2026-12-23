@@ -1,11 +1,11 @@
 {
   "source_id": "enwl",
   "title": "ENWL low-voltage network models",
-  "owner": "Electricity North West Limited",
-  "url": null,
+  "owner": "Electricity North West Limited (the page names 'SP Electricity North West and The University of Manchester' as developers of the network models)",
+  "url": "https://www.enwl.co.uk/zero-carbon/innovation/smaller-projects/low-carbon-networks-fund/low-voltage-network-solutions/",
   "doi": null,
-  "retrieved_on": null,
-  "version": null,
+  "retrieved_on": "2026-12-23",
+  "version": "zip 'LV network models' dated 31st May 2015 on the page (no version number published)",
   "licence_name": null,
   "licence_url": null,
   "licence_status": "pending_permission",
@@ -21,5 +21,5 @@
       "transformer_kva": null
     }
   },
-  "notes": "Permission to use and redistribute is pending. The loader reads a local copy placed under data/ by the user, never downloads and never stores the files, so files and sha256 are not recorded here."
+  "notes": "Permission to use and redistribute is pending. The loader reads a local copy placed under data/ by the user, never downloads and never stores the files, so files and sha256 are not recorded here. Licence not found. Pages checked on 2026-12-23: the LV Network Solutions page named in url (25 real LV networks 'available here to the research and engineering communities'; no licence, owner or terms stated for the files) and https://www.enwl.co.uk/about-us/terms-and-conditions/ (site terms: 'All such rights are reserved'; 'You must not use any part of the materials on our site for commercial purposes without obtaining a licence to do so'; no data licence). The status stays pending_permission (permission requested from the owner), which is stricter than not_found."
 }
