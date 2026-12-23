@@ -4,9 +4,12 @@
     python scripts/build_protocol_v7_draft.py --allow-pending-selection   # draft while R-BR-10 is not yet run
     python scripts/build_protocol_v7_draft.py --run-tests --enwl-path data/enwl/<network>
 
+Besides the two markdown documents it writes ``protocol-v7-draft.json`` (one explicit run per network and criterion, no
+result value; schema in ``gridsense_sim.benchmark_runs``), which ``scripts/run_protocol_v7.py`` executes.
+
 Order of work: (1) the SHA-256 of every protocol v6 file listed in the panel manifest is verified, and nothing else runs
 if one differs; (2) the panel manifest is validated; (3) the Brazilian slots are resolved to identifiers; (4) each
-European slot is decided by readiness only (loader, licence manifest, OpenDSS cross-check at 1e-3 pu); (5) the two
+European slot is decided by readiness only (loader, licence manifest, OpenDSS cross-check at 1e-3 pu); (5) the three
 documents are written. The builder reads no hosting-capacity result and never writes under protocol/, provenance/ or
 data-manifests/. The output is deterministic: the same inputs give the same bytes.
 """
@@ -25,16 +28,19 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "simulator"))
 
 from gridsense_sim import benchmark_panel as bp  # noqa: E402
+from gridsense_sim import benchmark_runs as br  # noqa: E402
 from gridsense_sim import characterization as ch  # noqa: E402
 from gridsense_sim.bdgd import panel_selection as ps  # noqa: E402
 from gridsense_sim.benchmark_draft import DELIMITATIONS, deviation_rows, render_checklist, render_draft  # noqa: E402
 from gridsense_sim.benchmark_evaluator import EVALUATOR_VERSION, MAIN, MIN_SERIES_DAYS, S1  # noqa: E402
 from gridsense_sim.descriptors import describe_network  # noqa: E402
+from gridsense_sim.pathutil import rel_path  # noqa: E402
 
 DEFAULT_PANEL = ROOT / "data-manifests" / "panel-v7.json"
 DEFAULT_OUT = ROOT / "docs" / "drafts"
 DRAFT_NAME = "protocol-v7-draft.md"
 CHECKLIST_NAME = "v7-freeze-checklist.md"
+RUNS_NAME = "protocol-v7-draft.json"
 EVALUATOR_FILES = (
     "simulator/gridsense_sim/benchmark_evaluator.py",
     "simulator/gridsense_sim/hosting_capacity/allocation.py",
@@ -220,8 +226,14 @@ def build_documents(panel_path: Path, root: Path, *, allow_pending: bool, data_r
     header = {"panel manifest": f"`{panel['panel_id']}` `{panel_sha[:16]}...`", "decision date": panel["decision_date"],
               "evaluator": f"{EVALUATOR_VERSION} `{ev_hash[:16]}...`", "draft": f"`docs/drafts/{DRAFT_NAME}`"}
     checklist = render_checklist(items, header)
-    state = {"decisions": decisions, "items": items, "v6_hashes": v6_hashes}
+    runs_doc = br.assemble_draft(panel, panel_sha, seed, ev_hash, decisions, brazil)
+    state = {"decisions": decisions, "items": items, "v6_hashes": v6_hashes, "runs_doc": runs_doc}
     return draft, checklist, state
+
+
+def _shown(path: Path) -> str:
+    """A path as shown to the owner: relative to the repository root when inside it, else only its last part."""
+    return rel_path(path, ROOT)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -248,9 +260,11 @@ def main(argv: list[str] | None = None) -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     (out_dir / DRAFT_NAME).write_text(draft, encoding="utf-8", newline="\n")
     (out_dir / CHECKLIST_NAME).write_text(checklist, encoding="utf-8", newline="\n")
+    br.write_draft(out_dir / RUNS_NAME, state["runs_doc"])      # validated, deterministic bytes, no result value
     for d in state["decisions"]:
         print(f"{d['slot']:16s} {d['used']:8s} {d['used_key']}")
-    print(f"wrote {out_dir / DRAFT_NAME} and {out_dir / CHECKLIST_NAME}")
+    n_runs = len(state["runs_doc"]["runs"])
+    print(f"wrote {DRAFT_NAME}, {CHECKLIST_NAME} and {RUNS_NAME} ({n_runs} runs) to {_shown(out_dir)}")
     return 1 if any(i["status"] == "FAILED" for i in state["items"]) else 0
 
 

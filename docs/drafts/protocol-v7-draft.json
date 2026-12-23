@@ -1,0 +1,493 @@
+{
+ "decision_date": "2026-12-19",
+ "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+ "evaluator_version": "v7-draft-1",
+ "panel_id": "panel-v7-draft",
+ "panel_sha256": "2b1cf8aeeddbaa81fda32136bf50814a66ec9d5219d2a931190897db10876730",
+ "runs": [
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": 2.3404467637044846e-05,
+    "status": "PASS"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "simbench_lv_rural1",
+   "panel_id": "panel-v7-draft",
+   "run_id": "simbench_lv_rural1.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "EU-rural1",
+   "source_decision": "primary"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": 2.5855056987378333e-05,
+    "status": "PASS"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "simbench_lv_rural3",
+   "panel_id": "panel-v7-draft",
+   "run_id": "simbench_lv_rural3.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "EU-rural3",
+   "source_decision": "primary"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": 2.3996736006171027e-05,
+    "status": "PASS"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "simbench_lv_semiurb4",
+   "panel_id": "panel-v7-draft",
+   "run_id": "simbench_lv_semiurb4.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "EU-semiurb4",
+   "source_decision": "primary"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": 2.008111137885571e-05,
+    "status": "PASS"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "simbench_lv_semiurb5",
+   "panel_id": "panel-v7-draft",
+   "run_id": "simbench_lv_semiurb5.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "EU-semiurb5",
+   "source_decision": "primary"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": 2.0207794891313746e-05,
+    "status": "PASS"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "simbench_lv_urban6",
+   "panel_id": "panel-v7-draft",
+   "run_id": "simbench_lv_urban6.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "EU-urban6",
+   "source_decision": "primary"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": 3.223059609092083e-05,
+    "status": "PASS"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "simbench_lv_rural2",
+   "panel_id": "panel-v7-draft",
+   "run_id": "simbench_lv_rural2.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "EU-norway-50",
+   "source_decision": "fallback"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_GUA04263",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_GUA04263.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-1",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "prodist_m8_drp_drc",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
+    "role": "extra"
+   },
+   "criterion": {
+    "duration_criterion": "prodist_m8_drp_drc",
+    "kind": "weekly",
+    "name": "prodist_m8_v6_band",
+    "pv_power_factor": 1.0,
+    "series": {
+     "days": 7,
+     "resolution_minutes": 10
+    },
+    "tolerance": 0.01
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_GUA04263",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_GUA04263.prodist_m8_v6_band",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-1",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_RIC08441",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_RIC08441.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-2",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "prodist_m8_drp_drc",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
+    "role": "extra"
+   },
+   "criterion": {
+    "duration_criterion": "prodist_m8_drp_drc",
+    "kind": "weekly",
+    "name": "prodist_m8_v6_band",
+    "pv_power_factor": 1.0,
+    "series": {
+     "days": 7,
+     "resolution_minutes": 10
+    },
+    "tolerance": 0.01
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_RIC08441",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_RIC08441.prodist_m8_v6_band",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-2",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_1_156",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_1_156.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-3",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "prodist_m8_drp_drc",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
+    "role": "extra"
+   },
+   "criterion": {
+    "duration_criterion": "prodist_m8_drp_drc",
+    "kind": "weekly",
+    "name": "prodist_m8_v6_band",
+    "pv_power_factor": 1.0,
+    "series": {
+     "days": 7,
+     "resolution_minutes": 10
+    },
+    "tolerance": 0.01
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_1_156",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_1_156.prodist_m8_v6_band",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-3",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "common_band",
+    "rationale": null,
+    "role": "main"
+   },
+   "criterion": {
+    "duration_criterion": null,
+    "kind": "deterministic",
+    "load_scale": 0.25,
+    "max_line_loading_percent": 100.0,
+    "max_trafo_loading_percent": 100.0,
+    "name": "main_0.95_1.05",
+    "pv_power_factor": 1.0,
+    "series": null,
+    "tolerance": 0.01,
+    "v_max_pu": 1.05,
+    "v_min_pu": 0.95
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_1_43",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_1_43.main_0.95_1.05",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-4",
+   "source_decision": "fixed"
+  },
+  {
+   "arm": {
+    "label": "prodist_m8_drp_drc",
+    "rationale": "Same band as protocol v6, a Brazilian regulatory reading (PRODIST Module 8) that is not part of the common criterion. Executed by the evaluator: duration criterion 'prodist_m8_drp_drc', adequate band 0.9182 to 1.0500 pu (edges 0.9181818181818182 and 1.05); the arm's band_min_pu 0.92 and band_max_pu 1.05 are the protocol v6 framework band and are not applied in the weekly run.",
+    "role": "extra"
+   },
+   "criterion": {
+    "duration_criterion": "prodist_m8_drp_drc",
+    "kind": "weekly",
+    "name": "prodist_m8_v6_band",
+    "pv_power_factor": 1.0,
+    "series": {
+     "days": 7,
+     "resolution_minutes": 10
+    },
+    "tolerance": 0.01
+   },
+   "cross_check": {
+    "max_abs_dv_pu": null,
+    "status": "NOT_RUN"
+   },
+   "evaluator_sha256": "896b463c65e254779a7f0627c137b487f2a8c2c3b047f3273a41fabd2e761a6e",
+   "evaluator_version": "v7-draft-1",
+   "network_key": "br_1_43",
+   "panel_id": "panel-v7-draft",
+   "run_id": "br_1_43.prodist_m8_v6_band",
+   "seed": "gridsense-v7-br-2026-12-19",
+   "slot": "BR-v6-4",
+   "source_decision": "fixed"
+  }
+ ],
+ "schema": "gridsense-protocol-v7-draft/1",
+ "seed": "gridsense-v7-br-2026-12-19",
+ "slots_without_run": [
+  {
+   "reason": "neither side of the slot is ready (see the markdown draft)",
+   "slot": "EU-norway-39"
+  },
+  {
+   "reason": "neither side of the slot is ready (see the markdown draft)",
+   "slot": "EU-porto-236"
+  },
+  {
+   "reason": "neither side of the slot is ready (see the markdown draft)",
+   "slot": "EU-oviedo"
+  },
+  {
+   "reason": "neither side of the slot is ready (see the markdown draft)",
+   "slot": "EU-enwl"
+  },
+  {
+   "reason": "R-BR-10 selection manifest not present",
+   "slot": "BR-sel-1"
+  },
+  {
+   "reason": "R-BR-10 selection manifest not present",
+   "slot": "BR-sel-2"
+  },
+  {
+   "reason": "R-BR-10 selection manifest not present",
+   "slot": "BR-sel-3"
+  },
+  {
+   "reason": "R-BR-10 selection manifest not present",
+   "slot": "BR-sel-4"
+  },
+  {
+   "reason": "R-BR-10 selection manifest not present",
+   "slot": "BR-sel-5"
+  },
+  {
+   "reason": "R-BR-10 selection manifest not present",
+   "slot": "BR-sel-6"
+  }
+ ]
+}
