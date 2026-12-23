@@ -24,6 +24,20 @@ NO_LICENCE_STATUSES = ("not_found", "pending_permission")
 # manifests that no slot of the panel names (they back loaders or checks only); a new unused manifest must be listed here
 NOT_IN_PANEL = {"cigre_lv"}
 
+# source -> (licence_status, licence_name), as the package or the primary page states it on 2026-12-23; a source whose
+# licence is not found has no name and no URL (a code licence such as pandapower's BSD 3-Clause is not a data licence)
+EXPECTED_LICENCE = {
+    "simbench": ("stated_open", "Open Database License"),
+    "mendeley_685vgp64sm": ("stated_open", "CC BY 4.0"),
+    "zenodo_14528192_norway": ("stated_open", "Creative Commons Attribution 4.0 International"),
+    "zenodo_8274780_porto": ("stated_open", "Creative Commons Attribution 4.0 International"),
+    "enwl": ("pending_permission", None),
+    "cigre_lv": ("not_found", None),
+    "ieee_european_lv": ("not_found", None),
+    "kerber": ("not_found", None),
+    "lv_schutterwald": ("not_found", None),
+}
+
 SOURCES = sorted(f.stem for f in em.manifest_files())
 
 
@@ -65,6 +79,38 @@ def test_licence_is_quoted_or_recorded_as_not_found_with_the_page_and_the_date(s
     assert "https://" in notes, f"{source_id}: notes must name the page that was checked"
     assert ISO_DATE.search(notes), f"{source_id}: notes must give the access date"
     assert "not found" in notes.lower() or "no licence" in notes.lower(), f"{source_id}: notes must say the licence was not found"
+
+
+def test_the_expected_licence_table_covers_every_manifest():
+    assert set(EXPECTED_LICENCE) == set(SOURCES)
+
+
+@pytest.mark.parametrize("source_id", sorted(EXPECTED_LICENCE))
+def test_the_licence_of_each_source_is_the_one_its_page_or_package_states(source_id):
+    status, name = EXPECTED_LICENCE[source_id]
+    m = _manifest(source_id)
+    assert (m["licence_status"], m["licence_name"]) == (status, name)
+    if name is None:
+        assert m["licence_url"] is None
+        assert m["redistribution_in_repository"] == "not_allowed"
+    else:
+        assert m["licence_url"]
+
+
+@pytest.mark.parametrize("source_id", sorted(EXPECTED_LICENCE))
+def test_the_doi_field_holds_a_data_set_doi_or_nothing(source_id):
+    m = _manifest(source_id)
+    if source_id == "lv_schutterwald":                  # the paper DOI is the source of a model, not a data-set DOI
+        assert m["doi"] is None and "10.3390/en13164052" in m["attribution_text"]
+    elif m["doi"] is not None:
+        assert m["doi"].startswith("10.")
+
+
+@pytest.mark.parametrize("source_id", ["cigre_lv", "kerber", "lv_schutterwald"])
+def test_a_pandapower_code_copyright_is_labelled_as_such_and_not_as_the_data_owner(source_id):
+    m = _manifest(source_id)
+    assert "code copyright" in m["notes"] and "University of Kassel" in m["notes"]
+    assert "University of Kassel" not in m["owner"] and "Fraunhofer" not in m["owner"]
 
 
 @pytest.mark.parametrize("source_id", SOURCES)
