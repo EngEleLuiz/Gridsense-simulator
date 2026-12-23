@@ -36,6 +36,21 @@ A report row that belongs to no frozen protocol (for example the benchmark writt
 checker does not ask for ``protocol_id`` and ``protocol_sha256``, but still requires the
 git commit and the device.
 
+A third kind of tag cites the JSON report of ``scripts/validate_bdgd_against_opendss.py`` (one file per
+feeder, for example ``data/validation/bdgd_<transformer>.json``)::
+
+    ... 1.9e-05 {{trace source=bdgd-validation file=bdgd_T1.json field=feeders.0.max_abs_dv_pu}}
+    ... 0.0 {{trace source=bdgd-validation file=bdgd_T1.json field=feeders.0.hosting_capacity.percent_difference}}
+
+``field`` is a dotted path into the report; a numeric part indexes a list (``feeders.0`` is the first
+feeder; ``summary.worst_max_abs_dv_pu`` is addressable too). The cited value must match the field at the
+printed precision. The report must also record ``provenance.git_commit``, ``provenance.device`` and
+``provenance.report_sha256``, must say ``provenance.git_dirty`` is false (a missing flag or a dirty tree is a
+problem, as for ``source=validation``), and ``report_sha256`` must equal the SHA-256 of the report body
+(everything but ``provenance``, canonical JSON: see :func:`report_body_sha256`), so a file edited after
+the run is caught. The timestamp is in ``provenance`` and is not hashed. The value is compared as stored:
+there is no unit conversion or derived quantity, so a displayed number must be a stored field.
+
 ``--strict-tables`` also fails for every decimal (scientific notation included) inside a
 markdown table row that has no trace tag after it. Skipped: ``docs/CHANGES_*.md`` (owner
 exemption: historical phase notes), fenced code blocks, and tables preceded by a comment
@@ -134,6 +149,67 @@ def _dig(payload: dict, dotted: str):
 def _differs(value: float, number: str) -> bool:
     """True when ``value`` does not round to ``number`` at the precision the text prints."""
     return abs(Decimal(repr(float(value))) - Decimal(number)) > Decimal(5).scaleb(Decimal(number).as_tuple().exponent - 1)
+
+
+def report_body_sha256(report: dict) -> str:
+    """SHA-256 of ``report`` without its ``provenance`` block: sorted keys, compact separators, ASCII, UTF-8.
+
+    Same definition as ``report_body_sha256`` in ``scripts/validate_bdgd_against_opendss.py`` (the writer).
+    """
+    body = {k: v for k, v in report.items() if k != "provenance"}
+    text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _dig_path(payload, dotted: str):
+    """Like :func:`_dig`, and a numeric part indexes a list (``feeders.0.max_abs_dv_pu``)."""
+    cur = payload
+    for part in dotted.split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        elif isinstance(cur, list) and part.isdigit() and int(part) < len(cur):
+            cur = cur[int(part)]
+        else:
+            return None
+    return cur
+
+
+def check_bdgd_validation_citation(c: Citation, results: list[Path]) -> list[str]:
+    """Problems with one ``source=bdgd-validation`` citation (empty list when it traces)."""
+    if not (c.file_name and c.field):
+        return ["bdgd-validation tag needs file= and field="]
+    if Path(c.file_name).name != c.file_name:
+        return [f"file= must be a bare file name, not a path (got {c.file_name!r})"]
+    path = next((d / c.file_name for d in results if (d / c.file_name).is_file()), None)
+    if path is None:
+        return [f"BDGD cross-check report {c.file_name!r} not found in the result directories"]
+    try:
+        report = json.loads(path.read_text(encoding="utf-8"))
+    except ValueError as exc:
+        return [f"{c.file_name} is not valid JSON ({exc})"]
+    if not isinstance(report, dict):
+        return [f"{c.file_name} is not a JSON object"]
+    problems: list[str] = []
+    value = _dig_path(report, c.field)
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        problems.append(f"field {c.field!r} is not a number in the report (got {value!r})")
+    elif _differs(value, c.number):
+        problems.append(f"text says {c.number} but the report has {c.field} = {value}")
+    prov = report.get("provenance")
+    prov = prov if isinstance(prov, dict) else {}
+    if "git_dirty" not in prov:
+        problems.append("report has no provenance.git_dirty (regenerate it with the current script)")
+    elif prov["git_dirty"] is not False:
+        problems.append(f"report was produced on a dirty tree (git_dirty = {prov['git_dirty']!r}): rerun on a clean tree")
+    for key in ("git_commit", "device"):
+        if not prov.get(key):
+            problems.append(f"report has no provenance.{key}")
+    sha = prov.get("report_sha256")
+    if not isinstance(sha, str) or not SHA256.match(sha):
+        problems.append("report has no provenance.report_sha256")
+    elif report_body_sha256(report) != sha:
+        problems.append("report body no longer matches provenance.report_sha256 (the file was edited after the run)")
+    return problems
 
 
 def check_validation_citation(c: Citation, results: list[Path], protocol_dir: Path) -> list[str]:
@@ -292,6 +368,8 @@ def main(argv: list[str] | None = None) -> int:
     for c in citations:
         if c.source == "validation":
             where, found = f"validation/{c.file_name}/{c.network}/{c.criterion}/{c.field}",                 check_validation_citation(c, args.results, args.protocol_dir)
+        elif c.source == "bdgd-validation":
+            where, found = f"bdgd-validation/{c.file_name}/{c.field}", check_bdgd_validation_citation(c, args.results)
         else:
             where, found = f"{c.protocol}/{c.run}/{c.method}/{c.field}", check_citation(c, rows, args.protocol_dir)
         for problem in found:

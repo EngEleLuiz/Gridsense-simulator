@@ -26,9 +26,16 @@ the converter either.
 
 The tool reports; it does not decide. Exit code 0 when the report was produced, 2 on invalid input
 (missing or unreadable source, unknown transformer, bad option). ``--tolerance-pu`` only adds a
-within / outside line on ``max_abs_dv_pu``; it has no default. The report holds counts and the two
-metrics per feeder, no BDGD values and no timestamp, so two runs on the same input are byte-identical.
-Without ``opendssdirect.py`` the script stops with the same install hint as
+within / outside line on ``max_abs_dv_pu``; it has no default. The report body holds counts and the two
+metrics per feeder and no BDGD values, so on the same input and the same code it is identical from run to
+run. The JSON file also carries a ``provenance`` block (``git_commit``, ``git_dirty``, ``device``,
+``generated_utc``, ``tool``, ``tool_version``, the Python and package versions) so a number cited in the
+documentation can be traced to a run. That block holds a timestamp and the commit, so two files of the
+same input differ there and only there: compare or hash the report without it. ``provenance.report_sha256``
+is the SHA-256 of the report body: every top-level key except ``provenance``, serialised as
+``json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)`` and encoded as UTF-8
+(:func:`report_body_sha256`); it excludes the timestamp, so it is reproducible, and
+``scripts/check_traceability.py`` (``source=bdgd-validation`` tags) recomputes it from the file. Without ``opendssdirect.py`` the script stops with the same install hint as
 ``scripts/validate_against_opendss.py``.
 """
 
@@ -36,6 +43,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import hashlib
 import json
 import math
 import sys
@@ -52,6 +60,7 @@ import numpy as np  # noqa: E402
 import pandapower as pp  # noqa: E402
 from validate_against_opendss import STATES, _family  # noqa: E402
 
+from gridsense_sim import __version__ as TOOL_VERSION  # noqa: E402
 from gridsense_sim.accel import UnsupportedNetworkError, build_model  # noqa: E402
 from gridsense_sim.accel.model import solve_reference  # noqa: E402
 from gridsense_sim.bdgd import BdgdSchema, build_lv_network, list_transformers, read_tables, save_network  # noqa: E402
@@ -62,6 +71,7 @@ from gridsense_sim.hosting_capacity.conditions import DEFAULT_CRITICAL_LOAD_SCAL
 from gridsense_sim.hosting_capacity.limits import PRODIST_M8_BT_BY_NOMINAL, limits_for  # noqa: E402
 from gridsense_sim.hosting_capacity.search import SEARCH_DEFAULTS  # noqa: E402
 from gridsense_sim.networks import register_network_file, unregister_network  # noqa: E402
+from gridsense_sim.provenance import Provenance, collect_provenance  # noqa: E402
 from gridsense_sim.validation.opendss import (  # noqa: E402
     INSTALL_HINT,
     UnsupportedForOpenDss,
@@ -71,6 +81,8 @@ from gridsense_sim.validation.opendss import (  # noqa: E402
 )
 
 SCHEMA = "bdgd_opendss_validation/1"
+TOOL = "scripts/validate_bdgd_against_opendss.py"
+DEVICE = "cpu"     # pandapower, OpenDSS and the NumPy reference of the batched solver: no accelerator is involved
 NOMINAL_PAIRS: tuple[str, ...] = tuple(f"{pn}/{ll}" for pn, ll in sorted(PRODIST_M8_BT_BY_NOMINAL))
 LIMITATION = (
     "The BDGD converter builds a balanced positive-sequence equivalent, so this comparison validates the "
@@ -217,6 +229,29 @@ def build_report(feeders: list[dict], settings: dict, tolerance_pu: float | None
             "feeders": feeders, "summary": summary}
 
 
+def report_body_sha256(report: dict) -> str:
+    """SHA-256 of the report without its ``provenance`` block (the canonical form is in the module docstring).
+
+    Keep this definition identical to ``report_body_sha256`` in ``scripts/check_traceability.py``, which
+    recomputes it to detect a report edited after it was written.
+    """
+    body = {k: v for k, v in report.items() if k != "provenance"}
+    text = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def add_provenance(report: dict, collected: Provenance | None = None) -> dict:
+    """``report`` plus a ``provenance`` block: commit, dirty flag, device, time, tool, versions and the body hash.
+
+    ``collected`` defaults to :func:`collect_provenance` of this checkout (``collected_at`` becomes
+    ``generated_utc``); the block is the only part of the report that changes between two runs of the same input.
+    """
+    info = (collected or collect_provenance(ROOT)).to_dict()
+    generated = info.pop("collected_at")
+    return {**report, "provenance": {**info, "device": DEVICE, "generated_utc": generated, "tool": TOOL,
+                                     "tool_version": TOOL_VERSION, "report_sha256": report_body_sha256(report)}}
+
+
 def _fmt(value: float | None, spec: str = ".3e") -> str:
     return "n/a" if value is None else format(value, spec)
 
@@ -330,7 +365,7 @@ def run(args: argparse.Namespace) -> tuple[dict, str]:
                 "search_tolerance": args.search_tolerance, "states": [name for name, _ in STATES],
                 "opendssdirect": metadata.version("opendssdirect.py"), "pandapower": metadata.version("pandapower")}
     report = build_report(feeders, settings, args.tolerance_pu)
-    return report, render(report)
+    return add_provenance(report), render(report)
 
 
 def main(argv: list[str] | None = None) -> int:

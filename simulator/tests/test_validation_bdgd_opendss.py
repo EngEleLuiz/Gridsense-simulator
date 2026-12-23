@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 import _bdgd_fixtures as fx
+from _bdgd_report_compare import assert_runs_agree
 from gridsense_sim.bdgd import BdgdSchema, BuildOptions, build_lv_network, read_tables
 from gridsense_sim.networks import NETWORKS
 
@@ -64,11 +65,12 @@ def test_report_has_both_metrics_and_the_limitation(src, tmp_path, opendss, caps
     assert feeder["feeder"] not in NETWORKS                      # the temporary registration is undone
 
 
-def test_json_is_deterministic_and_has_no_timestamp(src, tmp_path, opendss) -> None:
+def test_json_body_is_deterministic_and_provenance_is_the_only_difference(src, tmp_path, opendss) -> None:
+    """The body (everything but ``provenance``) is identical and has no timestamp or commit; the provenance
+    block is complete, its hash is that of the body, and only ``generated_utc`` may differ between two runs."""
     a, b = tmp_path / "a.json", tmp_path / "b.json"
     assert script.main(_argv(src, "--out", str(a))) == 0 and script.main(_argv(src, "--out", str(b))) == 0
-    assert a.read_bytes() == b.read_bytes()
-    assert not any(k in a.read_text(encoding="utf-8") for k in ("timestamp", "generated", "utc", "commit"))
+    assert_runs_agree(json.loads(a.read_text(encoding="utf-8")), json.loads(b.read_text(encoding="utf-8")))
 
 
 def test_report_holds_only_counts_and_metrics_no_bdgd_identifiers(src, tmp_path, opendss) -> None:
